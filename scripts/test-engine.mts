@@ -87,6 +87,23 @@ const back = await from('bills').select('status, payment_status, transaction_id'
 const pendingTx = await from('transactions').select('id, status, amount').eq('bill_id', rent.data.id)
 check('bills_unarchive restores the bill and its pending transaction', !un.error && back.data?.status === 'active' && back.data?.payment_status === 'unpaid' && pendingTx.data?.length === 1 && pendingTx.data[0].status === 'pending' && pendingTx.data[0].id === back.data.transaction_id, { un, back, pendingTx })
 
+// Income can be marked received with what actually came in: more (13th month pay) or less (an absence).
+// Either way it is settled, and undoing takes back exactly that amount.
+const bal = async () => (await from('wallets').select('balance').eq('id', w.data.id).single()).data.balance
+const payday = await rpc('bills_create', { p_name: 'Payslip', p_amount: 14500, p_due_date: new Date().toISOString(), p_is_recurring: false, p_type: 'income', p_wallet_id: w.data.id })
+const b0 = await bal()
+await rpc('bills_mark_paid', { p_id: payday.data.id, p_paid_amount: 34354.46 })
+const paydayRow = await from('bills').select('payment_status, paid_amount, transaction_id').eq('id', payday.data.id).single()
+const ptx = await from('transactions').select('amount').eq('id', paydayRow.data.transaction_id).single()
+check('income received above plan: paid, wallet and transaction use the real amount',
+  paydayRow.data.payment_status === 'paid' && paydayRow.data.paid_amount === 34354.46 && ptx.data.amount === 34354.46 && Math.abs((await bal()) - b0 - 34354.46) < 0.001, { paydayRow, ptx })
+await rpc('bills_mark_unpaid', { p_id: payday.data.id })
+check('undo takes back the real amount', Math.abs((await bal()) - b0) < 0.001)
+await rpc('bills_mark_paid', { p_id: payday.data.id, p_paid_amount: 13500 })
+const short = await from('bills').select('payment_status').eq('id', payday.data.id).single()
+check('income received below plan still counts as received', short.data.payment_status === 'paid', short)
+await rpc('bills_mark_unpaid', { p_id: payday.data.id })
+
 // planned items: plain table writes, as queries/user/planned/planned-items.ts makes them
 const qp = queued
 const pi = await from('planned_items').insert({ name: '13th month', type: 'income', amount_low: 20000, amount_high: 22000, date: '2026-12-15', status: 'expected', category_id: null, notes: null })

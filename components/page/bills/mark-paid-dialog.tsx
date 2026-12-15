@@ -11,19 +11,22 @@ interface MarkPaidDialogProps {
   open: boolean
   bill: Bill | null
   onOpenChange: (open: boolean) => void
-  onConfirm: (id: string, paidDate: string, absenceDeduction?: number) => void
+  onConfirm: (id: string, paidDate: string, paidAmount: number) => void
   isProcessing?: boolean
 }
 
 export function MarkPaidDialog({ open, bill, onOpenChange, onConfirm, isProcessing }: MarkPaidDialogProps) {
   const [paidDate, setPaidDate] = useState(new Date().toISOString().split('T')[0])
-  const [absenceDeduction, setAbsenceDeduction] = useState<number | undefined>(undefined)
+  const [amountInput, setAmountInput] = useState('')
   const { currency, hideAmountsOnOpen } = useSettingsStore()
 
   useEffect(() => {
     if (open && bill) {
       setPaidDate(new Date().toISOString().split('T')[0])
-      setAbsenceDeduction(bill.absenceDeduction)
+      // Start from what was planned (less any absence saved on older bills), so a normal
+      // payday is still one tap; change it when the payslip says otherwise.
+      const planned = Math.max(0, bill.amount - (bill.absenceDeduction ?? 0))
+      setAmountInput(String(Math.round(planned * 100) / 100))
     }
   }, [open, bill])
 
@@ -32,10 +35,15 @@ export function MarkPaidDialog({ open, bill, onOpenChange, onConfirm, isProcessi
   const isIncome = bill.type === 'income'
   const actionLabel = isIncome ? 'Mark as Received' : 'Mark as Paid'
   const dateLabel = isIncome ? 'Date Received' : 'Date Paid'
+  const amountLabel = isIncome ? 'Amount Received' : 'Amount Paid'
+
+  const paidAmount = Number.parseFloat(amountInput)
+  const amountValid = Number.isFinite(paidAmount) && paidAmount > 0
+  const difference = amountValid ? Math.round((paidAmount - bill.amount) * 100) / 100 : 0
 
   const handleConfirm = () => {
-    if (!paidDate) return
-    onConfirm(bill.id, paidDate, absenceDeduction)
+    if (!paidDate || !amountValid) return
+    onConfirm(bill.id, paidDate, Math.round(paidAmount * 100) / 100)
   }
 
   return (
@@ -45,11 +53,11 @@ export function MarkPaidDialog({ open, bill, onOpenChange, onConfirm, isProcessi
       onConfirm={handleConfirm}
       variant="success"
       title={actionLabel}
-      description={`Pick the date this was ${isIncome ? 'received' : 'paid'}.`}
+      description={`Enter the date and how much was ${isIncome ? 'received' : 'paid'}.`}
       confirmLabel={actionLabel}
       confirmingLabel="Saving..."
       isConfirming={isProcessing}
-      confirmDisabled={!paidDate}
+      confirmDisabled={!paidDate || !amountValid}
     >
       <div className="space-y-2 rounded-2xl border border-border bg-secondary/20 p-4">
         <div className="flex items-center justify-between text-sm">
@@ -57,7 +65,7 @@ export function MarkPaidDialog({ open, bill, onOpenChange, onConfirm, isProcessi
           <span className="max-w-[200px] truncate font-semibold text-foreground">{bill.name}</span>
         </div>
         <div className="flex items-center justify-between text-sm">
-          <span className="text-muted-foreground">Amount</span>
+          <span className="text-muted-foreground">Planned</span>
           <span className="font-bold text-foreground">{formatMoney(bill.amount, currency, hideAmountsOnOpen)}</span>
         </div>
         {bill.absenceDeduction != null && bill.absenceDeduction > 0 && (
@@ -86,23 +94,34 @@ export function MarkPaidDialog({ open, bill, onOpenChange, onConfirm, isProcessi
       </div>
 
       <div className="space-y-2 pb-2">
-        <label htmlFor="deductionAmount" className="text-sm font-semibold text-foreground">
-          Absence Deduction <span className="text-muted-foreground font-normal">(Optional)</span>
+        <label htmlFor="paidAmount" className="text-sm font-semibold text-foreground">
+          {amountLabel} <span className="text-destructive">*</span>
         </label>
         <div className="relative">
           <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground font-semibold">{currency}</span>
           <Input
-            id="deductionAmount"
+            id="paidAmount"
             type="number"
+            inputMode="decimal"
             step="0.01"
             min="0"
             placeholder="0.00"
-            value={absenceDeduction ?? ''}
-            onChange={(e) => setAbsenceDeduction(e.target.value === '' ? undefined : parseFloat(e.target.value))}
+            value={amountInput}
+            onChange={(e) => setAmountInput(e.target.value)}
             className="pl-14 bg-secondary/30"
           />
         </div>
-        <p className="text-xs text-muted-foreground">Update or add absence deduction for this period if applicable.</p>
+        {amountValid && difference !== 0 ? (
+          <p className={`text-xs font-medium ${difference > 0 === isIncome ? 'text-success' : 'text-warning'}`}>
+            {formatMoney(Math.abs(difference), currency, hideAmountsOnOpen)} {difference > 0 ? 'more' : 'less'} than planned
+          </p>
+        ) : (
+          <p className="text-xs text-muted-foreground">
+            {isIncome
+              ? 'Change this if your pay was different, like 13th month pay, overtime or an absence.'
+              : 'Change this if you paid a different amount.'}
+          </p>
+        )}
       </div>
     </ConfirmSheet>
   )

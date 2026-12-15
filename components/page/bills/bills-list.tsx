@@ -129,6 +129,8 @@ export function BillsList({
         const isArchived = bill.status === 'archived'
         const isOverdue = !isSettled && typeof dueDays === 'number' && dueDays < 0
         const showMarkPaid = !isSettled
+        // Once settled, show what actually came in or went out (a payslip rarely matches the plan).
+        const shownAmount = isSettled && bill.paidAmount ? bill.paidAmount : bill.amount
         const markActionLabel = isIncome ? (showMarkPaid ? 'Mark Received' : 'Mark Unreceived') : (showMarkPaid ? 'Mark Paid' : 'Mark Unpaid')
         const cardTone = isOverdue
           ? 'border-warning/40 bg-gradient-to-br from-warning/15 via-warning/6 to-transparent shadow-sm shadow-warning/10'
@@ -208,9 +210,16 @@ export function BillsList({
                 </div>
 
                 <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5">
-                  <p className={`text-xl font-bold ${statusTone}`}>
-                    {formatMoney(bill.amount, currency, hideAmountsOnOpen)}
-                  </p>
+                  <div>
+                    <p className={`text-xl font-bold ${statusTone}`}>
+                      {formatMoney(shownAmount, currency, hideAmountsOnOpen)}
+                    </p>
+                    {shownAmount !== bill.amount && (
+                      <p className="text-xs text-muted-foreground">
+                        Planned {formatMoney(bill.amount, currency, hideAmountsOnOpen)}
+                      </p>
+                    )}
+                  </div>
                   <div className="flex items-center gap-2">
                     {isArchived ? (
                       <Button

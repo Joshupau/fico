@@ -148,10 +148,10 @@ export default function BillsPage() {
     setMarkPaidDialogOpen(true)
   }
 
-  const handleConfirmMarkPaid = (id: string, paidDate: string, absenceDeduction?: number) => {
+  const handleConfirmMarkPaid = (id: string, paidDate: string, paidAmount: number) => {
     setProcessingBillId(id)
     markPaid(
-      { id, paidDate, ...(absenceDeduction !== undefined && { absenceDeduction }) },
+      { id, paidDate, paidAmount },
       {
         onSuccess: () => {
           const isIncome = markPaidBill?.type === 'income'
