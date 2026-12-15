@@ -108,9 +108,12 @@ export function SpendingChart({ period, walletId, offset = 0 }: ChartProps) {
 
       {/* Chart */}
       {isLoading ? (
-        <div className="flex-1 min-h-[180px] bg-secondary rounded-lg animate-pulse" />
+        <div className="h-[220px] w-full bg-secondary rounded-lg animate-pulse" />
       ) : (
-        <div className="flex-1 min-h-[180px]">
+        // A fixed height: ResponsiveContainer needs a parent with a definite
+        // height, and the iOS web view gives a flex-1/min-h child none, so the
+        // chart rendered at 0px and showed as an empty card.
+        <div className="relative h-[220px] w-full">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart
               data={chartData}
