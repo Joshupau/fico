@@ -262,7 +262,7 @@ export default function StatisticsPage() {
                 <CategoryDistributionCard period={period} offset={offset} walletId={walletId || undefined} />
                 <PeriodSummaryCard period={period} offset={offset} walletId={walletId || undefined} />
               </div>
-              <div className="mt-4 min-h-[280px]">
+              <div className="mt-4">
                 <SpendingChart period={period} offset={offset} walletId={walletId || undefined} />
               </div>
             </InsightSectionBlock>
