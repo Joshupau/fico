@@ -1,7 +1,12 @@
 "use client"
 
 import { useEffect, useState } from 'react'
+import { PeacockMascot } from '@/components/peacock-mascot'
 
+/**
+ * Shown from the server-rendered HTML until the app hydrates: the full animated Fico, hopping
+ * (still for reduced motion, via the pk-* rules in globals.css), on the theme's background.
+ */
 export default function InitialLoader() {
   const [visible, setVisible] = useState(true)
   const [fadingOut, setFadingOut] = useState(false)
@@ -20,24 +25,17 @@ export default function InitialLoader() {
   return (
     <div
       id="app-loading"
-      style={{
-        position: 'fixed',
-        inset: 0,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        background: '#fff',
-        zIndex: 9999,
-        opacity: fadingOut ? 0 : 1,
-        transition: 'opacity 250ms ease',
-      }}
+      role="status"
+      aria-label="Loading Fico"
+      className="fixed inset-0 z-[9999] flex flex-col items-center justify-center gap-3 bg-background transition-opacity duration-250 ease-out"
+      style={{ opacity: fadingOut ? 0 : 1 }}
     >
-      <svg width="56" height="56" viewBox="0 0 50 50" xmlns="http://www.w3.org/2000/svg" aria-hidden>
-        <circle cx="25" cy="25" r="20" stroke="#e5e7eb" strokeWidth="6" fill="none" />
-        <path d="M45 25a20 20 0 0 1-20 20" stroke="#111827" strokeWidth="6" strokeLinecap="round" fill="none">
-          <animateTransform attributeName="transform" type="rotate" from="0 25 25" to="360 25 25" dur="1s" repeatCount="indefinite" />
-        </path>
-      </svg>
+      <PeacockMascot pose="happy" className="h-32 w-32" label="" />
+      <div className="flex gap-1.5" aria-hidden="true">
+        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary" />
+        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary [animation-delay:0.2s]" />
+        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary [animation-delay:0.4s]" />
+      </div>
     </div>
   )
 }

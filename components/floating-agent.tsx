@@ -238,8 +238,9 @@ export function FloatingAgent() {
     }
   }, [applyCorner, isHidden])
 
+  // Lay out only while open or opening: re-measuring on close moved the panel mid-fade.
   useEffect(() => {
-    layoutPanel()
+    if (isOpen) layoutPanel()
   }, [layoutPanel, offset, isOpen, isHidden])
   const fileInputRef = useRef<HTMLInputElement>(null)
 
@@ -575,8 +576,10 @@ export function FloatingAgent() {
 
         {/* ── Panel ── */}
         <div
-          className={`absolute ${panelLayout.up ? 'bottom-[4.75rem] origin-bottom-right' : 'top-[4.75rem] origin-top-right'} transition-all duration-300 ease-out ${
-            isOpen ? 'pointer-events-auto scale-100 opacity-100' : 'pointer-events-none scale-90 opacity-0'
+          className={`absolute ${panelLayout.up ? 'bottom-[4.75rem] origin-bottom-right' : 'top-[4.75rem] origin-top-right'} motion-safe:transition-[opacity,transform] will-change-[opacity,transform] ${
+            isOpen
+              ? 'pointer-events-auto translate-y-0 scale-100 opacity-100 duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]'
+              : `pointer-events-none scale-95 opacity-0 duration-200 ease-in ${panelLayout.up ? 'translate-y-2' : '-translate-y-2'}`
           }`}
           style={{ right: `${-panelLayout.shift}px` }}
           aria-hidden={!isOpen}
@@ -791,16 +794,16 @@ export function FloatingAgent() {
           onPointerCancel={endDrag}
           aria-label={isOpen ? 'Close Fico' : 'Open Fico'}
           aria-expanded={isOpen}
-          className={`relative flex h-16 w-16 touch-none select-none items-center justify-center rounded-full bg-card shadow-ios-lg ring-2 ring-primary/40 transition-all duration-300 hover:ring-primary ${
+          className={`relative flex h-16 w-16 touch-none select-none items-center justify-center rounded-full bg-card shadow-ios-lg ring-2 ring-primary/40 transition-[transform,box-shadow] duration-300 hover:ring-primary ${
             isOpen ? 'scale-95' : 'scale-100'
           }`}
         >
-          {isOpen ? <X size={24} className="text-primary" /> : (
-            <>
-              <PeacockAvatar className="h-14 w-14" label="Fico, your financial advisor" />
-              <span className="absolute right-0 top-0 h-4 w-4 rounded-full border-2 border-card bg-success" />
-            </>
-          )}
+          {/* Both stay mounted and cross-fade, so the peacock never re-decodes on close. */}
+          <X size={24} aria-hidden="true" className={`absolute text-primary transition-[opacity,transform] duration-200 ${isOpen ? 'rotate-0 opacity-100' : '-rotate-90 opacity-0'}`} />
+          <span aria-hidden={isOpen} className={`flex items-center justify-center transition-[opacity,transform] duration-200 ${isOpen ? 'scale-75 opacity-0' : 'scale-100 opacity-100'}`}>
+            <PeacockAvatar className="h-14 w-14" label="Fico, your financial advisor" />
+            <span className="absolute right-0 top-0 h-4 w-4 rounded-full border-2 border-card bg-success" />
+          </span>
         </button>
 
       </div>
