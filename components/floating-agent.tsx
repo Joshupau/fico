@@ -4,6 +4,8 @@ import { PeacockAvatar } from '@/components/peacock-mascot'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react'
 import { createPortal } from 'react-dom'
+import { useHistory } from 'react-router-dom'
+import { OPEN_PANEL_KEY } from '@/queries/user/chat/chat'
 import { useListTransactions } from '@/queries/user/transaction/transaction'
 import { useListWallets } from '@/queries/user/wallet/wallets'
 import { useListCategories } from '@/queries/user/category/categories'
@@ -83,6 +85,7 @@ export function FloatingAgent() {
   const { currency } = useSettingsStore()
 
   const [isOpen, setIsOpen] = useState(false)
+  const history = useHistory()
   const [isHidden, setIsHidden] = useState(false)
   // While the person scrolls, the launcher slides mostly off the edge so it stops covering
   // amounts on the right of each row; it comes back a moment after scrolling stops.
@@ -482,6 +485,18 @@ export function FloatingAgent() {
     pushAgent(`${summary}\n\n${note}${ask}`)
   }
 
+  // The chat page's "Log or scan a receipt" button sends the user here with this flag set.
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem(OPEN_PANEL_KEY) !== '1') return
+      sessionStorage.removeItem(OPEN_PANEL_KEY)
+      setIsHidden(false)
+      setIsOpen(true)
+    } catch {
+      /* storage blocked: the launcher still works */
+    }
+  }, [])
+
   // A link like /dashboard?log=<message text> (for example from an iPhone Shortcut that runs when a
   // GCash SMS arrives) opens the chat with that message, once the wallets have loaded.
   const linkedText = useRef<string | null>(null)
@@ -821,7 +836,14 @@ export function FloatingAgent() {
 
         {/* ── Launcher ── */}
         <button
-          onClick={() => { if (!justDragged.current) setIsOpen(!isOpen) }}
+          onClick={() => {
+            if (justDragged.current) return
+            // Online, the launcher opens the full Fico chat page. Offline (or in demo) it opens this
+            // on-device panel, which logs entries without the AI model.
+            const demo = process.env.NODE_ENV !== 'production' && process.env.NEXT_PUBLIC_DEMO === 'on'
+            if (!isOpen && navigator.onLine && !demo) history.push('/chat')
+            else setIsOpen(!isOpen)
+          }}
           onPointerDown={(e) => startDrag(e)}
           onPointerMove={moveDrag}
           onPointerUp={endDrag}

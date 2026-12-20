@@ -30,6 +30,7 @@ import GoalsPage from '@/ionic-pages/GoalsPage';
 import DebtsPage from '@/ionic-pages/DebtsPage';
 import PlannedPage from '@/ionic-pages/PlannedPage';
 import WishlistPage from '@/ionic-pages/WishlistPage';
+import ChatPage from '@/ionic-pages/ChatPage';
 import RulesPage from '@/ionic-pages/RulesPage';
 import PayPage from '@/ionic-pages/PayPage';
 import InvestmentsPage from '@/ionic-pages/InvestmentsPage';
@@ -77,6 +78,7 @@ const GuardedGoals = withAuth(GoalsPage);
 const GuardedDebts = withAuth(DebtsPage);
 const GuardedPlanned = withAuth(PlannedPage);
 const GuardedWishlist = withAuth(WishlistPage);
+const GuardedChat = withAuth(ChatPage);
 const GuardedRules = withAuth(RulesPage);
 const GuardedPay = withAuth(PayPage);
 const GuardedInvestments = withAuth(InvestmentsPage);
@@ -94,6 +96,8 @@ setupIonicReact({
 function AppShellInner() {
   const location = useLocation();
   const hideNav = ['/', '/signin', '/signup', '/onboarding', '/auth/callback', '/privacy'].includes(location.pathname);
+  // The chat page is full screen, like other AI chat apps: no bottom nav and no Fico button.
+  const fullScreen = hideNav || location.pathname === '/chat';
   const isAuthenticated = useIsAuthenticated();
   const isAuthLoading = useAuthLoading();
   const userId = useUser()?._id;
@@ -112,8 +116,8 @@ function AppShellInner() {
   }, [userId]);
 
   return (
-    <div className={`h-full flex flex-col bg-background text-foreground${!hideNav ? ' has-bottom-nav' : ''}`}>
-      {!hideNav && <Navbar />}
+    <div className={`h-full flex flex-col bg-background text-foreground${!fullScreen ? ' has-bottom-nav' : ''}`}>
+      {!fullScreen && <Navbar />}
       <div
         className="flex-1 relative"
       >
@@ -141,6 +145,7 @@ function AppShellInner() {
           <Route exact path="/debts" component={GuardedDebts} />
           <Route exact path="/planned" component={GuardedPlanned} />
           <Route exact path="/wishlist" component={GuardedWishlist} />
+          <Route exact path="/chat" component={GuardedChat} />
           <Route exact path="/rules" component={GuardedRules} />
           <Route exact path="/pay" component={GuardedPay} />
           <Route exact path="/investments" component={GuardedInvestments} />
@@ -154,7 +159,7 @@ function AppShellInner() {
         </IonRouterOutlet>
       </div>
       <UpdateBar />
-      {!hideNav && <FloatingAgent />}
+      {!fullScreen && <FloatingAgent />}
       {isAuthenticated && <AppBadge />}
     </div>
   );
