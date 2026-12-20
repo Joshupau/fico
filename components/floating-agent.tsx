@@ -224,7 +224,7 @@ export function FloatingAgent() {
     applyCorner(corner)
   }
 
-  // Restore the saved corner, and keep to it when the window or the bars change size.
+  // Slide the launcher aside during a scroll gesture (see `tucked`).
   useEffect(() => {
     if (isOpen || isHidden) { setTucked(0); return }
     let timer: ReturnType<typeof setTimeout> | undefined
@@ -245,6 +245,7 @@ export function FloatingAgent() {
     }
   }, [isOpen, isHidden])
 
+  // Restore the saved corner, and keep to it when the window or the bars change size.
   useEffect(() => {
     if (isHidden) return
     try {
@@ -261,6 +262,8 @@ export function FloatingAgent() {
     }
   }, [applyCorner, isHidden])
 
+  // Note: Tailwind v4 writes scale-*/translate-*/rotate-* as separate CSS properties, so every
+  // transition-[...] list here names them; listing only `transform` made them snap.
   // Lay out only while open or opening: re-measuring on close moved the panel mid-fade.
   useEffect(() => {
     if (isOpen) layoutPanel()
@@ -599,7 +602,7 @@ export function FloatingAgent() {
 
         {/* ── Panel ── */}
         <div
-          className={`absolute ${panelLayout.up ? 'bottom-[4.75rem] origin-bottom-right' : 'top-[4.75rem] origin-top-right'} motion-safe:transition-[opacity,transform] will-change-[opacity,transform] ${
+          className={`absolute ${panelLayout.up ? 'bottom-[4.75rem] origin-bottom-right' : 'top-[4.75rem] origin-top-right'} motion-safe:transition-[opacity,transform,scale,translate] will-change-[opacity,scale,translate] ${
             isOpen
               ? 'pointer-events-auto translate-y-0 scale-100 opacity-100 duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]'
               : `pointer-events-none scale-95 opacity-0 duration-200 ease-in ${panelLayout.up ? 'translate-y-2' : '-translate-y-2'}`
@@ -818,13 +821,13 @@ export function FloatingAgent() {
           aria-label={isOpen ? 'Close Fico' : 'Open Fico'}
           aria-expanded={isOpen}
           style={{ translate: tucked ? `${tucked * 70}% 0` : undefined, opacity: tucked ? 0.55 : undefined }}
-          className={`relative flex h-16 w-16 touch-none select-none items-center justify-center rounded-full bg-card shadow-ios-lg ring-2 ring-primary/40 transition-[transform,box-shadow,translate,opacity] duration-300 motion-reduce:transition-opacity hover:ring-primary ${
+          className={`relative flex h-16 w-16 touch-none select-none items-center justify-center rounded-full bg-card shadow-ios-lg ring-2 ring-primary/40 transition-[transform,box-shadow,scale,translate,opacity] duration-300 motion-reduce:transition-opacity hover:ring-primary ${
             isOpen ? 'scale-95' : 'scale-100'
           }`}
         >
           {/* Both stay mounted and cross-fade, so the peacock never re-decodes on close. */}
-          <X size={24} aria-hidden="true" className={`absolute text-primary transition-[opacity,transform] duration-200 ${isOpen ? 'rotate-0 opacity-100' : '-rotate-90 opacity-0'}`} />
-          <span aria-hidden={isOpen} className={`flex items-center justify-center transition-[opacity,transform] duration-200 ${isOpen ? 'scale-75 opacity-0' : 'scale-100 opacity-100'}`}>
+          <X size={24} aria-hidden="true" className={`absolute text-primary transition-[opacity,rotate] duration-200 ${isOpen ? 'rotate-0 opacity-100' : '-rotate-90 opacity-0'}`} />
+          <span aria-hidden={isOpen} className={`flex items-center justify-center transition-[opacity,scale] duration-200 ${isOpen ? 'scale-75 opacity-0' : 'scale-100 opacity-100'}`}>
             <PeacockAvatar className="h-14 w-14" label="Fico, your financial advisor" />
             <span className="absolute right-0 top-0 h-4 w-4 rounded-full border-2 border-card bg-success" />
           </span>

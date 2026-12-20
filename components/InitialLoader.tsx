@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from 'react'
-import { PeacockMascot } from '@/components/peacock-mascot'
+import { FicoLoading } from '@/components/ui/fico-loading'
 
 /**
  * Shown from the server-rendered HTML until the app hydrates: the full animated Fico, hopping
@@ -27,15 +27,10 @@ export default function InitialLoader() {
       id="app-loading"
       role="status"
       aria-label="Loading Fico"
-      className="fixed inset-0 z-[9999] flex flex-col items-center justify-center gap-3 bg-background transition-opacity duration-250 ease-out"
+      className="fixed inset-0 z-[9999] flex items-center justify-center bg-background transition-opacity duration-250 ease-out"
       style={{ opacity: fadingOut ? 0 : 1 }}
     >
-      <PeacockMascot pose="happy" className="h-32 w-32" label="" />
-      <div className="flex gap-1.5" aria-hidden="true">
-        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary" />
-        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary [animation-delay:0.2s]" />
-        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary [animation-delay:0.4s]" />
-      </div>
+      <FicoLoading />
     </div>
   )
 }

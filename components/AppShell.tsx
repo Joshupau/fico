@@ -39,6 +39,7 @@ import PrivacyPage from '@/ionic-pages/PrivacyPage';
 import AdminPage from '@/ionic-pages/AdminPage';
 import { TransactionsPage } from '@/ionic-pages/TransactionsPage';
 import { WalletsPage } from '@/ionic-pages/WalletsPage';
+import { FicoLoading } from '@/components/ui/fico-loading';
 
 /** Pages that need a signed-in user wait for the session check, then render or go to sign-in. */
 function withAuth<P extends object>(Page: React.ComponentType<P>) {
@@ -50,8 +51,9 @@ function withAuth<P extends object>(Page: React.ComponentType<P>) {
       return (
         <IonPage>
           <IonContent>
+            {/* Same Fico as the startup screen, so opening the app reads as one continuous load. */}
             <div className="flex h-full min-h-[60vh] items-center justify-center" role="status" aria-label="Loading">
-              <div className="h-8 w-8 animate-spin rounded-full border-4 border-border border-t-primary" />
+              <FicoLoading />
             </div>
           </IonContent>
         </IonPage>
