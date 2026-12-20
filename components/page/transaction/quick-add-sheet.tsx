@@ -5,7 +5,8 @@ import { useHiddenOnOpen } from '@/hooks/use-amount-reveal'
 import { CalendarDays, Delete, Plus, TriangleAlert, X } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
-import { useCreateTransaction } from '@/queries/user/transaction/transaction'
+import { useCreateTransaction, useListTransactions } from '@/queries/user/transaction/transaction'
+import { orderByUse } from '@/utils/category-order'
 import { useTransactionUndo } from '@/queries/user/transaction/undo'
 import { useGoalMilestones } from '@/hooks/use-milestones'
 import { useSafeToSpendInputs } from '@/hooks/use-safe-to-spend'
@@ -99,6 +100,8 @@ export function QuickAddSheet({
     [walletsResponse]
   )
   const categories = useMemo(() => asList(categoriesResponse?.data), [categoriesResponse])
+  // Recent transactions put the categories used most first.
+  const { data: recentResponse } = useListTransactions({ limit: '200' }, open)
 
   const [type, setType] = useState<TransactionType>('expense')
   const [digits, setDigits] = useState('0')
@@ -141,6 +144,7 @@ export function QuickAddSheet({
   // An expense can't be paid straight from a savings wallet: transfer the money out first.
   const sourceWallets = type === 'expense' ? wallets.filter((w) => w.type !== 'savings') : wallets
   const savingsHidden = wallets.length - sourceWallets.length
+  const savingsNote = `${wallets.filter((w) => !sourceWallets.includes(w)).map((w) => w.name || 'Savings').join(', ')} isn\u2019t listed: savings wallets can\u2019t pay directly. Transfer the money to another wallet first.`
 
   // Fall back to the first wallet when nothing (or a stale wallet) was remembered. This runs in the
   // same commit as the reset above, so it checks the wallet that reset just chose (`current`), not
@@ -168,7 +172,10 @@ export function QuickAddSheet({
 
   const amount = parseFloat(digits) || 0
   const fee = feeOn ? parseFloat(feeText) || 0 : 0
-  const visibleCategories = categories.filter((c) => !c.type || c.type === type)
+  const visibleCategories = useMemo(
+    () => orderByUse(categories.filter((c) => !c.type || c.type === type), asList(recentResponse?.data)),
+    [categories, type, recentResponse]
+  )
   const destinations = wallets.filter((w, i) => walletIdOf(w, i) !== walletId)
 
   const press = (key: Key) => {
@@ -436,11 +443,11 @@ export function QuickAddSheet({
                 </div>
               ) : (
                 <p className="text-sm text-muted-foreground">
-                  {savingsHidden > 0 ? 'Savings wallets can\u2019t pay directly. Transfer the money to another wallet first.' : firstWallet ? 'No wallet yet. Saving puts this in a new Cash wallet, and you can add your bank or e-wallet later.' : 'Create a wallet first, then come back to add transactions.'}
+                  {savingsHidden > 0 ? savingsNote : firstWallet ? 'No wallet yet. Saving puts this in a new Cash wallet, and you can add your bank or e-wallet later.' : 'Create a wallet first, then come back to add transactions.'}
                 </p>
               )}
               {savingsHidden > 0 && sourceWallets.length > 0 && (
-                <p className="mt-1.5 text-xs text-muted-foreground">Savings wallets can&apos;t pay directly. Transfer the money to another wallet first.</p>
+                <p className="mt-1.5 text-xs text-muted-foreground">{savingsNote}</p>
               )}
             </div>
 
