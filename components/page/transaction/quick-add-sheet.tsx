@@ -416,12 +416,38 @@ export function QuickAddSheet({
               ))}
             </div>
 
-            <div className="py-1 text-center" aria-live="polite">
+            <div className="py-1 text-center [@media(max-height:720px)]:py-0" aria-live="polite">
               <p className={`flex items-baseline justify-center gap-1.5 font-heading font-semibold tabular-nums ${amountTone}`}>
                 <span className="text-2xl opacity-60">{currencySymbol(currency)}</span>
-                <span className="text-5xl tracking-tight">{prettyDigits(digits)}</span>
+                <span className="text-5xl tracking-tight [@media(max-height:720px)]:text-4xl">{prettyDigits(digits)}</span>
               </p>
             </div>
+
+            {/* Category first: it changes most; the wallet is remembered from last time. */}
+            {type !== 'transfer' && visibleCategories.length > 0 && (
+                <div>
+                  <p className={label}>Category</p>
+                  <div className={scrollRow}>
+                    {visibleCategories.map((category) => {
+                      const id = String(category._id ?? category.id)
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          data-selected={categoryId === id}
+                          onClick={() => {
+                            setCategoryTouched(true)
+                            setCategoryId(categoryId === id ? '' : id)
+                          }}
+                          className={chip(categoryId === id)}
+                        >
+                          {category.name}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+            )}
 
             <div>
               <p className={label}>{type === 'transfer' ? 'From' : 'Wallet'}</p>
@@ -469,32 +495,7 @@ export function QuickAddSheet({
                   )}
                 </div>
               </div>
-            ) : (
-              visibleCategories.length > 0 && (
-                <div>
-                  <p className={label}>Category</p>
-                  <div className={scrollRow}>
-                    {visibleCategories.map((category) => {
-                      const id = String(category._id ?? category.id)
-                      return (
-                        <button
-                          key={id}
-                          type="button"
-                          data-selected={categoryId === id}
-                          onClick={() => {
-                            setCategoryTouched(true)
-                            setCategoryId(categoryId === id ? '' : id)
-                          }}
-                          className={chip(categoryId === id)}
-                        >
-                          {category.name}
-                        </button>
-                      )
-                    })}
-                  </div>
-                </div>
-              )
-            )}
+            ) : null}
 
             <div className="flex items-center gap-2">
               <input

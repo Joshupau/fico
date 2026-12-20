@@ -11,6 +11,9 @@ export async function startDemoRuntime(userId: string, email: string | undefined
   try {
     if ((await local.meta('last_pull_at')) === null) {
       await seedDemo(local.engine)
+      // The demo money is in pesos, so show it in pesos (real users pick a currency at onboarding).
+      const { useSettingsStore } = await import('../../store/settings-store')
+      useSettingsStore.getState().setCurrency('PHP')
       await local.setMeta('last_pull_at', new Date().toISOString())
     }
   } catch (e) {

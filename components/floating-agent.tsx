@@ -83,6 +83,9 @@ export function FloatingAgent() {
 
   const [isOpen, setIsOpen] = useState(false)
   const [isHidden, setIsHidden] = useState(false)
+  // While the person scrolls, the launcher slides mostly off the edge so it stops covering
+  // amounts on the right of each row; it comes back a moment after scrolling stops.
+  const [tucked, setTucked] = useState<0 | 1 | -1>(0)
 
   // Dragging: the whole chat (launcher + panel) moves by an offset from its default corner.
   const rootRef = useRef<HTMLDivElement>(null)
@@ -222,6 +225,26 @@ export function FloatingAgent() {
   }
 
   // Restore the saved corner, and keep to it when the window or the bars change size.
+  useEffect(() => {
+    if (isOpen || isHidden) { setTucked(0); return }
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const onScrollGesture = () => {
+      if (drag.current) return
+      const rect = rootRef.current?.getBoundingClientRect()
+      if (!rect) return
+      setTucked(rect.left + rect.width / 2 < window.innerWidth / 2 ? -1 : 1)
+      clearTimeout(timer)
+      timer = setTimeout(() => setTucked(0), 900)
+    }
+    window.addEventListener('wheel', onScrollGesture, { passive: true })
+    window.addEventListener('touchmove', onScrollGesture, { passive: true })
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('wheel', onScrollGesture)
+      window.removeEventListener('touchmove', onScrollGesture)
+    }
+  }, [isOpen, isHidden])
+
   useEffect(() => {
     if (isHidden) return
     try {
@@ -794,7 +817,8 @@ export function FloatingAgent() {
           onPointerCancel={endDrag}
           aria-label={isOpen ? 'Close Fico' : 'Open Fico'}
           aria-expanded={isOpen}
-          className={`relative flex h-16 w-16 touch-none select-none items-center justify-center rounded-full bg-card shadow-ios-lg ring-2 ring-primary/40 transition-[transform,box-shadow] duration-300 hover:ring-primary ${
+          style={{ translate: tucked ? `${tucked * 70}% 0` : undefined, opacity: tucked ? 0.55 : undefined }}
+          className={`relative flex h-16 w-16 touch-none select-none items-center justify-center rounded-full bg-card shadow-ios-lg ring-2 ring-primary/40 transition-[transform,box-shadow,translate,opacity] duration-300 motion-reduce:transition-opacity hover:ring-primary ${
             isOpen ? 'scale-95' : 'scale-100'
           }`}
         >
