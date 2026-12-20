@@ -47,6 +47,7 @@ const g = goalTemplates(rows, today, ['Travel'])
 const ef = g.find((t) => t.id === 'emergency')
 check('emergency fund is 3 months of usual spending, tidied', ef?.targetAmount === tidyAmount(((9000 + 1500 + 30) / 3) * 3), ef)
 check('goals already named are not offered again', !g.some((t) => t.id === 'travel'))
+check('a goal whose name contains the template name counts too', !goalTemplates(rows, today, ['Demo Emergency Fund 2027']).some((t) => t.id === 'emergency'))
 check('other goals ask for the amount', g.filter((t) => t.id !== 'emergency').every((t) => t.targetAmount === null))
 check('no history: emergency fund asks for the amount too', goalTemplates([], today, [])[0].targetAmount === null)
 

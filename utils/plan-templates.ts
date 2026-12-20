@@ -119,5 +119,7 @@ export function goalTemplates(transactions: Tx[], today: Date, existingNames: st
     { id: 'move', emoji: '🏠', name: 'Moving fund', hint: 'Deposit, advance rent and the move itself', targetAmount: null },
     { id: 'christmas', emoji: '🎄', name: 'Christmas fund', hint: 'Gifts, Noche Buena and travel home', targetAmount: null },
   ]
-  return list.filter((g) => !have.has(g.name.toLowerCase()))
+  // "My emergency fund" or "Emergency fund 2027" counts as having one too.
+  const owned = (name: string) => [...have].some((n) => n.includes(name.toLowerCase()))
+  return list.filter((g) => !owned(g.name))
 }
