@@ -456,7 +456,8 @@ function LookBackView() {
     const cash = snapshots.filter((r) => r.wallet.type !== 'credit_card')
     const cards = snapshots.filter((r) => r.wallet.type === 'credit_card')
     // Only wallets that existed then, so a later opening balance is not read as income.
-    const nowCash = cash.filter((r) => r.balance !== null).reduce((s, r) => s + Number(r.wallet.balance), 0)
+    // Archived wallets hold nothing now, whatever their last balance was.
+    const nowCash = cash.filter((r) => r.balance !== null && r.wallet.status !== 'archived').reduce((s, r) => s + Number(r.wallet.balance), 0)
     return { cash: sum(cash), cards: sum(cards), nowCash }
   }, [snapshots])
 

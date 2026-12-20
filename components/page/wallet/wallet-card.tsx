@@ -1,6 +1,6 @@
 'use client'
 
-import { Archive, ArrowDownLeft, ArrowUpRight, Banknote, CreditCard, MoreHorizontal, Pencil, PiggyBank, Smartphone, Wallet } from 'lucide-react'
+import { Archive, ArrowDownLeft, ArrowUpRight, Banknote, CreditCard, GitMerge, MoreHorizontal, Pencil, PiggyBank, Smartphone, Trash2, Wallet } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useSettingsStore } from '@/store/settings-store'
 import { formatMoney } from '@/utils/formatter'
@@ -31,6 +31,8 @@ interface WalletCardProps {
   onArchive?: (id: string) => void
   onTransfer?: (id: string) => void
   onReceive?: (id: string) => void
+  onMerge?: (id: string) => void
+  onDelete?: (id: string) => void
 }
 
 const TYPE_ICON = {
@@ -78,6 +80,8 @@ export function WalletCard({
   onArchive,
   onTransfer,
   onReceive,
+  onMerge,
+  onDelete,
 }: WalletCardProps) {
   const { hideAmountsOnOpen } = useSettingsStore()
   const [hiddenLocal, setHiddenLocal] = useState(hideAmountsOnOpen)
@@ -156,6 +160,7 @@ export function WalletCard({
                     { label: 'Edit', icon: Pencil, run: onEdit },
                     { label: 'Send money', icon: ArrowUpRight, run: onTransfer },
                     { label: 'Receive money', icon: ArrowDownLeft, run: onReceive },
+                    ...(onMerge ? [{ label: 'Merge into…', icon: GitMerge, run: onMerge }] : []),
                   ].map(({ label, icon: Icon, run }) => (
                     <button
                       key={label}
@@ -216,7 +221,33 @@ export function WalletCard({
 
       {archived && (
         <div className="absolute inset-0 flex items-center justify-center bg-background/70 backdrop-blur-sm">
-          <span className="rounded-full bg-card px-3 py-1 text-xs font-semibold text-muted-foreground shadow-ios">Archived</span>
+          <div className="flex flex-col items-center gap-2">
+            <span className="rounded-full bg-card px-3 py-1 text-xs font-semibold text-muted-foreground shadow-ios">Archived</span>
+            {(onMerge || onDelete) && (
+              <div className="flex gap-2">
+                {onMerge && (
+                  <button
+                    type="button"
+                    onClick={() => onMerge(id)}
+                    className="flex min-h-11 items-center gap-1.5 rounded-full bg-card px-3 text-xs font-semibold text-foreground shadow-ios hover:bg-secondary"
+                  >
+                    <GitMerge className="h-3.5 w-3.5" />
+                    Merge
+                  </button>
+                )}
+                {onDelete && (
+                  <button
+                    type="button"
+                    onClick={() => onDelete(id)}
+                    className="flex min-h-11 items-center gap-1.5 rounded-full bg-card px-3 text-xs font-semibold text-destructive shadow-ios hover:bg-secondary"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Delete
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>

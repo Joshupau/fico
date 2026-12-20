@@ -1,5 +1,5 @@
 // Run: npx tsx scripts/test-forecast.mts
-import { buildForecast } from '../utils/forecast'
+import { balancesAt, buildForecast } from '../utils/forecast'
 
 let failures = 0
 let passes = 0
@@ -45,6 +45,21 @@ check('daily spend lowers the line each day', slider.points[10].balance === 8000
 // Past planned items are ignored.
 const past = buildForecast({ ...base, planned: [{ ...planned[0], date: '2026-10-01' }] })
 check('past item ignored', past.endBalance === 10000, past.endBalance)
+
+// Look-back: an archived wallet counts only up to the day it was archived (fico-api 0076).
+{
+  const wallets = [
+    { id: 'a', name: 'BDO', type: 'bank', balance: 6000, status: 'active', createdAt: '2026-01-01T00:00:00Z' },
+    { id: 'old', name: 'Old BDO', type: 'bank', balance: 12344.76, status: 'archived', createdAt: '2026-01-01T00:00:00Z', archivedAt: '2026-08-21T00:00:00Z' },
+    { id: 'legacy', name: 'Legacy', type: 'cash', balance: 50, status: 'archived', createdAt: '2026-01-01T00:00:00Z' },
+  ]
+  const before = balancesAt(wallets, [], new Date('2026-08-01T00:00:00Z'))
+  const after = balancesAt(wallets, [], new Date('2026-09-01T00:00:00Z'))
+  check('archived wallet counts before its archive date', before.find((r) => r.wallet.id === 'old')?.balance === 12344.76, before)
+  check('archived wallet counts nothing after its archive date', after.find((r) => r.wallet.id === 'old')?.balance === null, after)
+  check('archived wallet with no date counts nothing', before.find((r) => r.wallet.id === 'legacy')?.balance === null, before)
+  check('active wallet unaffected', after.find((r) => r.wallet.id === 'a')?.balance === 6000, after)
+}
 
 console.log(`${passes} passed, ${failures} failed`)
 if (failures) process.exit(1)

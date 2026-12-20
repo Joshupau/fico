@@ -9,6 +9,8 @@ export type LedgerWallet = {
   createdAt?: string
   /** Date of the wallet's earliest completed transaction, which can predate createdAt for imports. */
   firstActivityAt?: string
+  /** When it was archived. From then on it counts in no balance (fico-api 0076). */
+  archivedAt?: string | null
 }
 
 export type LedgerTxn = {
@@ -65,7 +67,7 @@ const walletDelta = (txn: LedgerTxn, walletId: string): number => {
 
 export type WalletSnapshot = {
   wallet: LedgerWallet
-  /** Null when the wallet did not exist yet on that date. */
+  /** Null when the wallet did not exist yet on that date, or had been archived by then. */
   balance: number | null
 }
 
@@ -83,9 +85,11 @@ export function balancesAt(wallets: LedgerWallet[], txnsAfter: LedgerTxn[], asOf
     const firstActivity = wallet.firstActivityAt ? new Date(wallet.firstActivityAt) : null
     // Imported history can predate the wallet record, so earlier activity counts as existing.
     const existed = !created || created.getTime() <= asOf.getTime() || (!!firstActivity && firstActivity.getTime() <= asOf.getTime())
+    // Archived wallets count in history only: up to the moment they were archived.
+    const archivedBy = wallet.status === 'archived' && (!wallet.archivedAt || new Date(wallet.archivedAt).getTime() <= asOf.getTime())
     return {
       wallet,
-      balance: existed ? round2(Number(wallet.balance) - storedChange) : null,
+      balance: existed && !archivedBy ? round2(Number(wallet.balance) - storedChange) : null,
     }
   })
 }

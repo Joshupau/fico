@@ -11,6 +11,7 @@ import { WalletCard } from '@/components/page/wallet/wallet-card'
 import { CreateWalletModal } from '@/components/page/wallet/create-wallet-modal'
 import { CreateTransactionModal } from '@/components/page/transaction/create-transaction-modal'
 import { ReconcileSheet } from '@/components/page/wallet/reconcile-sheet'
+import { DeleteWalletSheet, MergeWalletSheet } from '@/components/page/wallet/merge-wallet-sheet'
 import { useArchiveWallet, useListWallets, useSyncCardBills } from '@/queries/user/wallet/wallets'
 import { useSettingsStore } from '@/store/settings-store'
 import { formatMoney } from '@/utils/formatter'
@@ -108,6 +109,8 @@ export function WalletsPage() {
   const [showReceiveModal, setShowReceiveModal] = useState(false)
   const [selectedWalletId, setSelectedWalletId] = useState<string | null>(null)
   const [showReconcile, setShowReconcile] = useState(false)
+  const [mergeSourceId, setMergeSourceId] = useState<string | null>(null)
+  const [deleteId, setDeleteId] = useState<string | null>(null)
 
   const { data: walletResponse, isLoading, refetch } = useListWallets()
   const { mutate: archiveWallet } = useArchiveWallet()
@@ -310,6 +313,8 @@ export function WalletsPage() {
                               onArchive={handleArchiveWallet}
                               onTransfer={handleTransfer}
                               onReceive={handleReceive}
+                              onMerge={setMergeSourceId}
+                              onDelete={setDeleteId}
                             />
                           ))}
                         </div>
@@ -349,6 +354,21 @@ export function WalletsPage() {
       />
 
       <ReconcileSheet open={showReconcile} onClose={() => setShowReconcile(false)} />
+
+      <MergeWalletSheet
+        source={wallets.find((w) => w.id === mergeSourceId) ?? null}
+        wallets={wallets}
+        onClose={() => setMergeSourceId(null)}
+      />
+
+      <DeleteWalletSheet
+        wallet={wallets.find((w) => w.id === deleteId) ?? null}
+        onClose={() => setDeleteId(null)}
+        onNeedsMerge={(w) => {
+          setDeleteId(null)
+          setMergeSourceId(w.id)
+        }}
+      />
 
       {/* Transfer Modal */}
 
