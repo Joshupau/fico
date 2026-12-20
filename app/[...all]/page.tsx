@@ -17,6 +17,7 @@ export async function generateStaticParams() {
     { all: ['debts'] },
     { all: ['planned'] },
     { all: ['wishlist'] },
+    { all: ['chat'] },
     { all: ['rules'] },
     { all: ['pay'] },
     { all: ['investments'] },
