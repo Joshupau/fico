@@ -14,6 +14,7 @@ import { useSettingsStore } from '@/store/settings-store'
 import { ManageHeader } from '@/components/page/manage-header'
 import { formatMoney } from '@/utils/formatter'
 import type { WishlistItem, WishlistPriority, WishlistStatus } from '@/types/wishlist'
+import { useRevealAll } from '@/hooks/use-amount-reveal'
 
 const TABS: { value: WishlistStatus; label: string }[] = [
   { value: 'wanted', label: 'Wanted' },
@@ -33,8 +34,8 @@ const monthlyFor = (item: WishlistItem, today: string) => {
 }
 
 export default function WishlistPage() {
-  const { currency, hideAmountsOnOpen } = useSettingsStore()
-  const [showAmounts, setShowAmounts] = useState(!hideAmountsOnOpen)
+  const { currency } = useSettingsStore()
+  const [showAmounts, toggleAmounts] = useRevealAll()
   const [tab, setTab] = useState<WishlistStatus>('wanted')
   const [sheet, setSheet] = useState<{ open: boolean; item: WishlistItem | null }>({ open: false, item: null })
   const [deleting, setDeleting] = useState<WishlistItem | null>(null)
@@ -95,7 +96,7 @@ export default function WishlistPage() {
             loading={isLoading}
             summary={wanted.length > 0 ? `${money(totals.wanted)} still to buy · ${wanted.length} item${wanted.length === 1 ? '' : 's'}` : undefined}
             showAmounts={showAmounts}
-            onToggleAmounts={() => setShowAmounts((v) => !v)}
+            onToggleAmounts={toggleAmounts}
             onAdd={openNew}
           />
 

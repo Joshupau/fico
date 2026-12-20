@@ -14,6 +14,7 @@ import { useSettingsStore } from '@/store/settings-store'
 import { ManageHeader } from '@/components/page/manage-header'
 import { formatMoney } from '@/utils/formatter'
 import type { PlannedItem, PlannedItemType } from '@/types/planned-item'
+import { useRevealAll } from '@/hooks/use-amount-reveal'
 
 type Tab = 'all' | PlannedItemType
 
@@ -26,8 +27,8 @@ const TABS: { value: Tab; label: string }[] = [
 const localToday = () => format(new Date(), 'yyyy-MM-dd')
 
 export default function PlannedPage() {
-  const { currency, hideAmountsOnOpen } = useSettingsStore()
-  const [showAmounts, setShowAmounts] = useState(!hideAmountsOnOpen)
+  const { currency } = useSettingsStore()
+  const [showAmounts, toggleAmounts] = useRevealAll()
   const [tab, setTab] = useState<Tab>('all')
   const [sheet, setSheet] = useState<{ open: boolean; item: PlannedItem | null; type: PlannedItemType }>({ open: false, item: null, type: 'income' })
   const [deleting, setDeleting] = useState<PlannedItem | null>(null)
@@ -72,7 +73,7 @@ export default function PlannedPage() {
             loading={isLoading}
             summary={totals.count > 0 ? `${signed(totals.lowNet)} planned net · ${totals.count} still ahead` : undefined}
             showAmounts={showAmounts}
-            onToggleAmounts={() => setShowAmounts((v) => !v)}
+            onToggleAmounts={toggleAmounts}
             onAdd={openNew}
           />
 

@@ -14,10 +14,11 @@ import { useSettingsStore } from '@/store/settings-store'
 import { ManageHeader } from '@/components/page/manage-header'
 import { formatMoney } from '@/utils/formatter'
 import type { Goal } from '@/types/goal'
+import { useRevealAll } from '@/hooks/use-amount-reveal'
 
 export default function GoalsPage() {
-  const { currency, hideAmountsOnOpen } = useSettingsStore()
-  const [showAmounts, setShowAmounts] = useState(!hideAmountsOnOpen)
+  const { currency } = useSettingsStore()
+  const [showAmounts, toggleAmounts] = useRevealAll()
   const [sheet, setSheet] = useState<{ open: boolean; goal: Goal | null }>({ open: false, goal: null })
 
   const { data: goalsResponse, isLoading } = useListGoals()
@@ -54,7 +55,7 @@ export default function GoalsPage() {
             loading={loading}
             summary={goals.length > 0 ? `${money(remaining)} left to save · ${active.length} open${reached.length ? `, ${reached.length} reached` : ''}` : undefined}
             showAmounts={showAmounts}
-            onToggleAmounts={() => setShowAmounts((v) => !v)}
+            onToggleAmounts={toggleAmounts}
             onAdd={() => setSheet({ open: true, goal: null })}
           />
 

@@ -71,7 +71,8 @@ const flattenPages = (pages: unknown[] | undefined) => (pages ?? []).flatMap((pa
 const totalOf = (pages: unknown[] | undefined) => (pages?.length ? extractPaginationMeta(pages[0]).totalItems : 0)
 
 export default function BillsPage() {
-  const { currency, hideAmountsOnOpen } = useSettingsStore()
+  const { currency } = useSettingsStore()
+  const [hideAmountsOnOpen] = useState(() => useSettingsStore.getState().hideAmountsOnOpen)
   const [filters, setFilters] = useState<BillsFilterState>(initialFilters)
   const [processingBillId, setProcessingBillId] = useState<string | null>(null)
 

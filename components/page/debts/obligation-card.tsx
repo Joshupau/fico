@@ -5,6 +5,7 @@ import { format, differenceInCalendarDays } from 'date-fns'
 import { Archive, ArrowDownLeft, ArrowUpRight, BellRing, MoreHorizontal, Pencil } from 'lucide-react'
 import { useSettingsStore } from '@/store/settings-store'
 import { formatMoney } from '@/utils/formatter'
+import { TapReveal, useCardReveal } from '@/components/ui/tap-reveal'
 import type { Obligation } from '@/types/obligation'
 import { MilestoneJourney, TickedProgress } from '@/components/page/milestones/journey'
 import { UtangReminderSheet } from '@/components/page/debts/utang-reminder-sheet'
@@ -22,7 +23,8 @@ export function ObligationCard({ obligation, hideAmounts, onPay, onEdit, onArchi
   const [menu, setMenu] = useState(false)
   const [remind, setRemind] = useState(false)
   const isDebt = obligation.direction === 'debt'
-  const money = (value: number) => formatMoney(value, obligation.currency || currency, hideAmounts)
+  const reveal = useCardReveal(hideAmounts)
+  const money = (value: number) => formatMoney(value, obligation.currency || currency, reveal.hidden)
 
   const total = Number(obligation.totalWithInterest ?? obligation.principalAmount) || 0
   const remaining = Number(obligation.remainingBalance) || 0
@@ -85,7 +87,9 @@ export function ObligationCard({ obligation, hideAmounts, onPay, onEdit, onArchi
       <div className="mt-4 flex items-end justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{isDebt ? 'Left to pay' : 'Left to collect'}</p>
-          <p className="font-heading text-2xl font-bold tabular-nums text-foreground">{money(remaining)}</p>
+          <TapReveal reveal={reveal} label={`${obligation.name} amounts`}>
+            <p className="font-heading text-2xl font-bold tabular-nums text-foreground">{money(remaining)}</p>
+          </TapReveal>
         </div>
         <p className="shrink-0 pb-1 text-xs tabular-nums text-muted-foreground">of {money(total)}</p>
       </div>

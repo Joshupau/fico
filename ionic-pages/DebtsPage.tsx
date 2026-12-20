@@ -13,6 +13,7 @@ import { useSettingsStore } from '@/store/settings-store'
 import { ManageHeader } from '@/components/page/manage-header'
 import { formatMoney } from '@/utils/formatter'
 import type { Obligation, ObligationDirection } from '@/types/obligation'
+import { useRevealAll } from '@/hooks/use-amount-reveal'
 
 type Tab = 'all' | ObligationDirection
 
@@ -23,8 +24,8 @@ const TABS: { value: Tab; label: string }[] = [
 ]
 
 export default function DebtsPage() {
-  const { currency, hideAmountsOnOpen } = useSettingsStore()
-  const [showAmounts, setShowAmounts] = useState(!hideAmountsOnOpen)
+  const { currency } = useSettingsStore()
+  const [showAmounts, toggleAmounts] = useRevealAll()
   const [tab, setTab] = useState<Tab>('all')
   const [sheet, setSheet] = useState<{ open: boolean; obligation: Obligation | null; direction: ObligationDirection }>({ open: false, obligation: null, direction: 'debt' })
   const [paying, setPaying] = useState<Obligation | null>(null)
@@ -76,7 +77,7 @@ export default function DebtsPage() {
             loading={summaryLoading}
             summary={activeCount > 0 ? `You owe ${money(owe)} · owed to you ${money(owed)}` : undefined}
             showAmounts={showAmounts}
-            onToggleAmounts={() => setShowAmounts((v) => !v)}
+            onToggleAmounts={toggleAmounts}
             onAdd={() => setSheet({ open: true, obligation: null, direction: tab === 'lending' ? 'lending' : 'debt' })}
           />
 

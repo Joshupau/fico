@@ -92,7 +92,8 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: str
 }
 
 function FutureView() {
-  const { currency, hideAmountsOnOpen } = useSettingsStore()
+  const { currency } = useSettingsStore()
+  const [hideAmountsOnOpen] = useState(() => useSettingsStore.getState().hideAmountsOnOpen)
   const money = (n: number) => formatMoney(n, currency, hideAmountsOnOpen)
   const [days, setDays] = useState(90)
   const [includeTypical, setIncludeTypical] = useState(true)
@@ -432,7 +433,8 @@ function FutureView() {
 }
 
 function LookBackView() {
-  const { currency, hideAmountsOnOpen } = useSettingsStore()
+  const { currency } = useSettingsStore()
+  const [hideAmountsOnOpen] = useState(() => useSettingsStore.getState().hideAmountsOnOpen)
   const money = (n: number) => formatMoney(n, currency, hideAmountsOnOpen)
   const [dateText, setDateText] = useState(() => format(subDays(new Date(), 30), 'yyyy-MM-dd'))
 

@@ -5,6 +5,7 @@ import { format, differenceInCalendarDays, parseISO } from 'date-fns'
 import { CheckCircle2, ExternalLink, Gift, MoreHorizontal, Pencil, RotateCcw, ShoppingBag, Sparkles, Trash2 } from 'lucide-react'
 import { useSettingsStore } from '@/store/settings-store'
 import { formatMoney } from '@/utils/formatter'
+import { TapReveal, useCardReveal } from '@/components/ui/tap-reveal'
 import type { WishlistItem, WishlistPriority } from '@/types/wishlist'
 
 interface WishlistItemCardProps {
@@ -27,6 +28,7 @@ const ICONS = { need: ShoppingBag, want: Gift, someday: Sparkles }
 export const safeUrl = (url?: string | null) => (url && /^https?:\/\//i.test(url.trim()) ? url.trim() : null)
 
 export function WishlistItemCard({ item, hideAmounts, onEdit, onToggleBought, onDelete }: WishlistItemCardProps) {
+  const reveal = useCardReveal(hideAmounts)
   const { currency } = useSettingsStore()
   const [menu, setMenu] = useState(false)
   const bought = item.status === 'bought'
@@ -91,10 +93,10 @@ export function WishlistItemCard({ item, hideAmounts, onEdit, onToggleBought, on
       </div>
 
       <div className="mt-4 flex items-end justify-between gap-3">
-        <div className="min-w-0">
+        <TapReveal reveal={reveal} label={`${item.name} price`} className="min-w-0">
           <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Price</p>
-          <p className="truncate font-heading text-xl font-bold tabular-nums text-foreground">{formatMoney(item.price, currency, hideAmounts)}</p>
-        </div>
+          <p className="truncate font-heading text-xl font-bold tabular-nums text-foreground">{formatMoney(item.price, currency, reveal.hidden)}</p>
+        </TapReveal>
         {when && <p className={`shrink-0 pb-1 text-xs tabular-nums ${late ? 'text-warning' : 'text-muted-foreground'}`}>{when}</p>}
       </div>
 

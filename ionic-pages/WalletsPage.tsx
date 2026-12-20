@@ -16,6 +16,7 @@ import { useArchiveWallet, useListWallets, useSyncCardBills } from '@/queries/us
 import { useSettingsStore } from '@/store/settings-store'
 import { formatMoney } from '@/utils/formatter'
 import { InterestPayout, WalletStatus, WalletType } from '@/types/wallet'
+import { useRevealAll } from '@/hooks/use-amount-reveal'
 
 interface WalletViewModel {
   id: string
@@ -101,8 +102,7 @@ export function WalletsPage() {
   const [filterType, setFilterType] = useState<string>('all')
   const [showArchived, setShowArchived] = useState(false)
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
-  const { hideAmountsOnOpen } = useSettingsStore()
-  const [showAmounts, setShowAmounts] = useState(!hideAmountsOnOpen)
+  const [showAmounts, toggleAmounts] = useRevealAll()
   const [showCreateModal, setShowCreateModal] = useState(false)
   const [selectedWallet, setSelectedWallet] = useState<WalletViewModel | null>(null)
   const [showTransferModal, setShowTransferModal] = useState(false)
@@ -218,7 +218,7 @@ export function WalletsPage() {
             loading={isLoading}
             summary={activeWallets.length > 0 ? `Net worth ${money(assets - owed)}${cards.length > 0 ? ` · ${money(owed)} owed on cards` : ''}` : undefined}
             showAmounts={showAmounts}
-            onToggleAmounts={() => setShowAmounts((v) => !v)}
+            onToggleAmounts={toggleAmounts}
             onAdd={() => setShowCreateModal(true)}
             actions={
               wallets.length > 0 && (

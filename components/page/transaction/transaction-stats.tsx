@@ -6,6 +6,7 @@ import { BarChart3, Eye, EyeOff } from 'lucide-react'
 import { useSettingsStore } from '@/store/settings-store'
 import { formatMoney } from '@/utils/formatter'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useRevealAll } from '@/hooks/use-amount-reveal'
 
 interface TransactionStats {
   totalIncome: number
@@ -26,8 +27,8 @@ interface TransactionStatsProps {
  * breakdowns are on Insights.
  */
 export function TransactionStats({ stats, isLoading, periodPhrase }: TransactionStatsProps) {
-  const { currency, hideAmountsOnOpen } = useSettingsStore()
-  const [showAmounts, setShowAmounts] = useState(!hideAmountsOnOpen)
+  const { currency } = useSettingsStore()
+  const [showAmounts, toggleAmounts] = useRevealAll()
   const money = (value: number) => formatMoney(value, currency, !showAmounts)
   const net = stats.totalIncome - stats.totalExpense
 
@@ -47,7 +48,7 @@ export function TransactionStats({ stats, isLoading, periodPhrase }: Transaction
       )}
       <button
         type="button"
-        onClick={() => setShowAmounts((v) => !v)}
+        onClick={toggleAmounts}
         aria-label={showAmounts ? 'Hide amounts' : 'Show amounts'}
         className="shrink-0 rounded-full p-1 hover:bg-secondary hover:text-foreground"
       >

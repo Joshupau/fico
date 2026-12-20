@@ -1,9 +1,10 @@
 'use client'
 
 import { Archive, ArrowDownLeft, ArrowUpRight, Banknote, CreditCard, GitMerge, MoreHorizontal, Pencil, PiggyBank, Smartphone, Trash2, Wallet } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useSettingsStore } from '@/store/settings-store'
 import { formatMoney } from '@/utils/formatter'
+import { TapReveal, useCardReveal } from '@/components/ui/tap-reveal'
 import { InstitutionLogo } from '@/components/ui/institution-logo'
 import { getInstitution, matchInstitution } from '@/lib/ph-institutions'
 
@@ -83,15 +84,10 @@ export function WalletCard({
   onMerge,
   onDelete,
 }: WalletCardProps) {
-  const { hideAmountsOnOpen } = useSettingsStore()
-  const [hiddenLocal, setHiddenLocal] = useState(hideAmountsOnOpen)
+  const [hiddenOnOpen] = useState(() => useSettingsStore.getState().hideAmountsOnOpen)
   const [showMenu, setShowMenu] = useState(false)
-
-  useEffect(() => {
-    setHiddenLocal(hideAmountsOnOpen)
-  }, [hideAmountsOnOpen])
-
-  const hidden = hideAmounts ?? hiddenLocal
+  const reveal = useCardReveal(hideAmounts ?? hiddenOnOpen)
+  const hidden = reveal.hidden
   const money = (value: number) => formatMoney(value, currency, hidden)
   // Older wallets have no institution set, so guess it from the name ("GCash", "BPI Savings").
   const known = getInstitution(institution) ?? matchInstitution(name)
@@ -211,7 +207,9 @@ export function WalletCard({
         ) : (
           <p className={`text-[10px] font-semibold uppercase tracking-wider ${soft}`}>{isCard ? 'Used credit' : 'Balance'}</p>
         )}
-        <p className="mt-0.5 truncate font-heading text-xl font-bold tabular-nums">{money(balance)}</p>
+        <TapReveal reveal={reveal} label={`${name} amounts`}>
+          <p className="mt-0.5 truncate font-heading text-xl font-bold tabular-nums">{money(balance)}</p>
+        </TapReveal>
         {isSavings && totalInterestEarned > 0 && (
           <p className={`mt-0.5 truncate text-[11px] tabular-nums ${soft}`}>
             Put in {money(putIn)} · Earned {money(totalInterestEarned)}

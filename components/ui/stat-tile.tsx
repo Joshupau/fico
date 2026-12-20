@@ -1,10 +1,11 @@
 'use client'
 
 import * as React from 'react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
 import { useSettingsStore } from '@/store/settings-store'
 import { cn } from '@/lib/utils'
+import { useCardReveal } from '@/components/ui/tap-reveal'
 
 type StatTone = 'primary' | 'success' | 'warning' | 'destructive' | 'accent' | 'highlight' | 'neutral'
 
@@ -82,12 +83,12 @@ export function StatTile({
   isLoading = false,
   className,
 }: StatTileProps) {
-  const hideAmountsOnOpen = useSettingsStore((s) => s.hideAmountsOnOpen)
-  const [visible, setVisible] = useState(!hideAmountsOnOpen)
-
-  useEffect(() => {
-    setVisible(!hideAmountsOnOpen)
-  }, [hideAmountsOnOpen])
+  const [startHidden] = useState(() => useSettingsStore.getState().hideAmountsOnOpen)
+  // Starts hidden when the setting says so; a reveal hides again after a few seconds.
+  const reveal = useCardReveal(startHidden)
+  const [shownByHand, setShownByHand] = useState(true)
+  const visible = startHidden ? !reveal.hidden : shownByHand
+  const toggleVisible = startHidden ? reveal.toggle : () => setShownByHand((v) => !v)
 
   const styles = TONE_STYLES[tone]
   const showValue = !hideable || visible
@@ -102,7 +103,7 @@ export function StatTile({
           {hideable && (
             <button
               type="button"
-              onClick={() => setVisible((v) => !v)}
+              onClick={toggleVisible}
               className="shrink-0 rounded-lg bg-secondary p-2 text-muted-foreground transition-colors hover:text-foreground"
               aria-label={visible ? `Hide ${label}` : `Show ${label}`}
             >

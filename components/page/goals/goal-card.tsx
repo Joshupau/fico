@@ -5,6 +5,7 @@ import { format, parseISO } from 'date-fns'
 import { Archive, MoreHorizontal, Pencil, PiggyBank } from 'lucide-react'
 import { useSettingsStore } from '@/store/settings-store'
 import { formatMoney } from '@/utils/formatter'
+import { TapReveal, useCardReveal } from '@/components/ui/tap-reveal'
 import type { Goal } from '@/types/goal'
 import type { GoalProgress } from './goal-progress'
 import { MilestoneJourney, TickedProgress } from '@/components/page/milestones/journey'
@@ -20,7 +21,8 @@ interface GoalCardProps {
 export function GoalCard({ goal, progress, hideAmounts, onEdit, onArchive }: GoalCardProps) {
   const { currency } = useSettingsStore()
   const [menu, setMenu] = useState(false)
-  const money = (value: number) => formatMoney(value, currency, hideAmounts)
+  const reveal = useCardReveal(hideAmounts)
+  const money = (value: number) => formatMoney(value, currency, reveal.hidden)
   const { saved, remaining, pct, reached, daysLeft, monthlyNeeded } = progress
   const late = !reached && daysLeft !== null && daysLeft < 0
 
@@ -73,7 +75,9 @@ export function GoalCard({ goal, progress, hideAmounts, onEdit, onArchive }: Goa
       <div className="mt-4 flex items-end justify-between gap-3">
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Saved so far</p>
-          <p className="font-heading text-2xl font-bold tabular-nums text-foreground">{money(saved)}</p>
+          <TapReveal reveal={reveal} label={`${goal.name} amounts`}>
+            <p className="font-heading text-2xl font-bold tabular-nums text-foreground">{money(saved)}</p>
+          </TapReveal>
         </div>
         <p className="pb-1 text-xs tabular-nums text-muted-foreground">of {money(Number(goal.targetAmount) || 0)}</p>
       </div>

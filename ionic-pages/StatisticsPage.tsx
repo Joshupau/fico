@@ -69,7 +69,8 @@ export default function StatisticsPage() {
   const [walletId, setWalletId] = useState<string>('')
   const [walletsOpen, setWalletsOpen] = useState(false)
   const { data: walletsResponse } = useListWallets()
-  const { currency, hideAmountsOnOpen } = useSettingsStore()
+  const { currency } = useSettingsStore()
+  const [hideAmountsOnOpen] = useState(() => useSettingsStore.getState().hideAmountsOnOpen)
   const money = (n: number) => formatMoney(n, currency, hideAmountsOnOpen)
 
   const { data: topCategoriesResponse, isLoading: topLoading } = useTopCategories({ period, offset, walletId: walletId || undefined, type: 'expense' })

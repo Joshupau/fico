@@ -14,6 +14,7 @@ import { useSettingsStore } from '@/store/settings-store'
 import { formatMoney } from '@/utils/formatter'
 import { cn } from '@/lib/utils'
 import { freelancerTax, leaveValue, nextFilingDeadline, selfEmployedContributions, takeHome, thirteenthMonth, BENEFITS_EXEMPT } from '@/utils/ph-pay'
+import { useRevealAll } from '@/hooks/use-amount-reveal'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const asList = (data: any): any[] => (Array.isArray(data) ? data : Array.isArray(data?.items) ? data.items : [])
@@ -68,8 +69,8 @@ function Line({ label, value, strong, tone }: { label: string; value: string; st
 
 /** Manage > Pay & taxes: take-home pay, 13th month, leave, and freelancer tax, with Philippine rates. */
 export default function PayPage() {
-  const { currency, hideAmountsOnOpen } = useSettingsStore()
-  const [showAmounts, setShowAmounts] = useState(!hideAmountsOnOpen)
+  const { currency } = useSettingsStore()
+  const [showAmounts, toggleAmounts] = useRevealAll()
   const money = (n: number) => formatMoney(n, currency, !showAmounts)
   const pay = usePayStore()
   const today = useMemo(() => new Date(), [])
@@ -117,7 +118,7 @@ export default function PayPage() {
             title="Pay & taxes"
             statsHref=""
             showAmounts={showAmounts}
-            onToggleAmounts={() => setShowAmounts((v) => !v)}
+            onToggleAmounts={toggleAmounts}
             summary={pay.mode === 'employee' ? (pay.monthlyBasic > 0 ? `${money(salary.net)} take-home a month` : undefined) : pay.freelanceGross > 0 ? `About ${money(Math.min(tax.graduated, tax.eightPercent ?? Infinity))} tax this year` : undefined}
           />
 

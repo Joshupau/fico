@@ -9,6 +9,7 @@ import { matchInstitution } from '@/lib/ph-institutions'
 import type { InvestmentAction } from '@/components/page/investments/investment-action-sheet'
 import { useSettingsStore } from '@/store/settings-store'
 import { formatMoney } from '@/utils/formatter'
+import { TapReveal, useCardReveal } from '@/components/ui/tap-reveal'
 import { coinLabel, coinLogoSrc, formatCoinPrice, formatCoinQuantity, priceAsOf } from '@/utils/crypto-prices'
 import type { LiveHolding } from '@/queries/crypto/prices'
 import type { Investment } from '@/types/investment'
@@ -29,7 +30,8 @@ export function InvestmentCard({ investment, live, hideAmounts, onAction, onEdit
   const meta = investmentType(investment.type)
   const coinLogo = investment.type === 'crypto' ? coinLogoSrc(investment.coinId, investment.coinSymbol) : undefined
   const platform = matchInstitution(investment.platform)
-  const money = (value: number) => formatMoney(value, investment.currency || currency, hideAmounts)
+  const reveal = useCardReveal(hideAmounts)
+  const money = (value: number) => formatMoney(value, investment.currency || currency, reveal.hidden)
 
   const principal = Number(investment.principalAmount) || 0
   const value = live ? live.value : Number(investment.currentValue) || 0
@@ -84,7 +86,9 @@ export function InvestmentCard({ investment, live, hideAmounts, onAction, onEdit
           <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
             {sold ? 'Sold for' : live ? (live.stale ? `Worth now · ${priceAsOf(live.at)}` : 'Worth now · live') : 'Worth now'}
           </p>
-          <p className="font-heading text-2xl font-bold tabular-nums text-foreground">{money(value)}</p>
+          <TapReveal reveal={reveal} label={`${investment.name} amounts`}>
+            <p className="font-heading text-2xl font-bold tabular-nums text-foreground">{money(value)}</p>
+          </TapReveal>
         </div>
         <p className={`rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums ${up ? 'bg-success/15 text-success' : 'bg-destructive/10 text-destructive'}`}>
           {up ? '+' : '-'}
@@ -95,7 +99,7 @@ export function InvestmentCard({ investment, live, hideAmounts, onAction, onEdit
       {live && investment.coinId && (
         <p className="mt-1 text-xs text-muted-foreground">
           {formatCoinQuantity(Number(investment.quantity))} {coinLabel(investment.coinId, investment.coinSymbol)} at{' '}
-          {formatCoinPrice(live.price, investment.currency || currency, hideAmounts)}
+          {formatCoinPrice(live.price, investment.currency || currency, reveal.hidden)}
           {live.change24h != null && (
             <span className={live.change24h >= 0 ? 'text-success' : 'text-destructive'}>
               {' '}

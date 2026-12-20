@@ -19,7 +19,8 @@ export default function BudgetsPage() {
   // Budgets live inside plans. Until the plans update reaches the account, the page is just budgets.
   const plansOn = !budgetMonth.plansUnavailable
   const [newPlanRequest, setNewPlanRequest] = useState(0)
-  const { currency, hideAmountsOnOpen } = useSettingsStore()
+  const { currency } = useSettingsStore()
+  const [hideAmountsOnOpen] = useState(() => useSettingsStore.getState().hideAmountsOnOpen)
   // One line of totals for the month; the full breakdown is on Statistics.
   const spent = budgetMonth.planStatuses.reduce((sum, p) => sum + p.spent, 0)
   const target = budgetMonth.planStatuses.reduce((sum, p) => sum + p.spendTarget, 0)

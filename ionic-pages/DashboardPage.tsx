@@ -28,6 +28,7 @@ import { useSafeToSpendInputs } from '@/hooks/use-safe-to-spend'
 import { safeToSpend } from '@/utils/safe-to-spend'
 import { WeeklySpendingHeatmap } from '@/components/page/home/weekly-spending-heatmap'
 import { TriageInbox, useUncategorized } from '@/components/page/transaction/triage-inbox'
+import { useRevealAll } from '@/hooks/use-amount-reveal'
 
 const SHORTCUTS: { label: string; hint: string; href: string; icon: LucideIcon }[] = [
   { label: 'Budgets', hint: 'Set spending limits', href: '/budgets', icon: PieChart },
@@ -84,8 +85,8 @@ export default function DashboardPage() {
   const [period, setPeriod] = useState<Period>('month')
   const [customizeOpen, setCustomizeOpen] = useState(false)
   const user = useUser()
-  const { currency, hideAmountsOnOpen } = useSettingsStore()
-  const [showAmounts, setShowAmounts] = useState(!hideAmountsOnOpen)
+  const { currency } = useSettingsStore()
+  const [showAmounts, toggleAmounts] = useRevealAll()
   const money = (value: number) => formatMoney(value, currency, !showAmounts)
 
   const { data: walletsResponse, isLoading: walletsLoading } = useListWallets()
@@ -468,7 +469,7 @@ export default function DashboardPage() {
                   period={period}
                   onPeriodChange={setPeriod}
                   showAmounts={showAmounts}
-                  onToggleAmounts={() => setShowAmounts((v) => !v)}
+                  onToggleAmounts={toggleAmounts}
                 />
               <nav aria-label="Shortcuts" className="-mx-1 mt-3 flex gap-2 lg:hidden overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                   {SHORTCUTS.map(({ label, href, icon: Icon }) => (
