@@ -45,7 +45,7 @@ export default function BudgetsPage() {
           
           {plansOn ? <PlansSection data={budgetMonth} month={month} newPlanRequest={newPlanRequest} /> : <BudgetList month={month} />}
 
-          <BudgetTemplates />
+          <BudgetTemplates plans={plansOn ? budgetMonth.plans : null} />
           
           <BudgetModal 
             open={isModalOpen} 
