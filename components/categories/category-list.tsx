@@ -14,6 +14,8 @@ import {
 import { useTopCategories } from '@/queries/user/transaction/transaction'
 import { CategoryCard, CategoryActions } from '@/components/page/categories/category-card'
 import { DeleteCategoryDialog } from '@/components/page/categories/delete-category-dialog'
+import { PlaceCategoriesSheet } from '@/components/page/categories/place-categories-sheet'
+import { groupCategories, hasMainCategories, isMainCategory, unplacedCategories } from '@/lib/category-groups'
 
 interface CategoryViewModel {
   id: string
@@ -23,6 +25,10 @@ interface CategoryViewModel {
   color?: string
   status?: 'active' | 'archived'
   transactionCount?: number
+  key?: string | null
+  parentId?: string | null
+  isMain?: boolean
+  parentName?: string
 }
 
 interface CategoryApiItem {
@@ -33,6 +39,8 @@ interface CategoryApiItem {
   icon?: string
   color?: string
   status?: string
+  key?: string | null
+  parentId?: string | null
 }
 
 const normalizeCategory = (
@@ -50,6 +58,9 @@ const normalizeCategory = (
     color: category.color,
     status: (category.status === 'archived' ? 'archived' : 'active') as 'active' | 'archived',
     transactionCount: transactionCountByCategoryId[resolvedId] ?? 0,
+    key: category.key ?? null,
+    parentId: category.parentId ?? null,
+    isMain: isMainCategory(category),
   }
 }
 
@@ -59,6 +70,7 @@ export default function CategoryList({ searchQuery = '' }: { searchQuery?: strin
   const [deletingCategory, setDeletingCategory] = useState<CategoryViewModel | null>(null)
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid')
   const [statusView, setStatusView] = useState<'active' | 'archived'>('active')
+  const [placing, setPlacing] = useState(false)
 
   const { data: activeResponse, isLoading: activeLoading } = useListCategories({ limit: '200' })
   const { data: archivedResponse, isLoading: archivedLoading } = useListCategories({ limit: '200', status: 'archived' })
@@ -93,7 +105,11 @@ export default function CategoryList({ searchQuery = '' }: { searchQuery?: strin
   }
 
   const activeCategories = useMemo(
-    () => toViewModels(activeResponse),
+    () => {
+      const list = toViewModels(activeResponse)
+      const names = new Map(list.map((c) => [c.id, c.name]))
+      return list.map((c) => ({ ...c, parentName: c.parentId ? names.get(c.parentId) : undefined }))
+    },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [activeResponse, transactionCountByCategoryId]
   )
@@ -110,6 +126,48 @@ export default function CategoryList({ searchQuery = '' }: { searchQuery?: strin
     [archivedResponse])
 
   const findCategory = (id: string) => categories.find((c) => c.id === id) ?? null
+
+  // Grouped under main categories (0077) on the plain active view; search and archived stay flat.
+  const grouped = statusView === 'active' && !searchQuery.trim() && hasMainCategories(activeCategories)
+  const groups = useMemo(() => (grouped ? groupCategories(categories) : []), [grouped, categories])
+  const unplaced = useMemo(() => unplacedCategories(activeCategories), [activeCategories])
+  const mains = useMemo(() => activeCategories.filter((c) => c.isMain), [activeCategories])
+
+  const renderCategory = (c: CategoryViewModel, inGroup = false) =>
+    viewMode === 'grid' ? (
+      <CategoryCard
+        key={c.id}
+        {...c}
+        parentName={inGroup ? undefined : c.parentName}
+        {...actions}
+      />
+    ) : (
+      <div
+        key={c.id}
+        className={`p-4 bg-card border border-border rounded-xl flex justify-between items-center hover:border-primary/30 transition-all duration-300 ${
+          c.status === 'archived' ? 'opacity-70' : ''
+        } ${inGroup && !c.isMain ? 'ml-6' : ''}`}
+      >
+        <div className="flex items-center gap-4 min-w-0">
+          <div
+            className="w-10 h-10 shrink-0 rounded-xl flex items-center justify-center text-white"
+            style={{ backgroundColor: c.color }}
+          >
+            {c.icon || <Hash className="w-5 h-5" />}
+          </div>
+          <div className="min-w-0">
+            <div className="font-semibold text-foreground truncate">{c.name}</div>
+            <div className="text-xs text-muted-foreground capitalize truncate">
+              {c.isMain ? 'Main · ' : ''}{c.type}{c.status === 'archived' ? ' · Archived' : ''}
+              {!inGroup && c.parentName ? ` · in ${c.parentName}` : ''}
+            </div>
+          </div>
+        </div>
+        <CategoryActions id={c.id} status={c.status} canDelete={!c.isMain} {...actions} />
+      </div>
+    )
+
+  const listClass = viewMode === 'grid' ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4' : 'space-y-3'
 
   const handleArchive = (categoryId: string) => {
     archiveCategory(
@@ -183,46 +241,43 @@ export default function CategoryList({ searchQuery = '' }: { searchQuery?: strin
         </div>
       </div>
 
+      {statusView === 'active' && unplaced.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/30 bg-primary/5 p-4">
+          <div>
+            <p className="text-sm font-semibold text-foreground">
+              {unplaced.length === 1 ? '1 category needs a main category' : `${unplaced.length} categories need a main category`}
+            </p>
+            <p className="text-xs text-muted-foreground">So reports can add them up with the rest.</p>
+          </div>
+          <Button size="sm" className="rounded-full" onClick={() => setPlacing(true)}>
+            Place them
+          </Button>
+        </div>
+      )}
+
       {isLoading ? (
         <div className={viewMode === 'grid' ? "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" : "space-y-3"}>
           {[...Array(6)].map((_, index) => (
             <div key={index} className="h-32 rounded-xl bg-card border border-border animate-pulse" />
           ))}
         </div>
-      ) : categories.length > 0 ? (
-        <div className={viewMode === 'grid' ? "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" : "space-y-3"}>
-          {categories.map((c) => (
-            viewMode === 'grid' ? (
-              <CategoryCard 
-                key={c.id} 
-                {...c}
-                {...actions}
-              />
-            ) : (
-              <div
-                key={c.id}
-                className={`p-4 bg-card border border-border rounded-xl flex justify-between items-center hover:border-primary/30 transition-all duration-300 ${
-                  c.status === 'archived' ? 'opacity-70' : ''
-                }`}
-              >
-                <div className="flex items-center gap-4">
-                  <div
-                    className="w-10 h-10 rounded-xl flex items-center justify-center text-white"
-                    style={{ backgroundColor: c.color }}
-                  >
-                    {c.icon || <Hash className="w-5 h-5" />}
-                  </div>
-                  <div>
-                    <div className="font-semibold text-foreground">{c.name}</div>
-                    <div className="text-xs text-muted-foreground capitalize">
-                      {c.type}{c.status === 'archived' ? ' · Archived' : ''}
-                    </div>
-                  </div>
-                </div>
-                <CategoryActions id={c.id} status={c.status} {...actions} />
+      ) : grouped && categories.length > 0 ? (
+        <div className="space-y-8">
+          {groups.map((g) => (
+            <section key={g.main?.id ?? 'unplaced'} aria-label={g.main ? g.main.name : 'Not placed yet'}>
+              <h2 className="mb-3 text-sm font-semibold text-muted-foreground">
+                {g.main ? `${g.main.icon ? `${g.main.icon} ` : ''}${g.main.name}` : 'Not placed yet'}
+                {g.main && <span className="ml-2 text-xs font-normal capitalize">{g.main.type}</span>}
+              </h2>
+              <div className={listClass}>
+                {(g.main ? [g.main, ...g.subs] : g.subs).map((c) => renderCategory(c, true))}
               </div>
-            )
+            </section>
           ))}
+        </div>
+      ) : categories.length > 0 ? (
+        <div className={listClass}>
+          {categories.map((c) => renderCategory(c))}
         </div>
       ) : statusView === 'archived' || searchQuery.trim() ? (
         <div className="px-6 py-12 bg-card/30 border border-dashed border-border rounded-2xl">
@@ -254,6 +309,7 @@ export default function CategoryList({ searchQuery = '' }: { searchQuery?: strin
         replacements={activeCategories.filter((c) => c.type === deletingCategory?.type && c.id !== deletingCategory?.id)}
         isDeleting={isDeleting}
       />
+      <PlaceCategoriesSheet open={placing} onClose={() => setPlacing(false)} unplaced={unplaced} mains={mains} />
     </div>
   )
 }

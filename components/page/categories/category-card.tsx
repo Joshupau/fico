@@ -18,12 +18,14 @@ interface CategoryActionsProps {
   onArchive?: (id: string) => void
   onUnarchive?: (id: string) => void
   onDelete?: (id: string) => void
+  /** Main categories (fixed defaults) can be hidden but not deleted. */
+  canDelete?: boolean
   className?: string
 }
 
 // Shared by the grid card and the list row. Opened from a tap as well as a hover, since the app
 // runs on phones where nothing hovers.
-export function CategoryActions({ id, status = 'active', onEdit, onArchive, onUnarchive, onDelete, className }: CategoryActionsProps) {
+export function CategoryActions({ id, status = 'active', onEdit, onArchive, onUnarchive, onDelete, canDelete = true, className }: CategoryActionsProps) {
   const isArchived = status === 'archived'
 
   return (
@@ -51,14 +53,18 @@ export function CategoryActions({ id, status = 'active', onEdit, onArchive, onUn
             <span>Archive</span>
           </DropdownMenuItem>
         )}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          onClick={() => requestAnimationFrame(() => onDelete?.(id))}
-          className="gap-2 text-destructive focus:text-destructive focus:bg-destructive/10"
-        >
-          <Trash2 className="w-4 h-4" />
-          <span>Delete</span>
-        </DropdownMenuItem>
+        {canDelete && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onClick={() => requestAnimationFrame(() => onDelete?.(id))}
+              className="gap-2 text-destructive focus:text-destructive focus:bg-destructive/10"
+            >
+              <Trash2 className="w-4 h-4" />
+              <span>Delete</span>
+            </DropdownMenuItem>
+          </>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   )
@@ -72,6 +78,8 @@ interface CategoryCardProps {
   color?: string
   status?: 'active' | 'archived'
   transactionCount?: number
+  isMain?: boolean
+  parentName?: string
   onEdit?: (id: string) => void
   onArchive?: (id: string) => void
   onUnarchive?: (id: string) => void
@@ -86,6 +94,8 @@ export function CategoryCard({
   color = '#6366f1', // Default indigo
   status = 'active',
   transactionCount = 0,
+  isMain = false,
+  parentName,
   onEdit,
   onArchive,
   onUnarchive,
@@ -129,10 +139,11 @@ export function CategoryCard({
                 {type === 'income' ? <ArrowUpRight className="w-3 h-3 mr-0.5" /> : <ArrowDownLeft className="w-3 h-3 mr-0.5" />}
                 {type}
               </Badge>
+              {isMain && <Badge variant="secondary" className="text-[10px] px-1.5 py-0">Main</Badge>}
               {isArchived && <Badge variant="secondary" className="text-[10px] px-1.5 py-0">Archived</Badge>}
             </div>
-            <p className="text-xs text-muted-foreground">
-              {transactionCount} transactions
+            <p className="text-xs text-muted-foreground truncate">
+              {transactionCount} transactions{parentName ? ` · in ${parentName}` : ''}
             </p>
           </div>
         </div>
@@ -144,6 +155,7 @@ export function CategoryCard({
           onArchive={onArchive}
           onUnarchive={onUnarchive}
           onDelete={onDelete}
+          canDelete={!isMain}
           className="md:opacity-0 md:group-hover:opacity-100 md:data-[state=open]:opacity-100 transition-opacity"
         />
       </div>
