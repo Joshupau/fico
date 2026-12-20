@@ -6,6 +6,7 @@ import { ArrowDown, ArrowUp, Plus, Wand2 } from 'lucide-react'
 import { EmptyState } from '@/components/peacock-mascot'
 import { ManageHeader } from '@/components/page/manage-header'
 import { useRuleSheet } from '@/components/page/rules/rule-sheet'
+import { RuleTemplates } from '@/components/page/rules/rule-templates'
 import { Switch } from '@/components/ui/switch'
 import { useListCategories } from '@/queries/user/category/categories'
 import { useListWallets } from '@/queries/user/wallet/wallets'
@@ -70,7 +71,7 @@ export default function RulesPage() {
               </div>
             ) : rules.length === 0 ? (
               <div className="rounded-3xl border border-border bg-card p-10 shadow-ios">
-                <EmptyState pose="advisor" title="No rules yet" description='Try "description contains jollibee → Food". You can also make one right after you fix a category.'>
+                <EmptyState pose="advisor" title="No rules yet" description="Start with a ready-made one below, or make your own. You can also make one right after you fix a category.">
                   <button type="button" onClick={openNew} className="flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground">
                     <Plus className="h-4 w-4" />
                     Add a rule
@@ -114,6 +115,14 @@ export default function RulesPage() {
               </ol>
             )}
           </div>
+
+          {!isLoading && (
+            <section className="mt-8" aria-labelledby="rule-templates-heading">
+              <h2 id="rule-templates-heading" className="text-sm font-semibold text-foreground">Ready-made rules</h2>
+              <p className="mb-3 mt-1 text-sm text-muted-foreground">One tap adds them. Open one to see what it would have caught.</p>
+              <RuleTemplates rules={rules} />
+            </section>
+          )}
         </main>
       </IonContent>
     </IonPage>

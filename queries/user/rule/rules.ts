@@ -79,6 +79,23 @@ export const useCreateRule = () => {
   })
 }
 
+/** Several rules in one insert (rule templates), placed last in the order given. */
+export const useCreateRules = () => {
+  const invalidate = useInvalidate()
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (list: SaveRuleData[]) => {
+      if (!list.length) return
+      const existing = queryClient.getQueryData<Rule[]>(RULES_KEY) ?? []
+      const last = existing.reduce((m, r) => Math.max(m, r.position), 0)
+      const { error } = await supabase.from('rules').insert(list.map((d, i) => toRow({ ...d, position: last + 1 + i })))
+      if (error) throw error
+    },
+    onSuccess: invalidate,
+    onError: (error) => handleApiError(error),
+  })
+}
+
 export const useUpdateRule = () => {
   const invalidate = useInvalidate()
   return useMutation({
