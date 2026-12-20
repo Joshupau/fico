@@ -16,9 +16,11 @@ interface GoalSheetProps {
   onClose: () => void
   /** When set, edits this goal instead of creating one. */
   goal?: Goal | null
+  /** A new goal's starting values (goal templates). The user can change them before saving. */
+  initial?: { name: string; targetAmount?: number | null } | null
 }
 
-export function GoalSheet({ open, onClose, goal }: GoalSheetProps) {
+export function GoalSheet({ open, onClose, goal, initial }: GoalSheetProps) {
   const { currency, hideAmountsOnOpen } = useSettingsStore()
   const { mutate: create, isPending: creating } = useCreateGoal()
   const { mutate: update, isPending: updating } = useUpdateGoal()
@@ -33,10 +35,11 @@ export function GoalSheet({ open, onClose, goal }: GoalSheetProps) {
 
   useEffect(() => {
     if (!open) return
-    setName(goal?.name ?? '')
-    setTarget(goal ? String(goal.targetAmount) : '')
+    setName(goal?.name ?? initial?.name ?? '')
+    setTarget(goal ? String(goal.targetAmount) : initial?.targetAmount ? String(initial.targetAmount) : '')
     setDeadline(goal?.deadline ?? '')
     setWalletIds(goal?.linkedWalletIds ?? [])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, goal])
 
   const toggleWallet = (id: string) =>

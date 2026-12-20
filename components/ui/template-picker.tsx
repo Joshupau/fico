@@ -15,6 +15,8 @@ export interface TemplateItem {
   status: TemplateStatus
   /** Why it can't be added, shown in place of the button. */
   unavailableReason?: string
+  /** This card's button text when it differs from the list's addLabel (e.g. "Set up" opens a form). */
+  actionLabel?: string
   /** Shown when the card is opened: what adding it would do. */
   preview?: ReactNode
 }
@@ -70,11 +72,11 @@ export function TemplatePicker({ items, onAdd, addingId = null, addLabel = 'Add'
                   type="button"
                   onClick={() => onAdd(item.id)}
                   disabled={!!addingId}
-                  aria-label={`${addLabel} ${item.title}`}
+                  aria-label={`${item.actionLabel ?? addLabel} ${item.title}`}
                   className="flex min-h-9 shrink-0 items-center gap-1 rounded-full bg-primary px-3.5 py-1.5 text-xs font-semibold text-primary-foreground disabled:opacity-60"
                 >
                   {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
-                  {addLabel}
+                  {item.actionLabel ?? addLabel}
                 </button>
               )}
             </div>

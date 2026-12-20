@@ -10,6 +10,7 @@ import { PlansSection } from '@/components/page/budget/plans/plans-section'
 import { useBudgetMonth } from '@/hooks/use-budget-month'
 import { useSettingsStore } from '@/store/settings-store'
 import { formatMoney } from '@/utils/formatter'
+import { BudgetTemplates } from '@/components/page/budget/templates/budget-templates'
 
 
 export default function BudgetsPage() {
@@ -43,6 +44,8 @@ export default function BudgetsPage() {
           />
           
           {plansOn ? <PlansSection data={budgetMonth} month={month} newPlanRequest={newPlanRequest} /> : <BudgetList month={month} />}
+
+          <BudgetTemplates />
           
           <BudgetModal 
             open={isModalOpen} 

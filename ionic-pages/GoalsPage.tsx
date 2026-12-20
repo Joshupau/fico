@@ -12,6 +12,7 @@ import { useListGoals, useUpdateGoal } from '@/queries/user/goal/goals'
 import { useListWallets } from '@/queries/user/wallet/wallets'
 import { useSettingsStore } from '@/store/settings-store'
 import { ManageHeader } from '@/components/page/manage-header'
+import { GoalTemplates } from '@/components/page/goals/goal-templates'
 import { formatMoney } from '@/utils/formatter'
 import type { Goal } from '@/types/goal'
 import { useRevealAll } from '@/hooks/use-amount-reveal'
@@ -19,7 +20,7 @@ import { useRevealAll } from '@/hooks/use-amount-reveal'
 export default function GoalsPage() {
   const { currency } = useSettingsStore()
   const [showAmounts, toggleAmounts] = useRevealAll()
-  const [sheet, setSheet] = useState<{ open: boolean; goal: Goal | null }>({ open: false, goal: null })
+  const [sheet, setSheet] = useState<{ open: boolean; goal: Goal | null; initial?: { name: string; targetAmount?: number | null } | null }>({ open: false, goal: null })
 
   const { data: goalsResponse, isLoading } = useListGoals()
   const { data: walletsResponse, isLoading: walletsLoading } = useListWallets({ limit: '100' })
@@ -91,10 +92,17 @@ export default function GoalsPage() {
               </div>
             )}
           </div>
+
+          {!loading && (
+            <GoalTemplates
+              existingNames={goals.map((g) => g.goal.name)}
+              onPick={(t) => setSheet({ open: true, goal: null, initial: { name: t.name, targetAmount: t.targetAmount } })}
+            />
+          )}
         </main>
       </IonContent>
 
-      <GoalSheet open={sheet.open} onClose={() => setSheet((s) => ({ ...s, open: false }))} goal={sheet.goal} />
+      <GoalSheet open={sheet.open} onClose={() => setSheet((s) => ({ ...s, open: false }))} goal={sheet.goal} initial={sheet.initial} />
     </IonPage>
   )
 }
