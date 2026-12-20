@@ -7,7 +7,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { IonContent, IonPage } from '@ionic/react'
 import { useHistory, useLocation } from 'react-router-dom'
-import { ArrowDownLeft, ArrowUp, ArrowUpRight, Check, Menu, Plus, RotateCw, Shuffle, SquarePen, Trash2, WifiOff, X } from 'lucide-react'
+import { ArrowDownLeft, ArrowUp, ArrowUpRight, Check, Menu, Plus, ScanLine, RotateCw, Shuffle, SquarePen, Trash2, WifiOff, X } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useQueryClient } from '@tanstack/react-query'
 import { PeacockAvatar, PeacockMascot } from '@/components/peacock-mascot'
@@ -16,6 +16,7 @@ import { CreateTransactionModal } from '@/components/page/transaction/create-tra
 import {
   chatKeys,
   ChatLimitError,
+  OPEN_PANEL_KEY,
   readActed,
   useChatMessages,
   useChatThreads,
@@ -260,7 +261,15 @@ export default function ChatPage() {
       const userMsg: ChatMessage = {
         id: result.user_message_id ?? `u-${Date.now()}`, role: 'user', content: text, actions: null, created_at: new Date().toISOString(),
       }
-      queryClient.setQueryData<ChatMessage[]>(chatKeys.messages(result.thread_id), (old = []) => [...old, userMsg, result.message])
+      // A refetch (say, from switching apps mid-reply) may already hold these rows: stop it, add
+      // only what's missing, then reload the saved turn from the server.
+      const key = chatKeys.messages(result.thread_id)
+      await queryClient.cancelQueries({ queryKey: key })
+      queryClient.setQueryData<ChatMessage[]>(key, (old = []) => {
+        const have = new Set(old.map((m) => m.id))
+        return [...old, ...[userMsg, result.message].filter((m) => !have.has(m.id))]
+      })
+      void queryClient.invalidateQueries({ queryKey: key })
       setPending(null)
       if (result.thread_id !== threadId) {
         setThreadId(result.thread_id)
@@ -290,6 +299,12 @@ export default function ChatPage() {
     } finally {
       setToDelete(null)
     }
+  }
+
+  // The on-device panel logs entries and scans receipts without the AI model or the daily limit.
+  const openPanel = () => {
+    try { sessionStorage.setItem(OPEN_PANEL_KEY, '1') } catch { /* storage blocked */ }
+    history.push('/dashboard')
   }
 
   const close = () => (history.length > 1 ? history.goBack() : history.replace('/dashboard'))
@@ -414,8 +429,17 @@ export default function ChatPage() {
               )}
               <form
                 onSubmit={(e) => { e.preventDefault(); void submit(input) }}
-                className="flex items-end gap-2 rounded-[1.6rem] border border-border bg-card py-1.5 pl-4 pr-1.5 shadow-sm focus-within:border-primary/50"
+                className="flex items-end gap-1 rounded-[1.6rem] border border-border bg-card py-1.5 pl-1.5 pr-1.5 shadow-sm focus-within:border-primary/50"
               >
+                <button
+                  type="button"
+                  onClick={openPanel}
+                  aria-label="Log or scan a receipt"
+                  title="Log or scan a receipt (doesn't use a chat)"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-ui hover:bg-muted active:scale-[0.92]"
+                >
+                  <ScanLine className="h-5 w-5" aria-hidden="true" />
+                </button>
                 <label htmlFor="fico-chat-input" className="sr-only">Message Fico</label>
                 <textarea
                   id="fico-chat-input"

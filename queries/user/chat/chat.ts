@@ -68,10 +68,11 @@ export const useChatMessages = (threadId: string | null) =>
         .from('chat_messages')
         .select('id, role, content, actions, created_at')
         .eq('thread_id', threadId)
-        .order('created_at', { ascending: true })
+        // Newest 500, so a long chat never loses its latest turns; shown oldest first.
+        .order('created_at', { ascending: false })
         .limit(500)
       if (error) throw error
-      return (data ?? []) as ChatMessage[]
+      return ((data ?? []) as ChatMessage[]).reverse()
     },
   })
 
@@ -160,3 +161,6 @@ export function writeActed(key: string, state: ActedState) {
   for (const k of keys.slice(0, Math.max(0, keys.length - 300))) delete all[k]
   localStorage.setItem(ACTED_KEY, JSON.stringify(all))
 }
+
+/** Asks the floating Fico panel (on-device logging and receipt scan) to open on its next mount. */
+export const OPEN_PANEL_KEY = 'fico.openPanel'

@@ -5,6 +5,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import { useHistory } from 'react-router-dom'
+import { OPEN_PANEL_KEY } from '@/queries/user/chat/chat'
 import { useListTransactions } from '@/queries/user/transaction/transaction'
 import { useListWallets } from '@/queries/user/wallet/wallets'
 import { useListCategories } from '@/queries/user/category/categories'
@@ -483,6 +484,18 @@ export function FloatingAgent() {
     const note = unknown.length ? `I don't see a wallet called "${unknown.join('" or "')}". ` : ''
     pushAgent(`${summary}\n\n${note}${ask}`)
   }
+
+  // The chat page's "Log or scan a receipt" button sends the user here with this flag set.
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem(OPEN_PANEL_KEY) !== '1') return
+      sessionStorage.removeItem(OPEN_PANEL_KEY)
+      setIsHidden(false)
+      setIsOpen(true)
+    } catch {
+      /* storage blocked: the launcher still works */
+    }
+  }, [])
 
   // A link like /dashboard?log=<message text> (for example from an iPhone Shortcut that runs when a
   // GCash SMS arrives) opens the chat with that message, once the wallets have loaded.
