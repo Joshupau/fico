@@ -1,5 +1,7 @@
 'use client'
 import { EmptyState } from '@/components/peacock-mascot'
+import { Amount } from '@/components/ui/amount'
+import { useHiddenOnOpen } from '@/hooks/use-amount-reveal'
 import React, { useState, useMemo } from 'react'
 import toast from 'react-hot-toast'
 import { Button } from '@/components/ui/button'
@@ -49,7 +51,8 @@ export default function BillList() {
 
   const { data: billResponse, isLoading, refetch } = useListBills()
   const { mutate: markPaid } = useMarkBillPaid()
-  const { currency, hideAmountsOnOpen } = useSettingsStore()
+  const { currency } = useSettingsStore()
+  const hideAmountsOnOpen = useHiddenOnOpen()
 
   const bills = useMemo(() => {
     const responseData = billResponse?.data as
@@ -109,7 +112,7 @@ export default function BillList() {
                 <div className="text-sm text-muted-foreground">Due {b.dueDate}</div>
               </div>
               <div className="flex items-center gap-2">
-                <div className="font-semibold">{formatMoney(b.amount, currency, hideAmountsOnOpen)}</div>
+                <div className="font-semibold"><Amount value={b.amount} /></div>
                 <div className="flex gap-2">
                   <Button
                     size="sm"

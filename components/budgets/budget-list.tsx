@@ -1,5 +1,7 @@
 'use client'
 import React, { useState, useMemo } from 'react'
+import { Amount } from '@/components/ui/amount'
+import { useHiddenOnOpen } from '@/hooks/use-amount-reveal'
 import toast from 'react-hot-toast'
 import { Button } from '@/components/ui/button'
 import { Plus, LayoutGrid, List, Sparkles } from 'lucide-react'
@@ -122,7 +124,8 @@ export default function BudgetList({ month, groupId, title = 'Active Goals', bar
       isConfirming={removing}
     />
   )
-  const { currency, hideAmountsOnOpen } = useSettingsStore()
+  const { currency } = useSettingsStore()
+  const hideAmountsOnOpen = useHiddenOnOpen()
 
   const budgets = useMemo(() => {
     const responseData = budgetResponse?.data as
@@ -258,7 +261,7 @@ export default function BudgetList({ month, groupId, title = 'Active Goals', bar
                             <p className="font-bold text-foreground">{b.name}</p>
                             <p className="text-xs text-muted-foreground uppercase">{b.period} • {b.categories.length > 0 ? b.categories.map((c) => c.name).join(', ') : 'All expenses'}</p>
                             {b.period === 'yearly' && monthSpent?.[b.id] !== undefined && (
-                              <p className="text-xs text-muted-foreground">In {monthLabel}: {formatMoney(monthSpent[b.id], currency, hideAmountsOnOpen)}</p>
+                              <p className="text-xs text-muted-foreground">In {monthLabel}: <Amount value={monthSpent[b.id]} /></p>
                             )}
                         </div>
                    </div>
@@ -266,7 +269,7 @@ export default function BudgetList({ month, groupId, title = 'Active Goals', bar
                    <div className="flex-1 max-w-xs mx-8 hidden md:block">
                         <div className="flex justify-between text-xs font-bold text-muted-foreground mb-1">
                             <span>{b.percentageUsed.toFixed(0)}% Used</span>
-                            <span>{formatMoney(b.spent, currency, hideAmountsOnOpen)} / {formatMoney(b.amount, currency, hideAmountsOnOpen)}</span>
+                            <span><Amount value={b.spent} /> / <Amount value={b.amount} /></span>
                         </div>
                         <div className="h-2 w-full bg-secondary rounded-full overflow-hidden">
                             <div 
@@ -279,7 +282,7 @@ export default function BudgetList({ month, groupId, title = 'Active Goals', bar
                    <div className="flex items-center gap-4">
                         <div className="text-right">
                            <p className={`font-bold ${b.isOverBudget ? 'text-destructive' : 'text-foreground'}`}>
-                             {formatMoney(b.remaining, currency, hideAmountsOnOpen)}
+                             <Amount value={b.remaining} />
                            </p>
                            <p className="text-xs text-muted-foreground uppercase">{b.isOverBudget ? 'Over Limit' : 'Left'}</p>
                         </div>

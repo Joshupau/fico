@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
+import { useHiddenOnOpen } from '@/hooks/use-amount-reveal'
 import toast from 'react-hot-toast'
 import { Check } from 'lucide-react'
 import { chipClass, Field, FormSheet, fieldClass, MoneyField } from '@/components/ui/form-sheet'
@@ -21,7 +22,8 @@ interface GoalSheetProps {
 }
 
 export function GoalSheet({ open, onClose, goal, initial }: GoalSheetProps) {
-  const { currency, hideAmountsOnOpen } = useSettingsStore()
+  const { currency } = useSettingsStore()
+  const hideAmountsOnOpen = useHiddenOnOpen()
   const { mutate: create, isPending: creating } = useCreateGoal()
   const { mutate: update, isPending: updating } = useUpdateGoal()
   const { data: walletsResponse } = useListWallets({ limit: '100' })

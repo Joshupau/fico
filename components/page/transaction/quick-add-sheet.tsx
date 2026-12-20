@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useHiddenOnOpen } from '@/hooks/use-amount-reveal'
 import { CalendarDays, Delete, Plus, TriangleAlert, X } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
@@ -81,7 +82,8 @@ export function QuickAddSheet({
   transaction,
 }: QuickAddSheetProps) {
   const isEdit = !!transaction
-  const { currency, hideAmountsOnOpen } = useSettingsStore()
+  const { currency } = useSettingsStore()
+  const hideAmountsOnOpen = useHiddenOnOpen()
   const { data: walletsResponse } = useListWallets()
   const { mutateAsync: createWallet, isPending: creatingWallet } = useCreateWallet()
   const { data: categoriesResponse } = useListCategories()

@@ -1,6 +1,8 @@
 'use client'
 
 import { EmptyState } from '@/components/peacock-mascot'
+import { Amount } from '@/components/ui/amount'
+import { useHiddenOnOpen } from '@/hooks/use-amount-reveal'
 import { useMemo } from 'react'
 import { ChartPie, ArrowRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -16,7 +18,8 @@ type PreviewProps = {
 
 export function StatisticsPreviewCard({ period, walletId }: PreviewProps) {
   const { data: topCategoriesResponse, isLoading } = useTopCategories({ period, walletId, type: 'expense' })
-  const { currency, hideAmountsOnOpen } = useSettingsStore()
+  const { currency } = useSettingsStore()
+  const hideAmountsOnOpen = useHiddenOnOpen()
 
   const categories = useMemo(() => normalizeCategoryData(topCategoriesResponse?.data).slice(0, 3), [topCategoriesResponse])
   const total = useMemo(() => getCategoryTotal(categories), [categories])
@@ -56,7 +59,7 @@ export function StatisticsPreviewCard({ period, walletId }: PreviewProps) {
               categories.map((category) => (
                 <div key={category.id} className="rounded-xl border border-border bg-secondary/20 px-3 py-2.5">
                   <p className="truncate text-sm font-semibold text-foreground">{category.name}</p>
-                  <p className="mt-1 text-xs text-muted-foreground">{formatMoney(category.amount, currency, hideAmountsOnOpen)}</p>
+                  <p className="mt-1 text-xs text-muted-foreground"><Amount value={category.amount} /></p>
                 </div>
               ))
             ) : (
@@ -69,7 +72,7 @@ export function StatisticsPreviewCard({ period, walletId }: PreviewProps) {
 
         <div className="rounded-xl border border-border bg-secondary/20 px-4 py-3 text-right">
           <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Preview total</p>
-          <p className="mt-1 text-lg font-black text-foreground">{formatMoney(total, currency, hideAmountsOnOpen)}</p>
+          <p className="mt-1 text-lg font-black text-foreground"><Amount value={total} /></p>
         </div>
       </div>
     </div>

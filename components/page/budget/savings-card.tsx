@@ -1,6 +1,7 @@
 'use client'
 
 import { PiggyBank, ArrowDownToLine, CalendarClock, Target } from 'lucide-react'
+import { useHiddenOnOpen } from '@/hooks/use-amount-reveal'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useSettingsStore } from '@/store/settings-store'
 import { formatMoney } from '@/utils/formatter'
@@ -16,7 +17,8 @@ interface SavingsCardProps {
 
 /** How much you can save this month: income minus what your budgets let you spend, and what you already saved. */
 export function SavingsCard({ summary, monthLabel, isPastMonth, hasSavingsWallets, loading }: SavingsCardProps) {
-  const { currency, hideAmountsOnOpen } = useSettingsStore()
+  const { currency } = useSettingsStore()
+  const hideAmountsOnOpen = useHiddenOnOpen()
   const money = (value: number) => formatMoney(value, currency, hideAmountsOnOpen)
   const { income, received, stillDue, budgeted, canSave, savedSoFar } = summary
   const short = canSave < 0

@@ -1,6 +1,8 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { Amount } from '@/components/ui/amount'
+import { useHiddenOnOpen } from '@/hooks/use-amount-reveal'
 import { Input } from '@/components/ui/input'
 import { ConfirmSheet } from '@/components/ui/confirm-sheet'
 import { Bill } from '@/types/bill'
@@ -18,7 +20,8 @@ interface MarkPaidDialogProps {
 export function MarkPaidDialog({ open, bill, onOpenChange, onConfirm, isProcessing }: MarkPaidDialogProps) {
   const [paidDate, setPaidDate] = useState(new Date().toISOString().split('T')[0])
   const [absenceDeduction, setAbsenceDeduction] = useState<number | undefined>(undefined)
-  const { currency, hideAmountsOnOpen } = useSettingsStore()
+  const { currency } = useSettingsStore()
+  const hideAmountsOnOpen = useHiddenOnOpen()
 
   useEffect(() => {
     if (open && bill) {
@@ -58,12 +61,12 @@ export function MarkPaidDialog({ open, bill, onOpenChange, onConfirm, isProcessi
         </div>
         <div className="flex items-center justify-between text-sm">
           <span className="text-muted-foreground">Amount</span>
-          <span className="font-bold text-foreground">{formatMoney(bill.amount, currency, hideAmountsOnOpen)}</span>
+          <span className="font-bold text-foreground"><Amount value={bill.amount} /></span>
         </div>
         {bill.absenceDeduction != null && bill.absenceDeduction > 0 && (
           <div className="flex items-center justify-between text-sm">
             <span className="text-muted-foreground">Absence Deduction</span>
-            <span className="font-semibold text-warning">{formatMoney(bill.absenceDeduction, currency, hideAmountsOnOpen)}</span>
+            <span className="font-semibold text-warning"><Amount value={bill.absenceDeduction} /></span>
           </div>
         )}
       </div>

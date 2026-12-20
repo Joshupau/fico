@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { useHiddenOnOpen } from '@/hooks/use-amount-reveal'
 import toast from 'react-hot-toast'
 import { FolderKanban, ListChecks, Pencil, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -39,7 +40,8 @@ function Bar({ pct, color, over, className = 'h-2.5' }: { pct: number; color: st
  * that aren't in one (made before plans) are listed so they can be moved in or removed.
  */
 export function PlansSection({ data, month, newPlanRequest = 0 }: { data: BudgetMonth; month: Date; newPlanRequest?: number }) {
-  const { currency, hideAmountsOnOpen } = useSettingsStore()
+  const { currency } = useSettingsStore()
+  const hideAmountsOnOpen = useHiddenOnOpen()
   const money = (v: number) => formatMoney(v, currency, hideAmountsOnOpen)
   const monthLabel = month.toLocaleDateString('en-US', { month: 'long' })
 

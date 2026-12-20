@@ -42,3 +42,13 @@ export function useRevealAll(): [boolean, () => void] {
   const togglePlain = useCallback(() => setPlain((v) => !v), [])
   return startHidden ? [timed, toggleTimed] : [plain, togglePlain]
 }
+
+/**
+ * "Hide amounts when I open the app", read once when the component mounts. Use it instead of
+ * reading the setting live: turning the setting off in Settings must never reveal what is already
+ * on screen, and turning it on applies the next time a page opens.
+ */
+export function useHiddenOnOpen(): boolean {
+  const [hidden] = useState(() => useSettingsStore.getState().hideAmountsOnOpen)
+  return hidden
+}

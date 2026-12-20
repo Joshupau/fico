@@ -1,6 +1,7 @@
 'use client'
 
 import { useMemo, useState, type ReactNode } from 'react'
+import { useHiddenOnOpen } from '@/hooks/use-amount-reveal'
 import { Link } from 'react-router-dom'
 import { differenceInCalendarDays, format, parseISO } from 'date-fns'
 import { ChevronRight, CalendarClock, CreditCard, Gift, HandCoins, PiggyBank, TrendingUp, Wallet, type LucideIcon } from 'lucide-react'
@@ -127,7 +128,8 @@ export function InsightSectionBlock({ id, title, hint, children }: { id: string;
  * Those pages now lead with their lists; the numbers live here.
  */
 export function PlansOverview() {
-  const { currency, hideAmountsOnOpen } = useSettingsStore()
+  const { currency } = useSettingsStore()
+  const hideAmountsOnOpen = useHiddenOnOpen()
   const money = (value: number) => formatMoney(value, currency, hideAmountsOnOpen)
   const [month] = useState(() => startOfMonth(new Date()))
   const monthLabel = month.toLocaleDateString('en-US', { month: 'long' })

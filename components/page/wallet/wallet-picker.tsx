@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef } from 'react'
+import { useHiddenOnOpen } from '@/hooks/use-amount-reveal'
 import { useListWallets } from '@/queries/user/wallet/wallets'
 import { useSettingsStore } from '@/store/settings-store'
 import { formatMoney } from '@/utils/formatter'
@@ -20,7 +21,8 @@ const asList = (data: any): any[] => (Array.isArray(data) ? data : Array.isArray
 
 /** Row of wallet chips. Credit cards show what is left of the limit instead of a balance. */
 export function WalletPicker({ value, onChange, noneLabel, payFrom }: WalletPickerProps) {
-  const { currency, hideAmountsOnOpen } = useSettingsStore()
+  const { currency } = useSettingsStore()
+  const hideAmountsOnOpen = useHiddenOnOpen()
   const { data, isLoading } = useListWallets()
   const allWallets = useMemo(() => asList(data?.data).filter((w) => w.status !== 'archived'), [data])
   // Money paid out can't come straight from a savings wallet: it has to be transferred first.

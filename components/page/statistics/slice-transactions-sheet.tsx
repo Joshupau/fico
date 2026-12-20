@@ -1,6 +1,7 @@
 'use client'
 
 import { useMemo } from 'react'
+import { useHiddenOnOpen } from '@/hooks/use-amount-reveal'
 import { format } from 'date-fns'
 import { ArrowDownLeft, ArrowUpRight } from 'lucide-react'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
@@ -25,7 +26,8 @@ const asList = (data: any): any[] => (Array.isArray(data) ? data : Array.isArray
 
 /** The transactions behind one bar, day or category slice of a chart, with their total. */
 export function SliceTransactionsSheet({ slice, onClose }: { slice: Slice | null; onClose: () => void }) {
-  const { currency, hideAmountsOnOpen } = useSettingsStore()
+  const { currency } = useSettingsStore()
+  const hideAmountsOnOpen = useHiddenOnOpen()
   const money = (n: number) => formatMoney(n, currency, hideAmountsOnOpen)
 
   const params = useMemo<ListTransactionsParams | undefined>(() => {
