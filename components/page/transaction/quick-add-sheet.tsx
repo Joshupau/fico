@@ -9,7 +9,7 @@ import { useTransactionUndo } from '@/queries/user/transaction/undo'
 import { useGoalMilestones } from '@/hooks/use-milestones'
 import { useSafeToSpendInputs } from '@/hooks/use-safe-to-spend'
 import { applyTransaction, instantAnswer, safeToSpend, walletCounts } from '@/utils/safe-to-spend'
-import { useListWallets } from '@/queries/user/wallet/wallets'
+import { useCreateWallet, useListWallets } from '@/queries/user/wallet/wallets'
 import { useListCategories } from '@/queries/user/category/categories'
 import { useActiveRules } from '@/queries/user/rule/rules'
 import { offerRule } from '@/components/page/rules/offer-rule'
@@ -83,12 +83,13 @@ export function QuickAddSheet({
   const isEdit = !!transaction
   const { currency, hideAmountsOnOpen } = useSettingsStore()
   const { data: walletsResponse } = useListWallets()
+  const { mutateAsync: createWallet, isPending: creatingWallet } = useCreateWallet()
   const { data: categoriesResponse } = useListCategories()
   const { mutate: createTransaction, isPending: isCreating } = useCreateTransaction()
   const { updateWithUndo } = useTransactionUndo()
   const checkGoals = useGoalMilestones()
   const [saving, setSaving] = useState(false)
-  const isPending = isCreating || saving
+  const isPending = isCreating || saving || creatingWallet
   const { inputs: safeInputs } = useSafeToSpendInputs()
 
   const wallets = useMemo(
@@ -99,7 +100,8 @@ export function QuickAddSheet({
 
   const [type, setType] = useState<TransactionType>('expense')
   const [digits, setDigits] = useState('0')
-  const [walletId, setWalletId] = useState('')
+  const [walletIdState, setWalletId] = useState('')
+  const walletId = walletIdState
   const [toWalletId, setToWalletId] = useState('')
   const [categoryId, setCategoryId] = useState('')
   const [note, setNote] = useState('')
@@ -218,7 +220,25 @@ export function QuickAddSheet({
     if (toWalletId === id) setToWalletId('')
   }
 
-  const submit = () => {
+  // A brand-new account has no wallet yet. Rather than send them off to make one, the first
+  // expense or income goes into a "Cash" wallet made on save, so the first entry takes seconds.
+  const firstWallet = !isEdit && walletsResponse !== undefined && wallets.length === 0 && type !== 'transfer'
+  const start = async () => {
+    if (!firstWallet) return submit()
+    if (amount <= 0) return void toast.error('Enter an amount')
+    try {
+      const made = await createWallet({ name: 'Cash', type: 'cash', balance: 0, currency })
+      const id = String(made?.data?._id ?? made?.data?.id ?? '')
+      if (!id) throw new Error('No wallet id came back')
+      setWalletId(id)
+      submit(id)
+    } catch (error) {
+      console.error('Error creating the first wallet:', error)
+    }
+  }
+
+  const submit = (walletIdArg?: string) => {
+    const walletId = walletIdArg ?? walletIdState
     if (!walletId) return void toast.error('Pick a wallet first')
     if (amount <= 0) return void toast.error('Enter an amount')
     if (type === 'transfer' && !toWalletId) return void toast.error('Choose where to send it')
@@ -414,7 +434,7 @@ export function QuickAddSheet({
                 </div>
               ) : (
                 <p className="text-sm text-muted-foreground">
-                  {savingsHidden > 0 ? 'Savings wallets can\u2019t pay directly. Transfer the money to another wallet first.' : 'Create a wallet first, then come back to add transactions.'}
+                  {savingsHidden > 0 ? 'Savings wallets can\u2019t pay directly. Transfer the money to another wallet first.' : firstWallet ? 'No wallet yet. Saving puts this in a new Cash wallet, and you can add your bank or e-wallet later.' : 'Create a wallet first, then come back to add transactions.'}
                 </p>
               )}
               {savingsHidden > 0 && sourceWallets.length > 0 && (
@@ -573,7 +593,7 @@ export function QuickAddSheet({
             </div>
             <button
               type="button"
-              onClick={submit}
+              onClick={() => void start()}
               disabled={isPending}
               className="mt-3 h-12 w-full rounded-2xl bg-primary text-base font-semibold text-primary-foreground shadow-ios transition-opacity disabled:opacity-60"
             >
