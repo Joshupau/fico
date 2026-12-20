@@ -83,7 +83,8 @@ export function BudgetTemplates({ plans }: { plans: BudgetPlan[] | null }) {
       ),
     }))
 
-  if (isLoading || items.length === 0) return null
+  // Without a plan there is nowhere to add these, and the plan card above is the one next step.
+  if (isLoading || items.length === 0 || needsPlan) return null
 
   const add = (categoryId: string) => {
     const t = templates.find((x) => x.categoryId === categoryId)
@@ -113,7 +114,7 @@ export function BudgetTemplates({ plans }: { plans: BudgetPlan[] | null }) {
     <section className="mt-8" aria-labelledby="budget-templates-heading">
       <h2 id="budget-templates-heading" className="text-sm font-semibold text-foreground">Suggested budgets</h2>
       <p className="mb-3 mt-1 text-sm text-muted-foreground">
-        {needsPlan ? 'Sized from what you usually spend. Make a plan above, then add these to it in one tap.' : 'Sized from what you usually spend. One tap adds one.'}
+        Sized from what you usually spend. One tap adds one.
       </p>
       <TemplatePicker items={items} onAdd={add} addingId={addingId} />
     </section>

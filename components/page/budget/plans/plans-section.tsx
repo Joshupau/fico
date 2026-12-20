@@ -83,7 +83,7 @@ export function PlansSection({ data, month, newPlanRequest = 0 }: { data: Budget
 
       {data.plansLoading ? (
         <div className="h-48 animate-pulse rounded-2xl border border-border bg-card" />
-      ) : planStatuses.length === 0 ? (
+      ) : planStatuses.length === 0 && everydayLines.length > 0 ? null : planStatuses.length === 0 ? (
         <button
           type="button"
           onClick={() => setSheet({ open: true, plan: null })}

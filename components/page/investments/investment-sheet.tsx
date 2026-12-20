@@ -232,7 +232,7 @@ export function InvestmentSheet({ open, onClose, investment }: InvestmentSheetPr
             onChange={(e) => setRate(e.target.value.replace(/[^0-9.]/g, ''))}
             placeholder="0"
             aria-label="Expected return per year"
-            className="min-w-0 flex-1 bg-transparent text-sm tabular-nums focus:outline-none"
+            className="min-w-0 flex-1 bg-transparent text-base sm:text-sm tabular-nums focus:outline-none"
           />
           <span className="text-sm text-muted-foreground">%</span>
         </div>

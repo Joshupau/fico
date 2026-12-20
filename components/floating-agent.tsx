@@ -815,14 +815,14 @@ export function FloatingAgent() {
                     onChange={e => setInputText(e.target.value)}
                     onKeyDown={e => e.key === 'Enter' && !e.shiftKey && handleSendText()}
                     disabled={busy}
-                    className="min-w-0 flex-1 rounded-full border border-border bg-background px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-40"
+                    className="min-w-0 flex-1 rounded-full border border-border bg-background px-4 py-2.5 text-base sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-40"
                   />
                   <button
                     type="button"
                     onClick={() => handleSendText()}
                     disabled={!inputText.trim() || busy}
                     aria-label="Send"
-                    className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-ios transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="hit flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-ios transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     <Send size={16} />
                   </button>
@@ -851,7 +851,7 @@ export function FloatingAgent() {
           aria-label={isOpen ? 'Close Fico' : 'Open Fico'}
           aria-expanded={isOpen}
           style={{ translate: tucked ? `${tucked * 70}% 0` : undefined, opacity: tucked ? 0.55 : undefined }}
-          className={`relative flex h-16 w-16 touch-none select-none items-center justify-center rounded-full bg-card shadow-ios-lg ring-2 ring-primary/40 transition-[transform,box-shadow,scale,translate,opacity] duration-(--dur-press) ease-[ease] hover:ring-primary active:scale-[0.96] ${
+          className={`relative flex h-14 w-14 lg:h-16 lg:w-16 touch-none select-none items-center justify-center rounded-full bg-card shadow-ios-lg ring-2 ring-primary/40 transition-[transform,box-shadow,scale,translate,opacity] duration-(--dur-press) ease-[ease] hover:ring-primary active:scale-[0.96] ${
             isOpen ? 'scale-95' : 'scale-100'
           }`}
         >

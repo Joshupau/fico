@@ -4,7 +4,8 @@ import { useState } from 'react'
 import { Amount } from '@/components/ui/amount'
 import { useHiddenOnOpen } from '@/hooks/use-amount-reveal'
 import toast from 'react-hot-toast'
-import { AlertCircle, Trash2 } from 'lucide-react'
+import { AlertCircle, MoreVertical, Trash2 } from 'lucide-react'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Button } from '@/components/ui/button'
 import { ConfirmSheet } from '@/components/ui/confirm-sheet'
 import { useSetBudgetGroup } from '@/queries/user/budget-plan/budget-plans'
@@ -61,15 +62,15 @@ export function UnplannedBudgets({ lines, plans, onNewPlan }: { lines: MonthBudg
           </p>
           <p className="text-xs text-muted-foreground">
             {groups.length
-              ? 'Budgets live inside plans now. Move each one into a spending group, or remove it.'
-              : 'Budgets live inside plans now. Make a plan first, then move these into it.'}
+              ? 'Move each one into a spending group in your plan.'
+              : 'Budgets now live in a plan. Make one, then move these into it. Try 50/30/20: half on needs, 30% on wants, 20% saved.'}
           </p>
         </div>
       </div>
 
       <div className="space-y-2">
         {lines.map((line) => (
-          <div key={line.id} className="flex flex-col gap-2 rounded-xl border border-border/50 bg-card p-3 sm:flex-row sm:items-center">
+          <div key={line.id} className={`flex gap-2 rounded-xl border border-border/50 bg-card p-3 ${groups.length ? "flex-col sm:flex-row sm:items-center" : "flex-row items-center"}`}>
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold text-foreground">{line.name}</p>
               <p className="text-xs text-muted-foreground"><Amount value={line.limit} /> a month</p>
@@ -81,7 +82,7 @@ export function UnplannedBudgets({ lines, plans, onNewPlan }: { lines: MonthBudg
                   value=""
                   disabled={moving}
                   onChange={(e) => move(line, e.target.value)}
-                  className="h-9 min-w-0 flex-1 rounded-xl border border-border bg-secondary/40 px-3 text-sm font-semibold text-foreground sm:w-56 sm:flex-none"
+                  className="h-11 min-w-0 flex-1 rounded-xl border border-border bg-secondary/40 px-3 text-base font-semibold sm:h-9 sm:text-sm text-foreground sm:w-56 sm:flex-none"
                 >
                   <option value="" disabled>
                     Move into…
@@ -93,22 +94,27 @@ export function UnplannedBudgets({ lines, plans, onNewPlan }: { lines: MonthBudg
                   ))}
                 </select>
               )}
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setRemovingLine(line)}
-                aria-label={`Remove ${line.name}`}
-                className="h-9 w-9 shrink-0 rounded-full text-destructive hover:text-destructive"
-              >
-                <Trash2 className="h-4 w-4" />
-              </Button>
+              {/* Remove sits in a menu, away from the main action (Fitts). */}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon" aria-label={`More for ${line.name}`} className="hit h-9 w-9 shrink-0 rounded-full text-muted-foreground">
+                    <MoreVertical className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem variant="destructive" onSelect={() => requestAnimationFrame(() => setRemovingLine(line))}>
+                    <Trash2 className="h-4 w-4" />
+                    Remove budget
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           </div>
         ))}
       </div>
 
       {groups.length === 0 && (
-        <Button onClick={onNewPlan} className="w-full rounded-full sm:w-auto">
+        <Button onClick={onNewPlan} className="min-h-11 w-full rounded-full sm:w-auto">
           Make a plan
         </Button>
       )}

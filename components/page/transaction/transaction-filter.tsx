@@ -116,7 +116,7 @@ export function TransactionFilters({ value, onChange, wallets }: TransactionFilt
           aria-label="Search transactions"
           value={value.search ?? ''}
           onChange={(event) => set({ search: event.target.value })}
-          className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
+          className="min-w-0 flex-1 bg-transparent text-base sm:text-sm text-foreground outline-none placeholder:text-muted-foreground"
         />
         {value.search && (
           <button type="button" onClick={() => set({ search: '' })} aria-label="Clear search" className="text-muted-foreground hover:text-foreground">

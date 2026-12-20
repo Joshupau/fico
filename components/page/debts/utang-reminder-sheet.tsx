@@ -68,7 +68,7 @@ export function UtangReminderSheet({ obligation, open, onOpenChange }: { obligat
             onChange={(e) => setEdited(e.target.value)}
             rows={5}
             aria-label="Message"
-            className="w-full resize-none rounded-2xl border border-border bg-secondary/40 p-3 text-[15px] leading-relaxed text-foreground outline-none focus:border-primary/60"
+            className="w-full resize-none rounded-2xl border border-border bg-secondary/40 p-3 text-base sm:text-[15px] leading-relaxed text-foreground outline-none focus:border-primary/60"
           />
           <div className="flex gap-2">
             {phone && (

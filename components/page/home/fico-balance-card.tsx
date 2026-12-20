@@ -101,7 +101,7 @@ export function FicoBalanceCard({
               type="button"
               onClick={onToggleAmounts}
               aria-label={showAmounts ? 'Hide amounts' : 'Show amounts'}
-              className="rounded-full p-1 text-white/75 hover:bg-white/15 hover:text-white"
+              className="hit rounded-full p-1 text-white/75 hover:bg-white/15 hover:text-white"
             >
               {showAmounts ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             </button>
@@ -119,7 +119,7 @@ export function FicoBalanceCard({
                 type="button"
                 aria-pressed={period === option.value}
                 onClick={() => onPeriodChange(option.value)}
-                className={`rounded-full px-3.5 py-1.5 transition-colors ${
+                className={`hit rounded-full px-3.5 py-1.5 transition-colors ${
                   period === option.value ? 'bg-white text-primary' : 'text-white/80 hover:text-white'
                 }`}
               >

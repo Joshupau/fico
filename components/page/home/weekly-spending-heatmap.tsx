@@ -101,7 +101,7 @@ export function WeeklySpendingHeatmap({ money }: { money: (n: number) => string 
         )}
       </div>
 
-      <div className="grid grid-cols-7 gap-1.5" role="grid" aria-label="Daily spending, last five weeks">
+      <div className="mx-auto grid max-w-md grid-cols-7 gap-1.5" role="grid" aria-label="Daily spending, last five weeks">
         {DAY_LETTERS.map((letter, i) => (
           <span key={i} className="pb-0.5 text-center text-[11px] font-semibold text-muted-foreground">
             {letter}

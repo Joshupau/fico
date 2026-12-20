@@ -90,14 +90,14 @@ export default function DNavbar() {
           <div className="flex items-center gap-1 shrink-0">
             <button
               onClick={toggleDarkMode}
-              className="p-2 rounded-full hover:bg-secondary text-muted-foreground hover:text-foreground"
+              className="hit p-2 rounded-full hover:bg-secondary text-muted-foreground hover:text-foreground"
               aria-label="Toggle theme"
             >
               {isDarkMode ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
             </button>
             <button
               onClick={() => setAccountOpen(true)}
-              className="flex items-center justify-center w-9 h-9 rounded-full bg-primary text-primary-foreground font-semibold text-sm"
+              className="hit flex items-center justify-center w-9 h-9 rounded-full bg-primary text-primary-foreground font-semibold text-sm"
               aria-label="Account"
             >
               <UserAvatar user={user} className="size-9 text-sm" />
@@ -167,7 +167,7 @@ export default function DNavbar() {
               <div className="relative">
                 <button
                   onClick={() => setShowUserMenu((v) => !v)}
-                  className="flex items-center justify-center w-9 h-9 rounded-full bg-primary text-primary-foreground font-semibold hover:shadow-md transition-ui text-sm"
+                  className="hit flex items-center justify-center w-9 h-9 rounded-full bg-primary text-primary-foreground font-semibold hover:shadow-md transition-ui text-sm"
                   title="User menu"
                 >
                   <UserAvatar user={user} className="size-9 text-sm" />

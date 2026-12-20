@@ -505,7 +505,7 @@ export function QuickAddSheet({
                 onChange={(event) => changeNote(event.target.value)}
                 placeholder="Add a note (optional)"
                 aria-label="Note"
-                className="min-w-0 flex-1 rounded-full border border-border bg-background px-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                className="min-w-0 flex-1 rounded-full border border-border bg-background px-4 py-2.5 text-base sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
               />
               <label className="relative flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-background px-3.5 py-2.5 text-sm font-medium text-foreground">
                 <CalendarDays className="h-4 w-4 text-muted-foreground" />
@@ -541,7 +541,7 @@ export function QuickAddSheet({
                       onChange={(event) => setFeeText(event.target.value.replace(/[^0-9.]/g, ''))}
                       placeholder="0.00"
                       aria-label="Service fee amount"
-                      className="w-28 rounded-full border border-border bg-background px-4 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                      className="w-28 rounded-full border border-border bg-background px-4 py-2 text-base sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                     />
                     {amount > 0 && (
                       <span className="text-sm text-muted-foreground tabular-nums">Total {formatMoney(amount + fee, currency, false)}</span>

@@ -79,9 +79,8 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
+  // Pinch zoom stays on (accessibility). iOS focus zoom is avoided by 16px inputs on phones instead.
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
   width: 'device-width',
   viewportFit: 'cover',
   themeColor: '#0066CC',

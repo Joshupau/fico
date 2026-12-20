@@ -62,6 +62,13 @@ const TYPE_STYLE = {
   transfer: { tile: 'bg-primary/10 text-primary', amount: 'text-foreground', sign: '', Icon: Shuffle },
 } as const
 
+/** Entries added with only a date are saved at exactly local noon (older ones at midnight): show no time for those. */
+const timeLabel = (value: string | Date) => {
+  const d = new Date(value)
+  const dateOnly = d.getSeconds() === 0 && d.getMilliseconds() === 0 && d.getMinutes() === 0 && (d.getHours() === 0 || d.getHours() === 12)
+  return dateOnly ? '' : format(d, 'h:mm a')
+}
+
 const dayLabel = (date: Date) => (isToday(date) ? 'Today' : isYesterday(date) ? 'Yesterday' : format(date, 'EEEE'))
 
 export function TransactionList({
@@ -204,9 +211,7 @@ export function TransactionList({
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm font-semibold text-foreground">{transaction.title}</span>
                           <span className="block truncate text-xs text-muted-foreground">
-                            {kind ? `${kind} · ` : ''}
-                            {format(new Date(transaction.date), 'h:mm a')}
-                            {note ? ` · ${note}` : ''}
+                            {[kind, timeLabel(transaction.date), note].filter(Boolean).join(' · ')}
                           </span>
                         </span>
                         <span className="flex shrink-0 flex-col items-end gap-1">
@@ -237,7 +242,7 @@ export function TransactionList({
                               </span>
                             )}
                             {walletName && (
-                              <span className="max-w-[10rem] truncate rounded-full bg-secondary px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+                              <span className="max-w-[7rem] truncate rounded-full bg-secondary sm:max-w-[10rem] px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
                                 {walletName}
                               </span>
                             )}
@@ -247,7 +252,7 @@ export function TransactionList({
 
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 text-muted-foreground">
+                          <Button variant="ghost" size="icon" className="hit h-8 w-8 shrink-0 text-muted-foreground/60 hover:text-foreground">
                             <MoreVertical className="h-4 w-4" />
                             <span className="sr-only">Transaction actions</span>
                           </Button>

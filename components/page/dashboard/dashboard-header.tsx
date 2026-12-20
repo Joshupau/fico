@@ -54,7 +54,7 @@ export function DashboardHeader() {
               <input
                 type="text"
                 placeholder="Search..."
-                className="bg-transparent border-0 outline-none px-2 py-0 text-sm text-foreground placeholder:text-muted-foreground w-32"
+                className="bg-transparent border-0 outline-none px-2 py-0 text-base sm:text-sm text-foreground placeholder:text-muted-foreground w-32"
               />
             </div>
 

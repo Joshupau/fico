@@ -200,7 +200,7 @@ export default function AdminPage() {
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search name, email or username"
                 aria-label="Search users"
-                className="h-11 w-full rounded-2xl border border-border bg-card pl-10 pr-4 text-sm outline-none focus-visible:border-primary"
+                className="h-11 w-full rounded-2xl border border-border bg-card pl-10 pr-4 text-base sm:text-sm outline-none focus-visible:border-primary"
               />
             </label>
 

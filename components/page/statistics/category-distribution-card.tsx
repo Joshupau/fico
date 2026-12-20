@@ -79,10 +79,10 @@ export function CategoryDistributionCard({ period, walletId, offset = 0 }: Stati
       </div>
 
       {isLoading ? (
-        <div className="flex-1 min-h-[280px] rounded-lg bg-secondary animate-pulse" />
+        <div className="flex-1 min-h-[200px] rounded-lg bg-secondary animate-pulse" />
       ) : chartData.length > 0 ? (
         <div className="grid gap-5 lg:grid-cols-[minmax(0,260px)_minmax(240px,1fr)] items-start">
-          <div className="relative h-[280px] w-full">
+          <div className="relative h-[200px] w-full">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Tooltip content={<CategoryTooltip />} />
@@ -107,20 +107,19 @@ export function CategoryDistributionCard({ period, walletId, offset = 0 }: Stati
             </ResponsiveContainer>
           </div>
 
-          <div className="space-y-3">
-            {chartData.slice(0, 5).map((category, index) => (
+          <div className="divide-y divide-border">
+            {chartData.slice(0, 5).map((category) => (
               <button
                 type="button"
                 key={category.id}
                 onClick={() => openCategory(category)}
-                className="block w-full rounded-xl border border-border bg-secondary/20 p-3 text-left transition-colors hover:border-primary/50"
+                className="block min-h-11 w-full py-3 text-left transition-colors hover:text-primary"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex min-w-0 items-start gap-3">
-                    <span className="mt-1 h-2.5 w-2.5 rounded-full shrink-0" style={{ backgroundColor: category.color }} />
+                    <span className="mt-1.5 h-2.5 w-2.5 rounded-full shrink-0" style={{ backgroundColor: category.color }} />
                     <div className="min-w-0">
                       <p className="break-words text-sm font-semibold leading-snug text-foreground">{category.name}</p>
-                      <p className="text-xs text-muted-foreground">Rank {index + 1}</p>
                     </div>
                   </div>
                   <div className="min-w-0 text-right">
@@ -131,7 +130,7 @@ export function CategoryDistributionCard({ period, walletId, offset = 0 }: Stati
               </button>
             ))}
 
-            <div className="rounded-xl border border-dashed border-border px-4 py-3 text-xs text-muted-foreground flex items-center gap-2">
+            <div className="flex items-center gap-2 pt-3 text-xs text-muted-foreground">
               <Layers3 className="w-4 h-4" />
               <span>{chartData.length} categories in the breakdown</span>
             </div>

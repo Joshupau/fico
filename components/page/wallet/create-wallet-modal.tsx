@@ -401,7 +401,7 @@ export function CreateWalletModal({ open, onClose, onSuccess, wallet }: CreateWa
                         onChange={(event) => setRateText(event.target.value.replace(/[^0-9.]/g, ''))}
                         placeholder="0"
                         aria-label="Interest rate per year"
-                        className="min-w-0 flex-1 bg-transparent text-sm tabular-nums text-foreground placeholder:text-muted-foreground focus:outline-none"
+                        className="min-w-0 flex-1 bg-transparent text-base sm:text-sm tabular-nums text-foreground placeholder:text-muted-foreground focus:outline-none"
                       />
                       <span className="text-sm text-muted-foreground">%</span>
                     </div>
@@ -416,7 +416,7 @@ export function CreateWalletModal({ open, onClose, onSuccess, wallet }: CreateWa
                         onChange={(event) => setTaxText(event.target.value.replace(/[^0-9.]/g, ''))}
                         placeholder="0"
                         aria-label="Tax withheld on interest"
-                        className="min-w-0 flex-1 bg-transparent text-sm tabular-nums text-foreground placeholder:text-muted-foreground focus:outline-none"
+                        className="min-w-0 flex-1 bg-transparent text-base sm:text-sm tabular-nums text-foreground placeholder:text-muted-foreground focus:outline-none"
                       />
                       <span className="text-sm text-muted-foreground">%</span>
                     </div>

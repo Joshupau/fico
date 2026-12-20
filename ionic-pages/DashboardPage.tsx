@@ -72,7 +72,7 @@ function CardHeader({ title, to, linkLabel }: { title: string; to?: string; link
     <div className="mb-3 flex items-center justify-between gap-3">
       <h2 className="font-heading text-base font-semibold text-foreground">{title}</h2>
       {to && (
-        <Link to={to} className="flex items-center gap-0.5 text-sm font-semibold text-primary hover:underline">
+        <Link to={to} className="hit flex items-center gap-0.5 text-sm font-semibold text-primary hover:underline">
           {linkLabel ?? 'See all'}
           <ChevronRight className="h-4 w-4" />
         </Link>

@@ -73,7 +73,7 @@ export function SafeToSpendWalletsSheet({
                           defaultValue={rule?.min ? String(rule.min) : ''}
                           placeholder="0"
                           onBlur={(e) => setRule(id, { min: toNumber(e.target.value) })}
-                          className="w-20 rounded-xl border border-border bg-background px-2.5 py-1.5 text-right text-sm tabular-nums text-foreground outline-none focus:border-primary"
+                          className="w-20 rounded-xl border border-border bg-background px-2.5 py-1.5 text-right text-base sm:text-sm tabular-nums text-foreground outline-none focus:border-primary"
                         />
                       </label>
                     )}
@@ -92,7 +92,7 @@ export function SafeToSpendWalletsSheet({
                 defaultValue={floor > 0 ? String(floor) : ''}
                 placeholder="0"
                 onBlur={(e) => setFloor(toNumber(e.target.value))}
-                className="w-24 rounded-xl border border-border bg-background px-2.5 py-1.5 text-right text-sm tabular-nums text-foreground outline-none focus:border-primary"
+                className="w-24 rounded-xl border border-border bg-background px-2.5 py-1.5 text-right text-base sm:text-sm tabular-nums text-foreground outline-none focus:border-primary"
               />
             </li>
           </ul>

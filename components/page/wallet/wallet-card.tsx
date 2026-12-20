@@ -67,7 +67,7 @@ export function WalletCard({
   type,
   balance,
   currency,
-  color = '#0066CC',
+  color: rawColor,
   institution,
   creditLimit,
   dueDay,
@@ -94,6 +94,8 @@ export function WalletCard({
   const TypeIcon = TYPE_ICON[type]
   const archived = status === 'archived'
 
+  // Wallets made outside the create form (connector, chat, import, old rows) can have no color: fall back to brand blue.
+  const color = rawColor?.trim() || '#0066CC'
   const dark = isLight(color)
   const text = dark ? 'text-[#0F1419]' : 'text-white'
   const soft = dark ? 'text-[#0F1419]/65' : 'text-white/75'
@@ -134,7 +136,7 @@ export function WalletCard({
           </span>
         )}
         <div className="min-w-0 flex-1 pt-0.5">
-          <h3 className="truncate text-sm font-semibold leading-tight">{name}</h3>
+          <h3 className="line-clamp-2 break-words text-sm font-semibold leading-tight">{name}</h3>
           <p className={`mt-0.5 truncate text-[11px] ${soft}`}>{subtitle}</p>
         </div>
 

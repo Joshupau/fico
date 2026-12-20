@@ -23,53 +23,45 @@ export interface BillsFilterState {
 
 interface BillsFiltersProps {
   filters: BillsFilterState
+  /** The page's starting filters; only differences from these count as active. */
+  defaults: BillsFilterState
   onChange: (next: BillsFilterState) => void
   onReset: () => void
 }
 
-export function BillsFilters({ filters, onChange, onReset }: BillsFiltersProps) {
+export function BillsFilters({ filters, defaults, onChange, onReset }: BillsFiltersProps) {
   const [isOpen, setIsOpen] = useState(false)
 
   const updateFilter = <K extends keyof BillsFilterState>(key: K, value: BillsFilterState[K]) => {
     onChange({ ...filters, [key]: value })
   }
 
-  const activeFilterCount = Number(Boolean(filters.search))
-    + Number(filters.paymentStatus !== 'all')
-    + Number(filters.status !== 'all')
-    + Number(filters.type !== 'all')
-    + Number(filters.recurrence !== 'all')
-    + Number(filters.dueWindow !== 'all')
+  // Count only what differs from the page's starting filters, so a first visit shows no badge and no Clear.
+  const activeFilterCount = (Object.keys(defaults) as (keyof BillsFilterState)[])
+    .filter((key) => filters[key] !== defaults[key]).length
 
   return (
-    <div className="bg-card border border-border rounded-2xl p-4 shadow-ios sm:p-6 space-y-4">
-      <button
-        type="button"
-        onClick={() => setIsOpen((prev) => !prev)}
-        className="flex w-full items-center justify-between"
-        aria-expanded={isOpen}
-      >
-        <span className="flex items-center gap-2">
-          <h2 className="text-base font-semibold text-foreground">Filter Bills</h2>
-          {activeFilterCount > 0 && <Badge variant="secondary">{activeFilterCount}</Badge>}
-        </span>
-        <span className="flex items-center gap-1">
-          {activeFilterCount > 0 && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={(event) => {
-                event.stopPropagation()
-                onReset()
-              }}
-              className="text-destructive hover:text-destructive"
-            >
-              Clear
-            </Button>
-          )}
+    <div className={`bg-card border border-border rounded-2xl px-4 py-1 shadow-ios sm:px-5 space-y-4 ${isOpen ? 'pb-4' : ''}`}>
+      {/* The toggle and Clear are siblings: a button inside a button is invalid HTML. */}
+      <div className="flex items-center gap-1">
+        <button
+          type="button"
+          onClick={() => setIsOpen((prev) => !prev)}
+          className="flex min-h-11 flex-1 items-center justify-between gap-2 text-left"
+          aria-expanded={isOpen}
+        >
+          <span className="flex items-center gap-2">
+            <span className="text-sm font-semibold text-foreground">Filters</span>
+            {activeFilterCount > 0 && <Badge variant="secondary">{activeFilterCount}</Badge>}
+          </span>
           <ChevronDown className={`w-4 h-4 text-muted-foreground transition-transform ${isOpen ? 'rotate-180' : ''}`} />
-        </span>
-      </button>
+        </button>
+        {activeFilterCount > 0 && (
+          <Button variant="ghost" size="sm" onClick={onReset} className="min-h-11 text-primary">
+            Clear
+          </Button>
+        )}
+      </div>
 
       {isOpen && (
         <>

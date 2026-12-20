@@ -61,6 +61,8 @@
   --popover-foreground: #F8F9FA;
   --primary: #0066CC;
   --primary-foreground: #FFFFFF;
+  /* Blue text on dark cards: #0066CC is only 2.95:1 on --card; this is 6.7:1. Buttons keep --primary. */
+  --primary-text: #5AA9FF;
   --secondary: #1E2530;
   --secondary-foreground: #F8F9FA;
   --muted: #2D3748;
@@ -225,7 +227,8 @@ ion-app {
    clear of the bar lives inside each page's scroll area, so nothing is clipped above the bar. */
 @media (max-width: 1023.98px) {
   .has-bottom-nav ion-content::part(scroll) {
-    padding-bottom: var(--bottom-nav-h);
+    /* + room for the floating Fico button, so the last card can scroll clear of it. */
+    padding-bottom: calc(var(--bottom-nav-h) + 4.5rem);
   }
 }
 
@@ -761,3 +764,24 @@ html.theme-instant *::after {
   100% { transform: none; opacity: 1; }
 }
 @keyframes fs-word { from { opacity: 0; transform: translateY(8px); } }
+
+/* Dark theme: blue text (links like "Open", "Details") uses the lighter --primary-text so it meets 4.5:1. */
+.dark .text-primary:not(.bg-white) {
+  color: var(--primary-text);
+}
+
+/* Small controls keep their look but get a 44px touch area on touchscreens (Fitts). The layout does not move. */
+@media (pointer: coarse) {
+  .hit {
+    position: relative;
+  }
+  .hit::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+}

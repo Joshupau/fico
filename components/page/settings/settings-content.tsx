@@ -594,7 +594,7 @@ export function SettingsPageContent() {
           aria-label="Type the word to confirm"
           autoCapitalize="characters"
           autoComplete="off"
-          className="mt-4 h-11 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-destructive/40"
+          className="mt-4 h-11 w-full rounded-xl border border-border bg-background px-3 text-base sm:text-sm outline-none focus:ring-2 focus:ring-destructive/40"
         />
       </ConfirmSheet>
 

@@ -210,10 +210,10 @@ export function TransactionsPage() {
     <IonPage>
       <IonContent className="bg-background text-foreground">
 
-        <main className="mx-auto max-w-7xl px-4 pb-10 pt-5 sm:px-6 lg:px-8">
+        <main className="mx-auto max-w-[72rem] px-4 pb-10 pt-5 sm:px-6 lg:px-8">
           <div className="flex items-end justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">Every peso, in order</p>
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">Every peso</p>
               <h1 className="mt-1 font-heading text-2xl font-semibold leading-tight text-foreground sm:text-3xl">Activity</h1>
             </div>
             <div className="flex shrink-0 items-center gap-2">
@@ -261,7 +261,7 @@ export function TransactionsPage() {
             <TransactionStats stats={stats} isLoading={summaryLoading} periodPhrase={PERIOD_PHRASE[filters.dateRange ?? 'month']} />
           </div>
 
-          <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
+          <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,45rem)_22rem] lg:justify-between lg:items-start">
             <div className="lg:order-2 lg:sticky lg:top-4">
               <button
                 type="button"

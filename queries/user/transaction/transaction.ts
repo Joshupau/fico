@@ -58,6 +58,13 @@ export const invalidateTransactionAndWalletQueries = (queryClient: ReturnType<ty
   }
 };
 
+/**
+ * A bare "YYYY-MM-DD" (picked date, no time) is saved at local noon, the same as the widget does, so
+ * it stays on that day in every timezone and the list can tell it has no time (see transaction-list).
+ */
+const withDateOnlyAtNoon = (date?: string | null) =>
+  date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(`${date}T12:00:00`).toISOString() : date
+
 // Create Transaction — balance mutation + optional bill linkage, so this
 // goes through the transactions_create RPC (layer (b)), not a direct insert.
 export const createTransaction = async (data: CreateTransactionData & { createBillForFee?: boolean }) => {
@@ -68,7 +75,7 @@ export const createTransaction = async (data: CreateTransactionData & { createBi
       p_type: data.type,
       p_category_id: data.categoryId ?? null,
       p_description: data.description ?? null,
-      p_date: data.date ?? new Date().toISOString(),
+      p_date: withDateOnlyAtNoon(data.date) ?? new Date().toISOString(),
       p_attachments: data.attachments ?? [],
       p_tags: data.tags ?? [],
       p_to_wallet_id: data.toWalletId ?? null,
@@ -168,7 +175,7 @@ export const updateTransaction = async (data: UpdateTransactionData) => {
       p_id: data.id,
       p_category_id: data.categoryId ?? null,
       p_description: data.description ?? null,
-      p_date: data.date ?? null,
+      p_date: withDateOnlyAtNoon(data.date) ?? null,
       p_attachments: data.attachments ?? null,
       p_tags: data.tags ?? null,
       p_status: data.status ?? null,

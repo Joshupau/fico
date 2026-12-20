@@ -132,6 +132,8 @@ export function BillsList({
         const isArchived = bill.status === 'archived'
         const isOverdue = !isSettled && typeof dueDays === 'number' && dueDays < 0
         const showMarkPaid = !isSettled
+        // Solid only when it needs doing now (due within 3 days or late); otherwise quiet, so the urgent ones stand out (Von Restorff).
+        const markUrgent = showMarkPaid && typeof dueDays === 'number' && dueDays <= 3
         const markActionLabel = isIncome ? (showMarkPaid ? 'Mark Received' : 'Mark Unreceived') : (showMarkPaid ? 'Mark Paid' : 'Mark Unpaid')
         const cardTone = isOverdue
           ? 'border-warning/40 bg-gradient-to-br from-warning/15 via-warning/6 to-transparent shadow-sm shadow-warning/10'
@@ -227,7 +229,7 @@ export function BillsList({
                       </Button>
                     ) : (
                       <Button
-                        variant={showMarkPaid ? 'default' : 'outline'}
+                        variant={markUrgent ? 'default' : 'outline'}
                         onClick={() => (showMarkPaid ? onMarkPaid(bill.id) : onMarkUnpaid(bill.id))}
                         disabled={processingBillId === bill.id}
                         className="flex-1 sm:min-w-28"

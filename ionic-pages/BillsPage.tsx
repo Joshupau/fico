@@ -253,6 +253,7 @@ export default function BillsPage() {
           <div className="mt-5 space-y-6">
             <BillsFilters
               filters={filters}
+              defaults={initialFilters}
               onChange={setFilters}
               onReset={() => setFilters(initialFilters)}
             />

@@ -42,13 +42,15 @@ const MANAGE_GROUPS: ManageGroup[] = [
     items: [
       { label: 'Insights', href: '/statistics', icon: BarChart3, description: 'Spending, money, bills and debts', tone: 'bg-accent/15 text-accent' },
       { label: 'Forecast', href: '/forecast', icon: LineChart, description: 'Future cash and past balances', tone: 'bg-primary/10 text-primary' },
-      { label: 'Categories', href: '/categories', icon: Tag, description: 'Organize your spending', tone: 'bg-secondary text-foreground' },
-      { label: 'Rules', href: '/rules', icon: Wand2, description: 'Sort transactions automatically', tone: 'bg-primary/10 text-primary' },
     ],
   },
   {
-    title: 'App',
-    items: [{ label: 'Settings', href: '/settings', icon: SettingsIcon, description: 'Currency, privacy and look', tone: 'bg-secondary text-foreground' }],
+    title: 'Set up',
+    items: [
+      { label: 'Categories', href: '/categories', icon: Tag, description: 'Organize your spending', tone: 'bg-secondary text-foreground' },
+      { label: 'Rules', href: '/rules', icon: Wand2, description: 'Sort transactions automatically', tone: 'bg-primary/10 text-primary' },
+      { label: 'Settings', href: '/settings', icon: SettingsIcon, description: 'Currency, privacy and look', tone: 'bg-secondary text-foreground' },
+    ],
   },
 ]
 
@@ -105,29 +107,25 @@ export default function ManagePage() {
           {groups.map((group) => (
             <section key={group.title} aria-label={group.title}>
               <h2 className="mb-2.5 px-1 text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">{group.title}</h2>
-              <div className="grid grid-cols-2 gap-3">
+              {/* One grouped list per section: shorter than tiles, still a 44px+ row to tap (Miller, Occam). */}
+              <div className="divide-y divide-border overflow-hidden rounded-3xl border border-border bg-card shadow-ios">
                 {group.items.map(({ label, href, icon: Icon, description, tone }) => {
                   const chip = badge(href)
                   return (
                     <Link
                       key={href}
                       to={href}
-                      className="group relative flex flex-col gap-3 rounded-3xl border border-border bg-card p-4 shadow-ios transition-ui hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-ios-lg focus-visible:outline-2 focus-visible:outline-primary"
+                      className="group flex min-h-14 items-center gap-3 px-4 py-2.5 transition-colors hover:bg-secondary/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
                     >
-                      <span className="flex items-start justify-between">
-                        <span className={`flex size-11 items-center justify-center rounded-2xl ${tone}`}>
-                          <Icon className="h-6 w-6" />
-                        </span>
-                        {chip ? (
-                          <span className="rounded-full bg-destructive/10 px-2.5 py-1 text-xs font-semibold text-destructive">{chip}</span>
-                        ) : (
-                          <ChevronRight className="h-5 w-5 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-                        )}
+                      <span className={`flex size-9 shrink-0 items-center justify-center rounded-xl ${tone}`}>
+                        <Icon className="h-5 w-5" />
                       </span>
-                      <span>
+                      <span className="min-w-0 flex-1">
                         <span className="block font-semibold text-foreground">{label}</span>
-                        <span className="block text-sm text-muted-foreground">{description}</span>
+                        <span className="block truncate text-sm text-muted-foreground">{description}</span>
                       </span>
+                      {chip && <span className="shrink-0 rounded-full bg-destructive/10 px-2.5 py-1 text-xs font-semibold text-destructive">{chip}</span>}
+                      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
                     </Link>
                   )
                 })}

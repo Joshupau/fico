@@ -180,20 +180,20 @@ export function SafeToSpendBody({
 
         <dl className="min-w-0 flex-1 space-y-1.5 text-sm">
           <div className="flex justify-between gap-2">
-            <dt className="text-muted-foreground">{payday ? 'Until payday' : 'Until month end'}</dt>
-            <dd className="font-semibold tabular-nums text-foreground">{money(Math.max(0, Math.round(result.usable)))}</dd>
+            <dt className="min-w-0 text-muted-foreground">{payday ? 'Until payday' : 'Until month end'}</dt>
+            <dd className="shrink-0 whitespace-nowrap font-medium tabular-nums text-foreground">{money(Math.max(0, Math.round(result.usable)))}</dd>
           </div>
           <div className="flex justify-between gap-2">
-            <dt className="text-muted-foreground">Per day</dt>
-            <dd className="font-semibold tabular-nums text-foreground">{money(Math.round(result.perDay))}</dd>
+            <dt className="min-w-0 text-muted-foreground">Per day</dt>
+            <dd className="shrink-0 whitespace-nowrap font-medium tabular-nums text-foreground">{money(Math.round(result.perDay))}</dd>
           </div>
           <div className="flex justify-between gap-2">
-            <dt className="text-muted-foreground">Spent today</dt>
-            <dd className="font-semibold tabular-nums text-foreground">{money(spentToday)}</dd>
+            <dt className="min-w-0 text-muted-foreground">Spent today</dt>
+            <dd className="shrink-0 whitespace-nowrap font-medium tabular-nums text-foreground">{money(spentToday)}</dd>
           </div>
           <div className="flex justify-between gap-2">
-            <dt className="text-muted-foreground">{payday ? 'Next payday' : 'Until'}</dt>
-            <dd className="truncate font-semibold text-foreground">
+            <dt className="min-w-0 text-muted-foreground">{payday ? 'Next payday' : 'Until'}</dt>
+            <dd className="truncate font-medium text-foreground">
               {payday ? format(payday, 'MMM d') : 'month end'}
               <span className="font-normal text-muted-foreground"> · {result.days}d</span>
             </dd>
