@@ -5,6 +5,7 @@
 // who is using the device, so the local database can open (and the app keep working) offline.
 import { Capacitor } from '@capacitor/core'
 import { Preferences } from '@capacitor/preferences'
+import { demoSession } from '../demo/demo'
 
 export interface CachedSession {
   userId: string
@@ -25,6 +26,7 @@ const storageKey = () => {
 }
 
 export async function readCachedSession(): Promise<CachedSession | null> {
+  if (process.env.NODE_ENV !== 'production' && process.env.NEXT_PUBLIC_DEMO === 'on') return demoSession()
   const key = storageKey()
   if (!key) return null
   try {
