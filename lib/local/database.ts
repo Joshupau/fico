@@ -107,7 +107,18 @@ async function writeCarried(db: PGlite, carried: CarriedData): Promise<void> {
       await tx.query(`set local session_replication_role = replica`)
       for (const [table, rows] of Object.entries(carried.rows)) {
         const exists = await tx.query<{ t: string | null }>(`select to_regclass($1)::text as t`, [`public."${table}"`])
-        if (exists.rows[0]?.t) await upsertRows(tx, table, rows)
+        if (!exists.rows[0]?.t) continue
+        // The fresh schema seeds its own rows (the shared default categories, with random ids); the
+        // older copy holds the server's. Drop the seeded ones first so they can't clash (category keys).
+        const hasId = await tx.query(
+          `select 1 from information_schema.columns where table_schema = 'public' and table_name = $1 and column_name = 'id'`,
+          [table]
+        )
+        if (hasId.rows.length) {
+          const ids = rows.map((r) => r.id).filter((id): id is string => typeof id === 'string')
+          await tx.query(`delete from public."${table}" where not (id::text = any($1::text[]))`, [ids])
+        }
+        await upsertRows(tx, table, rows)
       }
       for (const [key, value] of [
         ['last_pull_at', carried.lastPullAt],

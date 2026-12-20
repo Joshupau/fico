@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
+import { useHiddenOnOpen } from '@/hooks/use-amount-reveal'
 import toast from 'react-hot-toast'
 import { Check, Plus } from 'lucide-react'
 import { FormSheet } from '@/components/ui/form-sheet'
@@ -25,7 +26,8 @@ interface GroupBudgetsSheetProps {
  * (move them from their own edit sheet, or remove them).
  */
 export function GroupBudgetsSheet({ open, onClose, group, lines, plans, onCreateBudget }: GroupBudgetsSheetProps) {
-  const { currency, hideAmountsOnOpen } = useSettingsStore()
+  const { currency } = useSettingsStore()
+  const hideAmountsOnOpen = useHiddenOnOpen()
   const { mutateAsync: setGroup, isPending } = useSetBudgetGroup()
   const [picked, setPicked] = useState<Set<string>>(new Set())
 

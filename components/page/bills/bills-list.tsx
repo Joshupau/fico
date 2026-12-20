@@ -1,5 +1,7 @@
 import { Bill, PaymentStatus } from '@/types/bill'
 import { Button } from '@/components/ui/button'
+import { Amount } from '@/components/ui/amount'
+import { useHiddenOnOpen } from '@/hooks/use-amount-reveal'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import {
@@ -97,7 +99,8 @@ export function BillsList({
   emptyTitle = 'No entries found',
   emptyText = 'Try adjusting your filters or create a new bill or income entry to get started.',
 }: BillsListProps) {
-  const { currency, hideAmountsOnOpen } = useSettingsStore()
+  const { currency } = useSettingsStore()
+  const hideAmountsOnOpen = useHiddenOnOpen()
 
   if (isLoading) {
     return (
@@ -195,7 +198,7 @@ export function BillsList({
                     {bill.absenceDeduction != null && bill.absenceDeduction > 0 && (
                       <div className="flex items-center gap-1.5 text-warning">
                         <MinusCircle className="w-4 h-4" />
-                        <span className="font-medium">{formatMoney(bill.absenceDeduction, currency, hideAmountsOnOpen)} absence deduction</span>
+                        <span className="font-medium"><Amount value={bill.absenceDeduction} /> absence deduction</span>
                       </div>
                     )}
                     {bill.paidDate && (
@@ -209,7 +212,7 @@ export function BillsList({
 
                 <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5">
                   <p className={`text-xl font-bold ${statusTone}`}>
-                    {formatMoney(bill.amount, currency, hideAmountsOnOpen)}
+                    <Amount value={bill.amount} />
                   </p>
                   <div className="flex items-center gap-2">
                     {isArchived ? (

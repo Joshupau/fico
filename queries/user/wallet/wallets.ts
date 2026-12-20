@@ -16,6 +16,9 @@ import {
 } from "@/types/wallet";
 
 const isSupabase = () => process.env.NEXT_PUBLIC_BACKEND === 'supabase';
+const assertSupabase = () => {
+  if (!isSupabase()) throw new Error('Merging and deleting wallets needs the Supabase backend.');
+};
 
 const invalidateWalletQueries = (queryClient: ReturnType<typeof useQueryClient>) => {
   queryClient.invalidateQueries({ queryKey: ["wallets"] });
@@ -244,6 +247,76 @@ export const useArchiveWallet = () => {
     onError: (error) => {
       handleApiError(error);
     },
+  });
+};
+
+// Merge and delete (fico-api 0076). Both run in the database, which checks ownership.
+export type WalletMergeDuplicate = {
+  id: string
+  type: string
+  amount: number
+  date: string
+  description: string | null
+  matchId: string
+  matchDescription: string | null
+  matchDate: string
+}
+
+export type WalletMergeResult = {
+  applied: boolean
+  source: { id: string; name: string; balance: number }
+  target: { id: string; name: string; balanceBefore: number; balanceAfter: number }
+  transactions: number
+  movedEffect: number
+  leftover: number
+  keepLeftover: boolean
+  possibleDuplicates: WalletMergeDuplicate[]
+}
+
+export type WalletMergeArgs = { sourceId: string; targetId: string; keepLeftover: boolean }
+
+const mergeWallets = async ({ sourceId, targetId, keepLeftover }: WalletMergeArgs, apply: boolean) => {
+  assertSupabase();
+  const { data, error } = await supabase.rpc('wallets_merge', {
+    p_source: sourceId,
+    p_target: targetId,
+    p_keep_leftover: keepLeftover,
+    p_apply: apply,
+  });
+  if (error) throw error;
+  return data as WalletMergeResult;
+};
+
+/** What a merge would do. Changes nothing. */
+export const useWalletMergePreview = (args: WalletMergeArgs | null) =>
+  useQuery({
+    queryKey: ['wallets', 'merge-preview', args?.sourceId, args?.targetId, args?.keepLeftover],
+    queryFn: () => mergeWallets(args as WalletMergeArgs, false),
+    enabled: !!args?.sourceId && !!args?.targetId,
+    retry: false,
+  });
+
+export const useMergeWallets = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (args: WalletMergeArgs) => mergeWallets(args, true),
+    // Transactions, bills, goals and rules can all point at the merged wallet.
+    onSuccess: () => queryClient.invalidateQueries(),
+    onError: (error) => handleApiError(error),
+  });
+};
+
+export const useDeleteWallet = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      assertSupabase();
+      const { data, error } = await supabase.rpc('wallets_delete', { p_id: id });
+      if (error) throw error;
+      return data as { deleted: string; name: string; balance: number };
+    },
+    onSuccess: () => queryClient.invalidateQueries(),
+    onError: (error) => handleApiError(error),
   });
 };
 

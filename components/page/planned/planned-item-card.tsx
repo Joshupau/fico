@@ -7,6 +7,7 @@ import toast from 'react-hot-toast'
 import { useUpdatePlannedItem } from '@/queries/user/planned/planned-items'
 import { useSettingsStore } from '@/store/settings-store'
 import { formatMoney } from '@/utils/formatter'
+import { TapReveal, useCardReveal } from '@/components/ui/tap-reveal'
 import type { PlannedItem } from '@/types/planned-item'
 
 interface PlannedItemCardProps {
@@ -21,6 +22,7 @@ export const formatRange = (low: number, high: number, currency: string, hidden:
   low === high ? formatMoney(low, currency, hidden) : `${formatMoney(low, currency, hidden)} – ${formatMoney(high, currency, hidden)}`
 
 export function PlannedItemCard({ item, hideAmounts, onEdit, onDelete }: PlannedItemCardProps) {
+  const reveal = useCardReveal(hideAmounts)
   const { currency } = useSettingsStore()
   const [menu, setMenu] = useState(false)
   const isIncome = item.type === 'income'
@@ -87,12 +89,12 @@ export function PlannedItemCard({ item, hideAmounts, onEdit, onDelete }: Planned
       </div>
 
       <div className="mt-4 flex items-end justify-between gap-3">
-        <div className="min-w-0">
+        <TapReveal reveal={reveal} label={`${item.name} amount`} className="min-w-0">
           <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{item.amountLow === item.amountHigh ? 'Amount' : 'Between'}</p>
           <p className={`truncate font-heading text-xl font-bold tabular-nums ${isIncome ? 'text-success' : 'text-foreground'}`}>
-            {formatRange(item.amountLow, item.amountHigh, currency, hideAmounts)}
+            {formatRange(item.amountLow, item.amountHigh, currency, reveal.hidden)}
           </p>
-        </div>
+        </TapReveal>
         <p className="shrink-0 pb-1 text-xs tabular-nums text-muted-foreground">{when}</p>
       </div>
 

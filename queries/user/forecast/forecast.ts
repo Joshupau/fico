@@ -36,7 +36,7 @@ export const useAllWallets = () =>
       const wallets = await fetchAll<LedgerWallet>((from, to) =>
         supabase
           .from('wallets')
-          .select('id,name,type,balance,status,created_at')
+          .select('id,name,type,balance,status,created_at,archived_at')
           .order('created_at', { ascending: true })
           .range(from, to)
       );

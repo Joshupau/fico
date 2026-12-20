@@ -10,6 +10,7 @@ import { PlansSection } from '@/components/page/budget/plans/plans-section'
 import { useBudgetMonth } from '@/hooks/use-budget-month'
 import { useSettingsStore } from '@/store/settings-store'
 import { formatMoney } from '@/utils/formatter'
+import { BudgetTemplates } from '@/components/page/budget/templates/budget-templates'
 
 
 export default function BudgetsPage() {
@@ -19,7 +20,8 @@ export default function BudgetsPage() {
   // Budgets live inside plans. Until the plans update reaches the account, the page is just budgets.
   const plansOn = !budgetMonth.plansUnavailable
   const [newPlanRequest, setNewPlanRequest] = useState(0)
-  const { currency, hideAmountsOnOpen } = useSettingsStore()
+  const { currency } = useSettingsStore()
+  const [hideAmountsOnOpen] = useState(() => useSettingsStore.getState().hideAmountsOnOpen)
   // One line of totals for the month; the full breakdown is on Statistics.
   const spent = budgetMonth.planStatuses.reduce((sum, p) => sum + p.spent, 0)
   const target = budgetMonth.planStatuses.reduce((sum, p) => sum + p.spendTarget, 0)
@@ -42,6 +44,8 @@ export default function BudgetsPage() {
           />
           
           {plansOn ? <PlansSection data={budgetMonth} month={month} newPlanRequest={newPlanRequest} /> : <BudgetList month={month} />}
+
+          <BudgetTemplates plans={plansOn ? budgetMonth.plans : null} />
           
           <BudgetModal 
             open={isModalOpen} 

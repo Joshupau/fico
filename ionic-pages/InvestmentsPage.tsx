@@ -15,10 +15,11 @@ import { ManageHeader } from '@/components/page/manage-header'
 import { formatMoney } from '@/utils/formatter'
 import { useLiveHoldings } from '@/queries/crypto/prices'
 import type { Investment, InvestmentType } from '@/types/investment'
+import { useRevealAll } from '@/hooks/use-amount-reveal'
 
 export default function InvestmentsPage() {
-  const { currency, hideAmountsOnOpen } = useSettingsStore()
-  const [showAmounts, setShowAmounts] = useState(!hideAmountsOnOpen)
+  const { currency } = useSettingsStore()
+  const [showAmounts, toggleAmounts] = useRevealAll()
   const [type, setType] = useState<'all' | InvestmentType>('all')
   const [sheet, setSheet] = useState<{ open: boolean; investment: Investment | null }>({ open: false, investment: null })
   const [action, setAction] = useState<{ action: InvestmentAction; investment: Investment } | null>(null)
@@ -74,7 +75,7 @@ export default function InvestmentsPage() {
             loading={summaryLoading}
             summary={all.length > 0 ? `${money(worth)} total · ${gain >= 0 ? '+' : '-'}${money(Math.abs(gain))} (${rate >= 0 ? '+' : ''}${rate.toFixed(1)}%)` : undefined}
             showAmounts={showAmounts}
-            onToggleAmounts={() => setShowAmounts((v) => !v)}
+            onToggleAmounts={toggleAmounts}
             onAdd={() => setSheet({ open: true, investment: null })}
           />
 

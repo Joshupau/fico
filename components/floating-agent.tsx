@@ -84,6 +84,9 @@ export function FloatingAgent() {
 
   const [isOpen, setIsOpen] = useState(false)
   const [isHidden, setIsHidden] = useState(false)
+  // While the person scrolls, the launcher slides mostly off the edge so it stops covering
+  // amounts on the right of each row; it comes back a moment after scrolling stops.
+  const [tucked, setTucked] = useState<0 | 1 | -1>(0)
 
   // Dragging: the whole chat (launcher + panel) moves by an offset from its default corner.
   const rootRef = useRef<HTMLDivElement>(null)
@@ -222,6 +225,27 @@ export function FloatingAgent() {
     applyCorner(corner)
   }
 
+  // Slide the launcher aside during a scroll gesture (see `tucked`).
+  useEffect(() => {
+    if (isOpen || isHidden) { setTucked(0); return }
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const onScrollGesture = () => {
+      if (drag.current) return
+      const rect = rootRef.current?.getBoundingClientRect()
+      if (!rect) return
+      setTucked(rect.left + rect.width / 2 < window.innerWidth / 2 ? -1 : 1)
+      clearTimeout(timer)
+      timer = setTimeout(() => setTucked(0), 900)
+    }
+    window.addEventListener('wheel', onScrollGesture, { passive: true })
+    window.addEventListener('touchmove', onScrollGesture, { passive: true })
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('wheel', onScrollGesture)
+      window.removeEventListener('touchmove', onScrollGesture)
+    }
+  }, [isOpen, isHidden])
+
   // Restore the saved corner, and keep to it when the window or the bars change size.
   useEffect(() => {
     if (isHidden) return
@@ -239,8 +263,11 @@ export function FloatingAgent() {
     }
   }, [applyCorner, isHidden])
 
+  // Note: Tailwind v4 writes scale-*/translate-*/rotate-* as separate CSS properties, so every
+  // transition-[...] list here names them; listing only `transform` made them snap.
+  // Lay out only while open or opening: re-measuring on close moved the panel mid-fade.
   useEffect(() => {
-    layoutPanel()
+    if (isOpen) layoutPanel()
   }, [layoutPanel, offset, isOpen, isHidden])
 
   // Load the quick-add tagger when the agent opens, so the first message does not wait for it.
@@ -582,7 +609,7 @@ export function FloatingAgent() {
 
         {/* ── Panel ── */}
         <div
-          className={`absolute ${panelLayout.up ? 'bottom-[4.75rem] origin-bottom-right' : 'top-[4.75rem] origin-top-right'} transition-[transform,opacity] ${
+          className={`absolute ${panelLayout.up ? 'bottom-[4.75rem] origin-bottom-right' : 'top-[4.75rem] origin-top-right'} transition-[transform,opacity,scale] ${
             isOpen
               ? 'pointer-events-auto scale-100 opacity-100 duration-(--dur-sheet) ease-(--ease-appear)'
               : 'pointer-events-none scale-[0.96] opacity-0 duration-(--dur-sheet-exit) ease-(--ease-leave)'
@@ -801,16 +828,17 @@ export function FloatingAgent() {
           onPointerCancel={endDrag}
           aria-label={isOpen ? 'Close Fico' : 'Open Fico'}
           aria-expanded={isOpen}
-          className={`relative flex h-16 w-16 touch-none select-none items-center justify-center rounded-full bg-card shadow-ios-lg ring-2 ring-primary/40 transition-[transform,box-shadow] duration-(--dur-press) ease-[ease] hover:ring-primary active:scale-[0.96] ${
+          style={{ translate: tucked ? `${tucked * 70}% 0` : undefined, opacity: tucked ? 0.55 : undefined }}
+          className={`relative flex h-16 w-16 touch-none select-none items-center justify-center rounded-full bg-card shadow-ios-lg ring-2 ring-primary/40 transition-[transform,box-shadow,scale,translate,opacity] duration-(--dur-press) ease-[ease] hover:ring-primary active:scale-[0.96] ${
             isOpen ? 'scale-95' : 'scale-100'
           }`}
         >
-          {isOpen ? <X size={24} className="text-primary" /> : (
-            <>
-              <PeacockAvatar className="h-14 w-14" label="Fico, your financial advisor" />
-              <span className="absolute right-0 top-0 h-4 w-4 rounded-full border-2 border-card bg-success" />
-            </>
-          )}
+          {/* Both stay mounted and cross-fade, so the peacock never re-decodes on close. */}
+          <X size={24} aria-hidden="true" className={`absolute text-primary transition-[opacity,rotate] duration-200 ${isOpen ? 'rotate-0 opacity-100' : '-rotate-90 opacity-0'}`} />
+          <span aria-hidden={isOpen} className={`flex items-center justify-center transition-[opacity,scale] duration-200 ${isOpen ? 'scale-75 opacity-0' : 'scale-100 opacity-100'}`}>
+            <PeacockAvatar className="h-14 w-14" label="Fico, your financial advisor" />
+            <span className="absolute right-0 top-0 h-4 w-4 rounded-full border-2 border-card bg-success" />
+          </span>
         </button>
 
       </div>

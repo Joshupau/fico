@@ -1,6 +1,7 @@
 'use client'
 
 import { EmptyState } from '@/components/peacock-mascot'
+import { useHiddenOnOpen } from '@/hooks/use-amount-reveal'
 import { useMemo, useState } from 'react'
 import { ChartPie, Layers3 } from 'lucide-react'
 import {
@@ -44,7 +45,8 @@ function CategoryTooltip({ active, payload }: TooltipProps<number, string>) {
 
 export function CategoryDistributionCard({ period, walletId, offset = 0 }: StatisticsProps) {
   const { data: topCategoriesResponse, isLoading } = useTopCategories({ period, walletId, offset, type: 'expense' })
-  const { hideAmountsOnOpen, currency } = useSettingsStore()
+  const { currency } = useSettingsStore()
+  const hideAmountsOnOpen = useHiddenOnOpen()
 
   const categories = useMemo(() => normalizeCategoryData(topCategoriesResponse?.data), [topCategoriesResponse])
   const total = useMemo(() => getCategoryTotal(categories), [categories])

@@ -54,6 +54,13 @@ check('archived category keeps its transaction', (await val(`select count(*)::in
 await db.query(`select categories_unarchive($1)`, [myGroceries])
 check('unarchived', (await val(`select status from categories where id = $1`, [myGroceries])) === 'active')
 
+// Main categories (with a key, 0077) can't be deleted; the delete mechanics below run on categories
+// turned into the user's own (key cleared), as a custom category would be.
+let mainRefused = null
+try { await db.query(`select categories_delete($1)`, [edited.id]) } catch (e) { mainRefused = e.message }
+check('a main category cannot be deleted', /not deleted/.test(mainRefused ?? ''))
+await db.query(`update categories set key = null where id = any($1)`, [[edited.id, myGroceries]])
+
 // Delete with a replacement.
 const moved = await val(`select categories_delete($1, $2)`, [edited.id, myGroceries])
 check('delete reports moved transactions', moved.movedTransactions === 3)
@@ -70,6 +77,7 @@ check('budgets left empty are archived', (await val(`select count(*)::int from b
 // Type mismatch refused.
 const salary = await val(`select id from categories where owner_id = $1 and name = 'Salary'`, [uid])
 const rent = await val(`select id from categories where owner_id = $1 and name = 'Rent'`, [uid])
+await db.query(`update categories set key = null where id = $1`, [rent])
 let mismatch = null
 try { await db.query(`select categories_delete($1, $2)`, [rent, salary]) } catch (e) { mismatch = e.message }
 check('replacement of another type refused', /same type/.test(mismatch ?? ''))

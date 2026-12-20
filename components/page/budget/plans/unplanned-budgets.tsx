@@ -1,6 +1,8 @@
 'use client'
 
 import { useState } from 'react'
+import { Amount } from '@/components/ui/amount'
+import { useHiddenOnOpen } from '@/hooks/use-amount-reveal'
 import toast from 'react-hot-toast'
 import { AlertCircle, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -17,7 +19,8 @@ import type { BudgetPlan } from '@/types/budget-plan'
  * here until they are moved into a spending group or removed.
  */
 export function UnplannedBudgets({ lines, plans, onNewPlan }: { lines: MonthBudgetLine[]; plans: BudgetPlan[]; onNewPlan: () => void }) {
-  const { currency, hideAmountsOnOpen } = useSettingsStore()
+  const { currency } = useSettingsStore()
+  const hideAmountsOnOpen = useHiddenOnOpen()
   const { mutateAsync: setGroup, isPending: moving } = useSetBudgetGroup()
   const { mutateAsync: updateBudget, isPending: removing } = useUpdateBudget()
   const [removingLine, setRemovingLine] = useState<MonthBudgetLine | null>(null)
@@ -69,7 +72,7 @@ export function UnplannedBudgets({ lines, plans, onNewPlan }: { lines: MonthBudg
           <div key={line.id} className="flex flex-col gap-2 rounded-xl border border-border/50 bg-card p-3 sm:flex-row sm:items-center">
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold text-foreground">{line.name}</p>
-              <p className="text-xs text-muted-foreground">{formatMoney(line.limit, currency, hideAmountsOnOpen)} a month</p>
+              <p className="text-xs text-muted-foreground"><Amount value={line.limit} /> a month</p>
             </div>
             <div className="flex items-center gap-2">
               {groups.length > 0 && (

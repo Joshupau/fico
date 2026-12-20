@@ -6,6 +6,13 @@ export type CreateCategoryData = {
   type: CategoryType;
   icon?: string;
   color?: string;
+  /** Main category it sits under (migration 0077). Icon and color default to the main's. */
+  parentId?: string | null;
+};
+
+export type SetCategoryParentData = {
+  id: string;
+  parentId: string;
 };
 
 export type UpdateCategoryData = {

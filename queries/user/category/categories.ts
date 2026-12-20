@@ -4,6 +4,7 @@ import { axiosInstance } from "@/utils/axios-instance";
 import { supabase } from "@/utils/supabase-client";
 import { toCamelCase } from "@/utils/case-transform";
 import { handleApiError } from "@/utils/error-handler";
+import { pickerOrder } from "@/lib/category-groups";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   CreateCategoryData,
@@ -11,6 +12,7 @@ import {
   ArchiveCategoryData,
   DeleteCategoryData,
   ListCategoriesParams,
+  SetCategoryParentData,
 } from "@/types/category";
 
 const isSupabase = () => process.env.NEXT_PUBLIC_BACKEND === 'supabase';
@@ -24,6 +26,8 @@ const createCategory = async (data: CreateCategoryData) => {
       p_type: data.type,
       p_icon: data.icon ?? null,
       p_color: data.color ?? null,
+      // Only sent with a main picked, so the call still matches the server before migration 0077.
+      ...(data.parentId ? { p_parent_id: data.parentId } : {}),
     });
     if (error) throw error;
     return { message: 'success', data: toCamelCase(row) };
@@ -79,7 +83,8 @@ const listCategories = async (params: ListCategoriesParams) => {
     return {
       message: 'success',
       data: {
-        items: toCamelCase(data ?? []),
+        // Each main category followed by its sub-categories, so every picker reads in groups.
+        items: pickerOrder(toCamelCase(data ?? []) as Record<string, any>[]),
         totalPages: Math.ceil((count ?? 0) / limit),
         currentPage: page,
         totalItems: count ?? 0,
@@ -121,6 +126,27 @@ export const useUpdateCategory = () => {
   return useMutation({
     onSuccess: refreshCategories,
     mutationFn: (data: UpdateCategoryData) => updateCategory(data),
+    onError: (error) => {
+      handleApiError(error);
+    },
+  });
+};
+
+// Move one of the user's own categories under a main category (migration 0077).
+const setCategoryParent = async (data: SetCategoryParentData) => {
+  const { data: row, error } = await supabase.rpc('categories_set_parent', {
+    p_id: data.id,
+    p_parent_id: data.parentId,
+  });
+  if (error) throw error;
+  return { message: 'success', data: toCamelCase(row) };
+};
+
+export const useSetCategoryParent = () => {
+  const refreshCategories = useRefreshCategories();
+  return useMutation({
+    onSuccess: refreshCategories,
+    mutationFn: (data: SetCategoryParentData) => setCategoryParent(data),
     onError: (error) => {
       handleApiError(error);
     },

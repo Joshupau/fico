@@ -1,15 +1,17 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useHiddenOnOpen } from '@/hooks/use-amount-reveal'
 import { CalendarDays, Delete, Plus, TriangleAlert, X } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
-import { useCreateTransaction } from '@/queries/user/transaction/transaction'
+import { useCreateTransaction, useListTransactions } from '@/queries/user/transaction/transaction'
+import { orderByUse } from '@/utils/category-order'
 import { useTransactionUndo } from '@/queries/user/transaction/undo'
 import { useGoalMilestones } from '@/hooks/use-milestones'
 import { useSafeToSpendInputs } from '@/hooks/use-safe-to-spend'
 import { applyTransaction, instantAnswer, safeToSpend, walletCounts } from '@/utils/safe-to-spend'
-import { useListWallets } from '@/queries/user/wallet/wallets'
+import { useCreateWallet, useListWallets } from '@/queries/user/wallet/wallets'
 import { useListCategories } from '@/queries/user/category/categories'
 import { useActiveRules } from '@/queries/user/rule/rules'
 import { offerRule } from '@/components/page/rules/offer-rule'
@@ -81,14 +83,16 @@ export function QuickAddSheet({
   transaction,
 }: QuickAddSheetProps) {
   const isEdit = !!transaction
-  const { currency, hideAmountsOnOpen } = useSettingsStore()
+  const { currency } = useSettingsStore()
+  const hideAmountsOnOpen = useHiddenOnOpen()
   const { data: walletsResponse } = useListWallets()
+  const { mutateAsync: createWallet, isPending: creatingWallet } = useCreateWallet()
   const { data: categoriesResponse } = useListCategories()
   const { mutate: createTransaction, isPending: isCreating } = useCreateTransaction()
   const { updateWithUndo } = useTransactionUndo()
   const checkGoals = useGoalMilestones()
   const [saving, setSaving] = useState(false)
-  const isPending = isCreating || saving
+  const isPending = isCreating || saving || creatingWallet
   const { inputs: safeInputs } = useSafeToSpendInputs()
 
   const wallets = useMemo(
@@ -96,10 +100,13 @@ export function QuickAddSheet({
     [walletsResponse]
   )
   const categories = useMemo(() => asList(categoriesResponse?.data), [categoriesResponse])
+  // Recent transactions put the categories used most first.
+  const { data: recentResponse } = useListTransactions({ limit: '200' }, open)
 
   const [type, setType] = useState<TransactionType>('expense')
   const [digits, setDigits] = useState('0')
-  const [walletId, setWalletId] = useState('')
+  const [walletIdState, setWalletId] = useState('')
+  const walletId = walletIdState
   const [toWalletId, setToWalletId] = useState('')
   const [categoryId, setCategoryId] = useState('')
   const [note, setNote] = useState('')
@@ -137,6 +144,7 @@ export function QuickAddSheet({
   // An expense can't be paid straight from a savings wallet: transfer the money out first.
   const sourceWallets = type === 'expense' ? wallets.filter((w) => w.type !== 'savings') : wallets
   const savingsHidden = wallets.length - sourceWallets.length
+  const savingsNote = `${wallets.filter((w) => !sourceWallets.includes(w)).map((w) => w.name || 'Savings').join(', ')} isn\u2019t listed: savings wallets can\u2019t pay directly. Transfer the money to another wallet first.`
 
   // Fall back to the first wallet when nothing (or a stale wallet) was remembered. This runs in the
   // same commit as the reset above, so it checks the wallet that reset just chose (`current`), not
@@ -164,7 +172,10 @@ export function QuickAddSheet({
 
   const amount = parseFloat(digits) || 0
   const fee = feeOn ? parseFloat(feeText) || 0 : 0
-  const visibleCategories = categories.filter((c) => !c.type || c.type === type)
+  const visibleCategories = useMemo(
+    () => orderByUse(categories.filter((c) => !c.type || c.type === type), asList(recentResponse?.data)),
+    [categories, type, recentResponse]
+  )
   const destinations = wallets.filter((w, i) => walletIdOf(w, i) !== walletId)
 
   const press = (key: Key) => {
@@ -218,7 +229,25 @@ export function QuickAddSheet({
     if (toWalletId === id) setToWalletId('')
   }
 
-  const submit = () => {
+  // A brand-new account has no wallet yet. Rather than send them off to make one, the first
+  // expense or income goes into a "Cash" wallet made on save, so the first entry takes seconds.
+  const firstWallet = !isEdit && walletsResponse !== undefined && wallets.length === 0 && type !== 'transfer'
+  const start = async () => {
+    if (!firstWallet) return submit()
+    if (amount <= 0) return void toast.error('Enter an amount')
+    try {
+      const made = await createWallet({ name: 'Cash', type: 'cash', balance: 0, currency })
+      const id = String(made?.data?._id ?? made?.data?.id ?? '')
+      if (!id) throw new Error('No wallet id came back')
+      setWalletId(id)
+      submit(id)
+    } catch (error) {
+      console.error('Error creating the first wallet:', error)
+    }
+  }
+
+  const submit = (walletIdArg?: string) => {
+    const walletId = walletIdArg ?? walletIdState
     if (!walletId) return void toast.error('Pick a wallet first')
     if (amount <= 0) return void toast.error('Enter an amount')
     if (type === 'transfer' && !toWalletId) return void toast.error('Choose where to send it')
@@ -387,61 +416,15 @@ export function QuickAddSheet({
               ))}
             </div>
 
-            <div className="py-1 text-center" aria-live="polite">
+            <div className="py-1 text-center [@media(max-height:720px)]:py-0" aria-live="polite">
               <p className={`flex items-baseline justify-center gap-1.5 font-heading font-semibold tabular-nums ${amountTone}`}>
                 <span className="text-2xl opacity-60">{currencySymbol(currency)}</span>
-                <span className="text-5xl tracking-tight">{prettyDigits(digits)}</span>
+                <span className="text-5xl tracking-tight [@media(max-height:720px)]:text-4xl">{prettyDigits(digits)}</span>
               </p>
             </div>
 
-            <div>
-              <p className={label}>{type === 'transfer' ? 'From' : 'Wallet'}</p>
-              {sourceWallets.length > 0 ? (
-                <div className={scrollRow}>
-                  {sourceWallets.map((wallet, index) => {
-                    const id = walletIdOf(wallet, index)
-                    return (
-                      <button key={id} type="button" data-selected={walletId === id} onClick={() => selectWallet(id)} className={chip(walletId === id)}>
-                        {wallet.name || 'Wallet'}
-                        <span className="ml-1.5 text-xs opacity-70">
-                          {wallet.type === 'credit_card' && wallet.creditLimit
-                            ? `${formatMoney(Math.max(0, Number(wallet.creditLimit) - Number(wallet.balance ?? 0)), wallet.currency || currency, hideAmountsOnOpen)} left`
-                            : formatMoney(Number(wallet.balance ?? wallet.currentBalance ?? 0), wallet.currency || currency, hideAmountsOnOpen)}
-                        </span>
-                      </button>
-                    )
-                  })}
-                </div>
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  {savingsHidden > 0 ? 'Savings wallets can\u2019t pay directly. Transfer the money to another wallet first.' : 'Create a wallet first, then come back to add transactions.'}
-                </p>
-              )}
-              {savingsHidden > 0 && sourceWallets.length > 0 && (
-                <p className="mt-1.5 text-xs text-muted-foreground">Savings wallets can&apos;t pay directly. Transfer the money to another wallet first.</p>
-              )}
-            </div>
-
-            {type === 'transfer' ? (
-              <div>
-                <p className={label}>To</p>
-                <div className={scrollRow}>
-                  {destinations.length > 0 ? (
-                    destinations.map((wallet) => {
-                      const id = walletIdOf(wallet, wallets.indexOf(wallet))
-                      return (
-                        <button key={id} type="button" data-selected={toWalletId === id} onClick={() => setToWalletId(id)} className={chip(toWalletId === id)}>
-                          {wallet.name || 'Wallet'}
-                        </button>
-                      )
-                    })
-                  ) : (
-                    <p className="text-sm text-muted-foreground">You need a second wallet to transfer money.</p>
-                  )}
-                </div>
-              </div>
-            ) : (
-              visibleCategories.length > 0 && (
+            {/* Category first: it changes most; the wallet is remembered from last time. */}
+            {type !== 'transfer' && visibleCategories.length > 0 && (
                 <div>
                   <p className={label}>Category</p>
                   <div className={scrollRow}>
@@ -464,8 +447,55 @@ export function QuickAddSheet({
                     })}
                   </div>
                 </div>
-              )
             )}
+
+            <div>
+              <p className={label}>{type === 'transfer' ? 'From' : 'Wallet'}</p>
+              {sourceWallets.length > 0 ? (
+                <div className={scrollRow}>
+                  {sourceWallets.map((wallet, index) => {
+                    const id = walletIdOf(wallet, index)
+                    return (
+                      <button key={id} type="button" data-selected={walletId === id} onClick={() => selectWallet(id)} className={chip(walletId === id)}>
+                        {wallet.name || 'Wallet'}
+                        <span className="ml-1.5 text-xs opacity-70">
+                          {wallet.type === 'credit_card' && wallet.creditLimit
+                            ? `${formatMoney(Math.max(0, Number(wallet.creditLimit) - Number(wallet.balance ?? 0)), wallet.currency || currency, hideAmountsOnOpen)} left`
+                            : formatMoney(Number(wallet.balance ?? wallet.currentBalance ?? 0), wallet.currency || currency, hideAmountsOnOpen)}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  {savingsHidden > 0 ? savingsNote : firstWallet ? 'No wallet yet. Saving puts this in a new Cash wallet, and you can add your bank or e-wallet later.' : 'Create a wallet first, then come back to add transactions.'}
+                </p>
+              )}
+              {savingsHidden > 0 && sourceWallets.length > 0 && (
+                <p className="mt-1.5 text-xs text-muted-foreground">{savingsNote}</p>
+              )}
+            </div>
+
+            {type === 'transfer' ? (
+              <div>
+                <p className={label}>To</p>
+                <div className={scrollRow}>
+                  {destinations.length > 0 ? (
+                    destinations.map((wallet) => {
+                      const id = walletIdOf(wallet, wallets.indexOf(wallet))
+                      return (
+                        <button key={id} type="button" data-selected={toWalletId === id} onClick={() => setToWalletId(id)} className={chip(toWalletId === id)}>
+                          {wallet.name || 'Wallet'}
+                        </button>
+                      )
+                    })
+                  ) : (
+                    <p className="text-sm text-muted-foreground">You need a second wallet to transfer money.</p>
+                  )}
+                </div>
+              </div>
+            ) : null}
 
             <div className="flex items-center gap-2">
               <input
@@ -573,7 +603,7 @@ export function QuickAddSheet({
             </div>
             <button
               type="button"
-              onClick={submit}
+              onClick={() => void start()}
               disabled={isPending}
               className="mt-3 h-12 w-full rounded-2xl bg-primary text-base font-semibold text-primary-foreground shadow-ios transition-opacity disabled:opacity-60"
             >

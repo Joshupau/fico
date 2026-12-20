@@ -1,7 +1,7 @@
 'use client'
 
 import { Fragment, useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useHistory } from 'react-router-dom'
 import { IonPage, IonContent } from '@ionic/react'
 import { addDays, differenceInCalendarDays, format, parseISO, subDays } from 'date-fns'
 import { BarChart3, ChevronRight, CreditCard, PieChart, Plus, SlidersHorizontal, Tag, type LucideIcon } from 'lucide-react'
@@ -28,6 +28,7 @@ import { useSafeToSpendInputs } from '@/hooks/use-safe-to-spend'
 import { safeToSpend } from '@/utils/safe-to-spend'
 import { WeeklySpendingHeatmap } from '@/components/page/home/weekly-spending-heatmap'
 import { TriageInbox, useUncategorized } from '@/components/page/transaction/triage-inbox'
+import { useRevealAll } from '@/hooks/use-amount-reveal'
 
 const SHORTCUTS: { label: string; hint: string; href: string; icon: LucideIcon }[] = [
   { label: 'Budgets', hint: 'Set spending limits', href: '/budgets', icon: PieChart },
@@ -84,8 +85,8 @@ export default function DashboardPage() {
   const [period, setPeriod] = useState<Period>('month')
   const [customizeOpen, setCustomizeOpen] = useState(false)
   const user = useUser()
-  const { currency, hideAmountsOnOpen } = useSettingsStore()
-  const [showAmounts, setShowAmounts] = useState(!hideAmountsOnOpen)
+  const { currency } = useSettingsStore()
+  const [showAmounts, toggleAmounts] = useRevealAll()
   const money = (value: number) => formatMoney(value, currency, !showAmounts)
 
   const { data: walletsResponse, isLoading: walletsLoading } = useListWallets()
@@ -93,6 +94,7 @@ export default function DashboardPage() {
   const { data: categoriesResponse, isLoading: categoriesLoading } = useTopCategories({ period, type: 'expense' })
   const { data: obligationsResponse, isLoading: obligationsLoading } = useListObligations({ limit: '100', direction: 'lending' })
   const { data: transactionsResponse, isLoading: transactionsLoading } = useListTransactions({ limit: '1' })
+  const history = useHistory()
 
   const today = useMemo(() => new Date(), [])
   const { data: billsResponse, isLoading: billsLoading } = useBillCalendar({
@@ -468,8 +470,25 @@ export default function DashboardPage() {
                   period={period}
                   onPeriodChange={setPeriod}
                   showAmounts={showAmounts}
-                  onToggleAmounts={() => setShowAmounts((v) => !v)}
+                  onToggleAmounts={toggleAmounts}
                 />
+              {/* A new account: one big button straight to the number pad. The navbar opens quick-add
+                  from ?add=expense (the same path the app-icon shortcut uses). */}
+              {!transactionsLoading && transactions.length === 0 && (
+                <button
+                  type="button"
+                  onClick={() => history.replace('/dashboard?add=expense')}
+                  className="mt-3 flex w-full items-center gap-4 rounded-3xl bg-primary px-5 py-4 text-left text-primary-foreground shadow-ios transition-transform active:scale-[0.98] motion-reduce:transition-none"
+                >
+                  <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-primary-foreground/15">
+                    <Plus className="h-7 w-7" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-lg font-semibold">Add expense</span>
+                    <span className="block text-sm opacity-85">Type the amount and save. That&apos;s it.</span>
+                  </span>
+                </button>
+              )}
               <nav aria-label="Shortcuts" className="-mx-1 mt-3 flex gap-2 lg:hidden overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                   {SHORTCUTS.map(({ label, href, icon: Icon }) => (
                     <Link

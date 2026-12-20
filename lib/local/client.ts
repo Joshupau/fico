@@ -11,7 +11,7 @@ import { readCachedSession } from './session'
 import { syncStatus } from './status'
 import type { SyncEngine } from './sync'
 
-interface Runtime {
+export interface Runtime {
   local: LocalDatabase
   sync: SyncEngine
   release: () => void
@@ -158,6 +158,11 @@ async function startRuntime(entry: Starting, email?: string, username?: string):
   void navigator.storage?.persist?.().catch(() => false)
 
   let local: LocalDatabase | null = null
+  // Written out (not isDemo()) so production builds drop demo mode and its made-up data entirely.
+  if (process.env.NODE_ENV !== 'production' && process.env.NEXT_PUBLIC_DEMO === 'on') {
+    const { startDemoRuntime } = await import('../demo/runtime')
+    return startDemoRuntime(userId, email, username, release)
+  }
   try {
     const [{ LocalDatabase }, { SyncEngine }] = await Promise.all([import('./database'), import('./sync')]).catch((e) => {
       reloadIfStale(e)

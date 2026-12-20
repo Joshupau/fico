@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useHiddenOnOpen } from '@/hooks/use-amount-reveal'
 import { format } from 'date-fns'
 import { ArrowLeft, ArrowRight, ArrowUp, Check, Wallet } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -30,7 +31,8 @@ export function useUncategorized() {
  * balance" flags the row so it never moves a wallet balance (for imported history).
  */
 export function TriageInbox({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { currency, hideAmountsOnOpen } = useSettingsStore()
+  const { currency } = useSettingsStore()
+  const hideAmountsOnOpen = useHiddenOnOpen()
   const money = (n: number) => formatMoney(n, currency, hideAmountsOnOpen)
   const { items, isLoading: itemsLoading } = useUncategorized()
   const { data: historyResponse } = useListTransactions({ limit: '500' })

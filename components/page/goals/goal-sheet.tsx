@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
+import { useHiddenOnOpen } from '@/hooks/use-amount-reveal'
 import toast from 'react-hot-toast'
 import { Check } from 'lucide-react'
 import { chipClass, Field, FormSheet, fieldClass, MoneyField } from '@/components/ui/form-sheet'
@@ -16,10 +17,13 @@ interface GoalSheetProps {
   onClose: () => void
   /** When set, edits this goal instead of creating one. */
   goal?: Goal | null
+  /** A new goal's starting values (goal templates). The user can change them before saving. */
+  initial?: { name: string; targetAmount?: number | null } | null
 }
 
-export function GoalSheet({ open, onClose, goal }: GoalSheetProps) {
-  const { currency, hideAmountsOnOpen } = useSettingsStore()
+export function GoalSheet({ open, onClose, goal, initial }: GoalSheetProps) {
+  const { currency } = useSettingsStore()
+  const hideAmountsOnOpen = useHiddenOnOpen()
   const { mutate: create, isPending: creating } = useCreateGoal()
   const { mutate: update, isPending: updating } = useUpdateGoal()
   const { data: walletsResponse } = useListWallets({ limit: '100' })
@@ -33,10 +37,11 @@ export function GoalSheet({ open, onClose, goal }: GoalSheetProps) {
 
   useEffect(() => {
     if (!open) return
-    setName(goal?.name ?? '')
-    setTarget(goal ? String(goal.targetAmount) : '')
+    setName(goal?.name ?? initial?.name ?? '')
+    setTarget(goal ? String(goal.targetAmount) : initial?.targetAmount ? String(initial.targetAmount) : '')
     setDeadline(goal?.deadline ?? '')
     setWalletIds(goal?.linkedWalletIds ?? [])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, goal])
 
   const toggleWallet = (id: string) =>

@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { useHiddenOnOpen } from '@/hooks/use-amount-reveal'
 import toast from 'react-hot-toast'
 import { WalletPicker } from '@/components/page/wallet/wallet-picker'
 import { INVESTMENT_TYPES, PLATFORM_SUGGESTIONS } from '@/components/page/investments/investment-meta'
@@ -24,7 +25,8 @@ const today = () => new Date().toISOString().slice(0, 10)
 const toDate = (value?: string) => (value ? String(value).slice(0, 10) : '')
 
 export function InvestmentSheet({ open, onClose, investment }: InvestmentSheetProps) {
-  const { currency, hideAmountsOnOpen } = useSettingsStore()
+  const { currency } = useSettingsStore()
+  const hideAmountsOnOpen = useHiddenOnOpen()
   const checkInvest = useInvestMilestones()
   const { mutate: create, isPending: creating } = useCreateInvestment()
   const { mutate: update, isPending: updating } = useUpdateInvestment()

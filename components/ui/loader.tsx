@@ -1,7 +1,10 @@
-export default function Loader() {
+import { PeacockMascot } from '@/components/peacock-mascot'
+
+/** In-page loading state: a small animated Fico instead of a bare spinner. */
+export default function Loader({ label = 'Loading' }: { label?: string }) {
   return (
-    <div className="flex items-center justify-center p-6">
-      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900" />
+    <div role="status" aria-label={label} className="flex items-center justify-center p-6">
+      <PeacockMascot pose="happy" className="h-16 w-16" label="" />
     </div>
   )
 }

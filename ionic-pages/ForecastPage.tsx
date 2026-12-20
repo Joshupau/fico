@@ -93,7 +93,8 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: str
 }
 
 function FutureView() {
-  const { currency, hideAmountsOnOpen } = useSettingsStore()
+  const { currency } = useSettingsStore()
+  const [hideAmountsOnOpen] = useState(() => useSettingsStore.getState().hideAmountsOnOpen)
   const money = (n: number) => formatMoney(n, currency, hideAmountsOnOpen)
   const [days, setDays] = useState(90)
   const [includeTypical, setIncludeTypical] = useState(true)
@@ -433,7 +434,8 @@ function FutureView() {
 }
 
 function LookBackView() {
-  const { currency, hideAmountsOnOpen } = useSettingsStore()
+  const { currency } = useSettingsStore()
+  const [hideAmountsOnOpen] = useState(() => useSettingsStore.getState().hideAmountsOnOpen)
   const money = (n: number) => formatMoney(n, currency, hideAmountsOnOpen)
   const [dateText, setDateText] = useState(() => format(subDays(new Date(), 30), 'yyyy-MM-dd'))
 
@@ -457,7 +459,8 @@ function LookBackView() {
     const cash = snapshots.filter((r) => r.wallet.type !== 'credit_card')
     const cards = snapshots.filter((r) => r.wallet.type === 'credit_card')
     // Only wallets that existed then, so a later opening balance is not read as income.
-    const nowCash = cash.filter((r) => r.balance !== null).reduce((s, r) => s + Number(r.wallet.balance), 0)
+    // Archived wallets hold nothing now, whatever their last balance was.
+    const nowCash = cash.filter((r) => r.balance !== null && r.wallet.status !== 'archived').reduce((s, r) => s + Number(r.wallet.balance), 0)
     return { cash: sum(cash), cards: sum(cards), nowCash }
   }, [snapshots])
 
