@@ -1,0 +1,324 @@
+// Gamified Fico: a pet that levels up from what you already do in the app. Pure rules, no I/O, so
+// scripts/test-pet.mts can check them. Design source: Joshupau/Skills-Mods showcase/fico-gamified.html.
+//
+// XP comes from three places and is worked out again on every read, never stored as a number:
+// - each day you log at least one transaction after the pet arrived: +10
+// - small achievements (name your pet, first outfit, set a budget, streaks...): +20 to +200
+// - trophies for real money milestones (first income, a goal reached, a debt cleared...): +100
+// Achievements and trophies are remembered once earned (the `earned` map on the pets row), so
+// deleting a budget or spending from a goal never takes XP, a level or clothes away. Missing a day
+// only resets the streak.
+
+export type Look = 'egg' | 'chick' | 'young' | 'peacock'
+export type Slot = 'head' | 'face' | 'neck' | 'body' | 'back'
+
+/** XP needed to reach each level (index 0 = level 1). */
+export const LEVELS = [0, 50, 120, 210, 320, 450, 600, 770, 960, 1170, 1400, 1650]
+export const MAX_LEVEL = LEVELS.length
+export const XP_PER_DAY = 10
+export const XP_PER_TROPHY = 100
+export const NAME_MAX = 14
+
+export const lookFor = (level: number): Look => (level >= 9 ? 'peacock' : level >= 6 ? 'young' : level >= 3 ? 'chick' : 'egg')
+export const LOOK_NAME: Record<Look, string> = { egg: 'Egg', chick: 'Chick', young: 'Young peacock', peacock: 'Peacock' }
+
+export const SLOTS: Record<Slot, string> = { head: 'Head', face: 'Face', neck: 'Neck', body: 'Body', back: 'Back' }
+
+export interface Clothing {
+  id: string
+  name: string
+  em: string
+  slot: Slot
+  start?: boolean
+  level?: number
+  ach?: AchievementId
+  trophy?: TrophyId
+}
+
+/** Every piece, and what unlocks it. Two pieces per level from 2 to 8. Ids match pixel-fico's dress(). */
+export const CLOTHES: Clothing[] = [
+  { id: 'beanie', name: 'Beanie', em: '🧶', slot: 'head', start: true },
+  { id: 'scarf', name: 'Scarf', em: '🧣', slot: 'neck', start: true },
+  { id: 'glasses', name: 'Glasses', em: '👓', slot: 'face', level: 2 },
+  { id: 'hairbow', name: 'Hair bow', em: '🎀', slot: 'head', level: 2 },
+  { id: 'cap', name: 'Cap', em: '🧢', slot: 'head', level: 3 },
+  { id: 'sundress', name: 'Sundress', em: '👗', slot: 'body', level: 3 },
+  { id: 'bandana', name: 'Bandana', em: '🩵', slot: 'neck', level: 4 },
+  { id: 'tutu', name: 'Tutu', em: '🩰', slot: 'body', level: 4 },
+  { id: 'headphones', name: 'Headphones', em: '🎧', slot: 'head', level: 5 },
+  { id: 'party', name: 'Party hat', em: '🥳', slot: 'head', level: 5 },
+  { id: 'flowers', name: 'Flower crown', em: '🌸', slot: 'head', level: 6 },
+  { id: 'pearls', name: 'Pearls', em: '📿', slot: 'neck', level: 6 },
+  { id: 'backpack', name: 'Backpack', em: '🎒', slot: 'back', level: 7 },
+  { id: 'barong', name: 'Barong', em: '👔', slot: 'body', level: 7 },
+  { id: 'shades', name: 'Shades', em: '🕶️', slot: 'face', level: 8 },
+  { id: 'lei', name: 'Flower lei', em: '🌺', slot: 'neck', level: 8 },
+  { id: 'hearts', name: 'Heart shades', em: '😍', slot: 'face', level: 9 },
+  { id: 'tophat', name: 'Top hat', em: '🎩', slot: 'head', level: 10 },
+  { id: 'wizard', name: 'Wizard hat', em: '🪄', slot: 'head', level: 11 },
+  { id: 'bowtie', name: 'Bow tie', em: '🤵', slot: 'neck', ach: 's3' },
+  { id: 'medal', name: 'Medal', em: '🏅', slot: 'neck', ach: 's7' },
+  { id: 'cape', name: 'Cape', em: '🦸', slot: 'back', ach: 's14' },
+  { id: 'santa', name: 'Santa hat', em: '🎅', slot: 'head', ach: 's30' },
+  { id: 'raincoat', name: 'Raincoat', em: '☔', slot: 'body', ach: 'budget' },
+  { id: 'sweater', name: 'Holiday sweater', em: '🎄', slot: 'body', ach: 'under' },
+  { id: 'monocle', name: 'Monocle', em: '🧐', slot: 'face', trophy: 'growth' },
+  { id: 'crown', name: 'Crown', em: '👑', slot: 'head', trophy: 'chest' },
+  { id: 'wings', name: 'Angel wings', em: '😇', slot: 'back', trophy: 'shield' },
+  { id: 'gown', name: 'Ball gown', em: '💃', slot: 'body', trophy: 'peacock' },
+]
+
+export type AchievementId = 'named' | 'dressed' | 'firstlog' | 'budget' | 'bill' | 'ask' | 'under' | 's3' | 's7' | 's14' | 's30'
+
+export interface Achievement {
+  id: AchievementId
+  em: string
+  name: string
+  /** Shorter name for wardrobe lock labels. */
+  short?: string
+  xp: number
+  how: string
+  streak?: number
+  /** Where to go to earn it. */
+  href?: string
+}
+
+/** Small things, most of them doable while Fico is still an egg. */
+export const ACHIEVEMENTS: Achievement[] = [
+  { id: 'named', em: '✏️', name: 'Name your pet', xp: 30, how: 'Tap the bubble above your pet' },
+  { id: 'dressed', em: '👕', name: 'First outfit', xp: 20, how: 'Put on any piece of clothing', href: '/pet/dress' },
+  { id: 'firstlog', em: '📝', name: 'First day logged', xp: 30, how: 'Log a day\u2019s spending' },
+  { id: 'budget', em: '📊', name: 'Set a monthly budget', short: 'Set a budget', xp: 40, how: 'Pick a limit for one category', href: '/budgets' },
+  { id: 'bill', em: '🔔', name: 'Add a bill reminder', xp: 30, how: 'Never miss a due date', href: '/bills' },
+  { id: 'ask', em: '💬', name: 'Ask Fico a question', xp: 20, how: 'Try the chat once', href: '/chat' },
+  { id: 'under', em: '🎯', name: 'Under budget for a week', short: 'Week under budget', xp: 50, how: 'Seven days inside your budget' },
+  { id: 's3', em: '🔥', name: '3-day streak', xp: 30, how: 'Log 3 days in a row', streak: 3 },
+  { id: 's7', em: '🔥', name: '7-day streak', xp: 60, how: 'Log 7 days in a row', streak: 7 },
+  { id: 's14', em: '🔥', name: '14-day streak', xp: 100, how: 'Log 14 days in a row', streak: 14 },
+  { id: 's30', em: '🔥', name: '30-day streak', xp: 200, how: 'Log 30 days in a row', streak: 30 },
+]
+
+export type TrophyId = 'coin' | 'wallet' | 'piggy' | 'shield' | 'card' | 'growth' | 'chest' | 'peacock'
+
+export interface Trophy {
+  id: TrophyId
+  name: string
+  how: string
+  /** Pop-up title and message when it is earned. */
+  title: string
+  message: string
+}
+
+/** Real money milestones, +100 XP each. The id is also the pixel piece drawn on the shelf. */
+export const TROPHIES: Trophy[] = [
+  { id: 'coin', name: 'First income', how: 'Log your first income', title: 'First income logged!', message: 'Fico can now show where your money comes from.' },
+  { id: 'wallet', name: 'Three wallets', how: 'Set up 3 wallets', title: 'Three wallets set up', message: 'Cash, bank and e-wallet are all in one place now.' },
+  { id: 'piggy', name: 'Goal reached', how: 'Finish a savings goal', title: 'A goal is fully saved!', message: 'You reached a savings goal. That takes patience.' },
+  { id: 'shield', name: 'Safety net', how: 'Fill your emergency fund', title: 'Safety net filled', message: 'Your emergency fund reached its target. You\u2019re covered if income stops.' },
+  { id: 'card', name: 'Debt cleared', how: 'Pay off a debt', title: 'A debt is paid off!', message: 'No more payments or interest on it.' },
+  { id: 'growth', name: 'New high', how: 'Reach a net-worth high', title: 'Net worth at a new high', message: 'What you own minus what you owe is higher than ever.' },
+  { id: 'chest', name: '₱100k saved', how: 'Save ₱100,000 in total', title: '₱100,000 saved', message: 'Across your goals, you\u2019ve set aside six figures.' },
+  { id: 'peacock', name: 'Every goal', how: 'Finish every goal', title: 'Every goal finished!', message: 'All your savings goals are complete. Fico is proud of you.' },
+]
+
+/** What each level adds besides clothes, for the level map. */
+export const GROW: Record<number, [string, string]> = {
+  1: ['🥚', 'Your egg arrives'],
+  3: ['🐣', 'Hatches into a chick'],
+  6: ['🪶', 'Grows tail feathers'],
+  9: ['🦚', 'Opens the full fan'],
+  12: ['✨', 'Gold name'],
+}
+
+export const NAME_IDEAS = ['Pip', 'Mango', 'Piso', 'Kiko']
+
+/** What the app knows right now, read from tables the user already fills in. */
+export interface PetFacts {
+  /** Local days (yyyy-MM-dd) with at least one transaction entered since the pet arrived. */
+  loggedDays: string[]
+  hasIncome: boolean
+  walletCount: number
+  hasBudget: boolean
+  /** A budget has run for 7+ days and none is over its limit. */
+  budgetWeekClean: boolean
+  hasBillReminder: boolean
+  askedChat: boolean
+  goalReached: boolean
+  safetyNetFilled: boolean
+  debtCleared: boolean
+  netWorthHigh: boolean
+  savedTotal: number
+  allGoalsDone: boolean
+}
+
+export const NO_FACTS: PetFacts = {
+  loggedDays: [],
+  hasIncome: false,
+  walletCount: 0,
+  hasBudget: false,
+  budgetWeekClean: false,
+  hasBillReminder: false,
+  askedChat: false,
+  goalReached: false,
+  safetyNetFilled: false,
+  debtCleared: false,
+  netWorthHigh: false,
+  savedTotal: 0,
+  allGoalsDone: false,
+}
+
+export interface PetRow {
+  id: string
+  name: string
+  wearing: string[]
+  /** Achievement and trophy ids, each with the day it was earned. */
+  earned: Record<string, string>
+  /** Highest level already celebrated, so each level-up pop-up shows once. */
+  levelSeen: number
+  createdAt: string
+}
+
+const DAY_MS = 86_400_000
+const dayNum = (d: string) => Math.round(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / DAY_MS)
+
+/** Current streak (alive until today ends, so it counts from yesterday when today isn't logged yet) and best run. */
+export function streaks(days: string[], today: string): { streak: number; best: number } {
+  const set = new Set(days.map(dayNum))
+  const nums = [...set].sort((a, b) => a - b)
+  let best = 0
+  let run = 0
+  for (let i = 0; i < nums.length; i++) {
+    run = i > 0 && nums[i] === nums[i - 1] + 1 ? run + 1 : 1
+    best = Math.max(best, run)
+  }
+  let at = dayNum(today)
+  if (!set.has(at)) at -= 1
+  let streak = 0
+  while (set.has(at)) {
+    streak++
+    at--
+  }
+  return { streak, best }
+}
+
+export const levelFor = (xp: number) => LEVELS.filter((t) => xp >= t).length
+
+/** Achievements and trophies the facts satisfy right now. */
+export function satisfied(pet: Pick<PetRow, 'name' | 'wearing'>, facts: PetFacts, best: number): Set<string> {
+  const out = new Set<string>()
+  if (pet.name.trim()) out.add('named')
+  if (pet.wearing.length > 0) out.add('dressed')
+  if (facts.loggedDays.length > 0) out.add('firstlog')
+  if (facts.hasBudget) out.add('budget')
+  if (facts.hasBillReminder) out.add('bill')
+  if (facts.askedChat) out.add('ask')
+  if (facts.budgetWeekClean) out.add('under')
+  for (const a of ACHIEVEMENTS) if (a.streak && best >= a.streak) out.add(a.id)
+  if (facts.hasIncome) out.add('coin')
+  if (facts.walletCount >= 3) out.add('wallet')
+  if (facts.goalReached) out.add('piggy')
+  if (facts.safetyNetFilled) out.add('shield')
+  if (facts.debtCleared) out.add('card')
+  if (facts.netWorthHigh) out.add('growth')
+  if (facts.savedTotal >= 100_000) out.add('chest')
+  if (facts.allGoalsDone) out.add('peacock')
+  return out
+}
+
+export interface PetState {
+  name: string
+  xp: number
+  level: number
+  look: Look
+  /** XP into this level and needed for the next (0 at max level). */
+  intoLevel: number
+  levelSpan: number
+  pct: number
+  isMax: boolean
+  streak: number
+  best: number
+  days: number
+  earned: Set<string>
+  /** Earned now but not saved on the pets row yet: save them, then celebrate. */
+  fresh: string[]
+  wearing: string[]
+  trophyCount: number
+  achievementCount: number
+}
+
+const TROPHY_IDS = new Set<string>(TROPHIES.map((t) => t.id))
+const ACH_BY_ID = new Map(ACHIEVEMENTS.map((a) => [a.id as string, a]))
+
+export function evaluate(pet: PetRow, facts: PetFacts, today: string): PetState {
+  const { streak, best } = streaks(facts.loggedDays, today)
+  const now = satisfied(pet, facts, best)
+  const earned = new Set<string>([...Object.keys(pet.earned).filter((k) => TROPHY_IDS.has(k) || ACH_BY_ID.has(k)), ...now])
+  const fresh = [...now].filter((k) => !(k in pet.earned))
+  const days = new Set(facts.loggedDays).size
+  let xp = days * XP_PER_DAY
+  let trophyCount = 0
+  let achievementCount = 0
+  for (const k of earned) {
+    if (TROPHY_IDS.has(k)) {
+      xp += XP_PER_TROPHY
+      trophyCount++
+    } else {
+      xp += ACH_BY_ID.get(k)!.xp
+      achievementCount++
+    }
+  }
+  const level = levelFor(xp)
+  const isMax = level === MAX_LEVEL
+  const lo = LEVELS[level - 1]
+  const hi = isMax ? lo : LEVELS[level]
+  return {
+    name: pet.name.trim(),
+    xp,
+    level,
+    look: lookFor(level),
+    intoLevel: xp - lo,
+    levelSpan: hi - lo,
+    pct: isMax ? 100 : Math.round(((xp - lo) / (hi - lo)) * 100),
+    isMax,
+    streak,
+    best,
+    days,
+    earned,
+    fresh,
+    // Only pieces still owned (a removed piece id from an older version is dropped).
+    wearing: pet.wearing.filter((id) => CLOTHES.some((c) => c.id === id && owns(c, level, earned))),
+    trophyCount,
+    achievementCount,
+  }
+}
+
+export const owns = (c: Clothing, level: number, earned: Set<string>) =>
+  !!(c.start || (c.level && level >= c.level) || (c.ach && earned.has(c.ach)) || (c.trophy && earned.has(c.trophy)))
+
+export function lockText(c: Clothing): string {
+  if (c.level) return `Level ${c.level}`
+  if (c.ach) {
+    const a = ACH_BY_ID.get(c.ach)!
+    return a.short ?? a.name
+  }
+  return `${TROPHIES.find((t) => t.id === c.trophy)!.name} trophy`
+}
+
+/** Put a piece on (taking off whatever was in its slot) or take it off. */
+export function toggleWear(wearing: string[], id: string): string[] {
+  const c = CLOTHES.find((x) => x.id === id)
+  if (!c) return wearing
+  if (wearing.includes(id)) return wearing.filter((w) => w !== id)
+  const sameSlot = new Set(CLOTHES.filter((x) => x.slot === c.slot).map((x) => x.id))
+  return [...wearing.filter((w) => !sameSlot.has(w)), id]
+}
+
+/** Clothes that unlock when going from one level to a higher one. */
+export const clothesBetween = (from: number, to: number) => CLOTHES.filter((c) => c.level && c.level > from && c.level <= to)
+
+/** Trims, squeezes spaces and caps the length. Empty means "not valid". */
+export const cleanName = (raw: string) => raw.replace(/\s+/g, ' ').trim().slice(0, NAME_MAX)
+
+export const achievementById = (id: string) => ACH_BY_ID.get(id)
+export const trophyById = (id: string) => TROPHIES.find((t) => t.id === id)
+export const isTrophy = (id: string) => TROPHY_IDS.has(id)

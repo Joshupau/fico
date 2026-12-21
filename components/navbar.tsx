@@ -17,7 +17,7 @@ import { useAuthStore, useUser } from '@/store/auth-store'
 import { useLogout } from '@/queries/auth/auth'
 import { BottomTabBar } from '@/components/nav/bottom-tab-bar'
 import { AccountSheet } from '@/components/nav/account-sheet'
-import { NAV_ITEMS, getPageTitle, isNavItemActive, isManageSubRoute } from '@/components/nav/nav-items'
+import { NAV_ITEMS, backTarget, getPageTitle, isNavItemActive, isManageSubRoute } from '@/components/nav/nav-items'
 import { QuickAddSheet } from '@/components/page/transaction/quick-add-sheet'
 import type { TransactionType } from '@/types/transaction'
 import { UserAvatar } from '@/components/ui/user-avatar'
@@ -50,6 +50,7 @@ export default function DNavbar() {
 
   const pageTitle = getPageTitle(location.pathname)
   const showBack = isManageSubRoute(location.pathname)
+  const back = backTarget(location.pathname)
 
   const go = (href: string) => {
     history.push(href)
@@ -74,9 +75,9 @@ export default function DNavbar() {
           <div className="flex items-center gap-2.5 min-w-0">
             {showBack ? (
               <button
-                onClick={() => history.push('/manage')}
+                onClick={() => history.push(back.href)}
                 className="p-2 -ml-2 rounded-full hover:bg-secondary text-foreground shrink-0"
-                aria-label="Back to Manage"
+                aria-label={back.label}
               >
                 <ArrowLeft className="w-5 h-5" />
               </button>
