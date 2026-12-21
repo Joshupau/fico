@@ -28,6 +28,8 @@
   --success-foreground: #FFFFFF;
   --warning: #FF6B35;
   --warning-foreground: #FFFFFF;
+  /* Pet levels and trophies (gamified Fico). Darker in light mode so text keeps 4.5:1 on white. */
+  --gold: #A86A00;
   --chart-1: #0066CC;
   --chart-2: #2ECC71;
   --chart-3: #FF6B35;
@@ -78,6 +80,7 @@
   --success-foreground: #FFFFFF;
   --warning: #FF6B35;
   --warning-foreground: #FFFFFF;
+  --gold: #F0A630;
   --chart-1: #3B82F6;
   --chart-2: #10B981;
   --chart-3: #F97316;
@@ -111,6 +114,7 @@
   --color-success-foreground: var(--success-foreground);
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
+  --color-gold: var(--gold);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -785,3 +789,8 @@ html.theme-instant *::after {
     transform: translate(-50%, -50%);
   }
 }
+
+/* Pet speech bubble: the bubble is the foreground colour (dark in light mode, light in dark mode), so
+   its "Name me" link flips the other way to keep 4.5:1. */
+.pet-bubble-cta { color: #7CC4FF; }
+.dark .pet-bubble-cta { color: #0066CC; }

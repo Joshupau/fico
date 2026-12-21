@@ -9,7 +9,7 @@ export interface NavItem {
 }
 
 /** Pages that live under Manage. They get a back arrow to /manage on small screens. */
-export const MANAGE_ROUTES = ['/budgets', '/goals', '/bills', '/planned', '/wishlist', '/debts', '/investments', '/categories', '/rules', '/pay', '/statistics', '/profile', '/settings']
+export const MANAGE_ROUTES = ['/budgets', '/goals', '/bills', '/planned', '/wishlist', '/debts', '/investments', '/categories', '/rules', '/pay', '/statistics', '/profile', '/settings', '/pet']
 
 /** The four main destinations, shared by the bottom tab bar and the desktop top nav. */
 export const NAV_ITEMS: NavItem[] = [
@@ -19,7 +19,11 @@ export const NAV_ITEMS: NavItem[] = [
   { label: 'Manage', href: '/manage', icon: SlidersHorizontal, alsoActiveFor: MANAGE_ROUTES },
 ]
 
+// Longer paths first: titles match by prefix.
 export const PAGE_TITLES: Record<string, string> = {
+  '/pet/dress': 'Dress up',
+  '/pet/milestones': 'Milestones',
+  '/pet': 'Pet',
   '/budgets': 'Budgets',
   '/goals': 'Goals',
   '/bills': 'Bills',
@@ -39,6 +43,10 @@ const matches = (pathname: string, href: string) => pathname === href || pathnam
 
 export const isNavItemActive = (item: NavItem, pathname: string) =>
   matches(pathname, item.href) || (item.alsoActiveFor ?? []).some((href) => matches(pathname, href))
+
+/** Where the mobile back arrow goes: the pet's own pages go back to the pet, the rest to Manage. */
+export const backTarget = (pathname: string): { href: string; label: string } =>
+  pathname.startsWith('/pet/') ? { href: '/pet', label: 'Back to Pet' } : { href: '/manage', label: 'Back to Manage' }
 
 export const isManageSubRoute = (pathname: string) => MANAGE_ROUTES.some((href) => matches(pathname, href))
 

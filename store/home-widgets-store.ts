@@ -2,9 +2,10 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
 // latestActivity now shows the weekly spending heatmap. The id stays so saved layouts keep its place.
-export type WidgetId = 'safeToSpend' | 'toSort' | 'yourMoney' | 'whereItWent' | 'comingUp' | 'owedToYou' | 'crypto' | 'latestActivity' | 'quickActions'
+export type WidgetId = 'pet' | 'safeToSpend' | 'toSort' | 'yourMoney' | 'whereItWent' | 'comingUp' | 'owedToYou' | 'crypto' | 'latestActivity' | 'quickActions'
 
 export const WIDGETS: { id: WidgetId; label: string; hint: string }[] = [
+  { id: 'pet', label: 'Your pet', hint: 'Fico\'s level, streak and outfit' },
   { id: 'safeToSpend', label: 'Safe to spend', hint: 'What you can spend today until payday' },
   { id: 'toSort', label: 'To sort', hint: 'Transactions without a category. Shows when there are some' },
   { id: 'yourMoney', label: 'Your money', hint: 'Wallet balances' },

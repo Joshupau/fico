@@ -18,6 +18,7 @@ import { useLiveHoldings } from '@/queries/crypto/prices'
 import { coinLabel, formatCoinQuantity, priceAsOf } from '@/utils/crypto-prices'
 import type { Investment } from '@/types/investment'
 import { resolveOrder, useHomeWidgets, type WidgetId } from '@/store/home-widgets-store'
+import { PetHomeCard } from '@/components/pet/pet-home-card'
 import { CustomizeWidgetsSheet } from '@/components/page/home/customize-widgets-sheet'
 import { PaydayCard } from '@/components/page/home/payday-card'
 import { getCategoryTotal, normalizeCategoryData } from '@/components/page/statistics/statistics-utils'
@@ -208,6 +209,7 @@ export default function DashboardPage() {
   const [inboxOpen, setInboxOpen] = useState(false)
 
   const widgetNodes: Record<WidgetId, React.ReactNode> = {
+    pet: backendHasBills ? <PetHomeCard /> : null,
     toSort:
       !backendHasBills || toSort.length === 0 ? null : (
         <Card>

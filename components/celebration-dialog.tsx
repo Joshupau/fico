@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { Dialog as DialogPrimitive } from 'radix-ui'
 import { PeacockMascot } from '@/components/peacock-mascot'
-import { useCelebrationStore, type Celebration, type CelebrationKind } from '@/store/celebration-store'
+import { titleOf, useCelebrationStore, type Celebration, type CelebrationKind } from '@/store/celebration-store'
 
 const CONFETTI_COLORS = ['#0066CC', '#00D9CC', '#2ECC71', '#E8A33D', '#FF8FB1', '#7C5CFF']
 
@@ -80,12 +80,14 @@ function CheckBadge() {
 }
 
 function Content({ celebration, onClose }: { celebration: Celebration; onClose: () => void }) {
-  const { kind, title, message, highlight, actionLabel, onAction } = celebration
+  const { kind, message, highlight, extra, art, actionLabel, onAction } = celebration
+  // Read once, when the pop-up opens.
+  const [title] = useState(() => titleOf(celebration))
   return (
     <div className="pointer-events-auto relative w-[min(92vw,22rem)] overflow-hidden rounded-3xl border border-border bg-card px-6 pb-6 pt-7 text-center shadow-ios-lg animate-in fade-in zoom-in-95 duration-300">
       <Particles kind={kind} />
       <div className="relative">
-        {kind === 'check' ? <CheckBadge /> : <PeacockMascot pose="happy" className="mx-auto h-28 w-28" label="" />}
+        {art ?? (kind === 'check' ? <CheckBadge /> : <PeacockMascot pose="happy" className="mx-auto h-28 w-28" label="" />)}
         <DialogPrimitive.Title className="mt-3 font-heading text-2xl font-semibold leading-tight text-foreground">{title}</DialogPrimitive.Title>
         {message ? (
           <DialogPrimitive.Description className="mt-2 text-sm leading-relaxed text-muted-foreground">{message}</DialogPrimitive.Description>
@@ -95,6 +97,7 @@ function Content({ celebration, onClose }: { celebration: Celebration; onClose: 
         {highlight && (
           <p className="mt-4 rounded-2xl bg-secondary/60 py-3 font-heading text-xl font-semibold tabular-nums text-foreground">{highlight}</p>
         )}
+        {extra && <p className="mt-3 text-sm font-medium text-foreground">{extra}</p>}
         <button
           type="button"
           onClick={() => {
@@ -108,6 +111,14 @@ function Content({ celebration, onClose }: { celebration: Celebration; onClose: 
       </div>
     </div>
   )
+}
+
+const keys = new WeakMap<Celebration, number>()
+let nextKey = 0
+/** A fresh key per celebration, so two in a row with the same title still restart their animation. */
+const celebrationKey = (c: Celebration) => {
+  if (!keys.has(c)) keys.set(c, ++nextKey)
+  return keys.get(c)
 }
 
 /** Mount once. Open it from anywhere with `celebrate({ kind, title, ... })`. */
@@ -129,7 +140,7 @@ export function CelebrationHost() {
         />
         <div className="pointer-events-none fixed inset-x-0 top-0 z-[71] flex items-center justify-center p-4" style={{ height: 'var(--app-h, 100dvh)' }}>
           <DialogPrimitive.Content className="outline-none" onOpenAutoFocus={(e) => e.preventDefault()}>
-            {shown && <Content key={shown.title + shown.kind} celebration={shown} onClose={dismiss} />}
+            {shown && <Content key={celebrationKey(shown)} celebration={shown} onClose={dismiss} />}
           </DialogPrimitive.Content>
         </div>
       </DialogPrimitive.Portal>

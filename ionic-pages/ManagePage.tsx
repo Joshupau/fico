@@ -2,7 +2,7 @@
 
 import { IonPage, IonContent } from '@ionic/react'
 import { Link } from 'react-router-dom'
-import { BarChart3, CalendarClock, ChevronRight, CreditCard, Gift, HandCoins, LineChart, PieChart, PiggyBank, Receipt, Settings as SettingsIcon, ShieldCheck, Tag, TrendingUp, Wand2, type LucideIcon } from 'lucide-react'
+import { BarChart3, CalendarClock, ChevronRight, CreditCard, Egg, Gift, HandCoins, LineChart, PieChart, PiggyBank, Receipt, Settings as SettingsIcon, ShieldCheck, Tag, TrendingUp, Wand2, type LucideIcon } from 'lucide-react'
 import { PeacockMascot } from '@/components/peacock-mascot'
 import { UserAvatar } from '@/components/ui/user-avatar'
 import { useBillSummary } from '@/queries/user/bill/bills'
@@ -43,6 +43,10 @@ const MANAGE_GROUPS: ManageGroup[] = [
       { label: 'Insights', href: '/statistics', icon: BarChart3, description: 'Spending, money, bills and debts', tone: 'bg-accent/15 text-accent' },
       { label: 'Forecast', href: '/forecast', icon: LineChart, description: 'Future cash and past balances', tone: 'bg-primary/10 text-primary' },
     ],
+  },
+  {
+    title: 'Play',
+    items: [{ label: 'Pet', href: '/pet', icon: Egg, description: 'Level up Fico, dress it up and earn trophies', tone: 'bg-gold/15 text-gold' }],
   },
   {
     title: 'Set up',

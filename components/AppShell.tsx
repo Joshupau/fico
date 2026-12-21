@@ -39,6 +39,7 @@ import SettingsPage from '@/ionic-pages/SettingsPage';
 import ProfilePage from '@/ionic-pages/ProfilePage';
 import PrivacyPage from '@/ionic-pages/PrivacyPage';
 import AdminPage from '@/ionic-pages/AdminPage';
+import PetPage, { PetDressPage, PetMilestonesPage } from '@/ionic-pages/PetPage';
 import { TransactionsPage } from '@/ionic-pages/TransactionsPage';
 import { WalletsPage } from '@/ionic-pages/WalletsPage';
 import { FicoLoading } from '@/components/ui/fico-loading';
@@ -88,6 +89,9 @@ const GuardedProfile = withAuth(ProfilePage);
 const GuardedTransactions = withAuth(TransactionsPage);
 const GuardedWallets = withAuth(WalletsPage);
 const GuardedAdmin = withAuth(AdminPage);
+const GuardedPet = withAuth(PetPage);
+const GuardedPetDress = withAuth(PetDressPage);
+const GuardedPetMilestones = withAuth(PetMilestonesPage);
 
 setupIonicReact({
   mode: 'md', // Use Material Design by default, auto-switches on iOS
@@ -153,6 +157,9 @@ function AppShellInner() {
           <Route exact path="/settings" component={GuardedSettings} />
           <Route exact path="/profile" component={GuardedProfile} />
           <Route exact path="/admin" component={GuardedAdmin} />
+          <Route exact path="/pet" component={GuardedPet} />
+          <Route exact path="/pet/dress" component={GuardedPetDress} />
+          <Route exact path="/pet/milestones" component={GuardedPetMilestones} />
           <Route exact path="/">
             {!isAuthLoading && <Redirect to={isAuthenticated ? '/dashboard' : '/signin'} />}
           </Route>

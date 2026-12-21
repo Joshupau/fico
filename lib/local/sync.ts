@@ -43,6 +43,7 @@ export const SYNCED_TABLES = [
   'wishlist_items',
   'rules',
   'milestones',
+  'pets',
 ]
 
 const PAGE = 1000
