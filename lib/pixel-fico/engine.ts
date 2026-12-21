@@ -47,11 +47,11 @@ function Vol(W, D, H) {
 // The models are written on a coarse grid. refine() resamples each one at RES voxels per model voxel
 // (so RES x the slices, and RES x the pixels across), smoothing the staircase on curved edges while
 // keeping thin parts (feather shafts, glasses, eyes) and every colour exactly where the model put it.
-const RES = 2;
+const RES = 3;
 const SIGMA = 0.62;          // blur radius, in model voxels, used to round edges
 const KEEP = 0.3;            // a filled model voxel stays filled down to this much cover
 const GROW = 0.56;           // an empty model voxel fills in (a concave corner) from this much cover
-const NR = RES;              // half-width of the window that surface normals are taken from
+const NR = 2 * RES;          // half-width of the blur that surface normals are taken from
 function refine(lo) {
   if (RES === 1) return lo;
   const { W, D, H, v } = lo;
@@ -98,47 +98,51 @@ function refine(lo) {
   return hi;
 }
 
-// Smoothed surface normals from empty neighbours in a 5x5x5 window.
+// Surface normals from a blurred "emptiness" field: box-blurred twice along each axis (a tent of
+// half-width NR), so it costs the same per voxel whatever RES is. The normal points toward open space.
+function blurAxis(src, dst, W, D, H, axis, r) {
+  const [n0, n1, n2, s0, s1, s2] =
+    axis === 0 ? [W, D, H, 1, W, W * D] : axis === 1 ? [D, W, H, W, 1, W * D] : [H, W, D, W * D, 1, W];
+  const k = 1 / (2 * r + 1);
+  for (let b = 0; b < n2; b++) for (let a = 0; a < n1; a++) {
+    const base = a * s1 + b * s2;
+    let sum = 0;
+    for (let t = -r; t <= r; t++) sum += src[base + Math.min(n0 - 1, Math.max(0, t)) * s0];
+    for (let t = 0; t < n0; t++) {
+      dst[base + t * s0] = sum * k;
+      sum += src[base + Math.min(n0 - 1, t + r + 1) * s0] - src[base + Math.max(0, t - r) * s0];
+    }
+  }
+}
 function bake(model) {
   const vol = refine(model);
   const { W, D, H, v, idx, get } = vol;
-  const n = new Float32Array(W * D * H * 3);
-  const top = new Uint8Array(W * D * H);
+  const N = W * D * H;
+  let e = new Float32Array(N), tmp = new Float32Array(N);
+  for (let i = 0; i < N; i++) e[i] = v[i] ? 0 : 1;
+  for (let pass = 0; pass < 2; pass++) for (let axis = 0; axis < 3; axis++) {
+    blurAxis(e, tmp, W, D, H, axis, NR);
+    const t = e; e = tmp; tmp = t;
+  }
+  const n = new Float32Array(N * 3);
+  const top = new Uint8Array(N);
+  const ev = (x, y, z) => e[idx(Math.min(W - 1, Math.max(0, x)), Math.min(D - 1, Math.max(0, y)), Math.min(H - 1, Math.max(0, z)))];
   for (let z = 0; z < H; z++) for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
     const i = idx(x, y, z); if (!v[i]) continue;
     top[i] = get(x, y, z + 1) ? 0 : 1;
-    // Only surface voxels get a normal; the window grows with RES so shading bands stay as wide as before.
+    // Only surface voxels get a normal.
     if (get(x - 1, y, z) && get(x + 1, y, z) && get(x, y - 1, z) && get(x, y + 1, z) && get(x, y, z - 1) && !top[i]) continue;
-    let sx = 0, sy = 0, sz = 0;
-    for (let dz = -NR; dz <= NR; dz++) for (let dy = -NR; dy <= NR; dy++) for (let dx = -NR; dx <= NR; dx++) {
-      if (!dx && !dy && !dz) continue;
-      if (!get(x + dx, y + dy, z + dz)) {
-        const w = 1 / (dx * dx + dy * dy + dz * dz);
-        sx += dx * w; sy += dy * w; sz += dz * w;
-      }
-    }
+    const sx = ev(x + 1, y, z) - ev(x - 1, y, z), sy = ev(x, y + 1, z) - ev(x, y - 1, z), sz = ev(x, y, z + 1) - ev(x, y, z - 1);
     const l = Math.hypot(sx, sy, sz) || 1;
     n[i * 3] = sx / l; n[i * 3 + 1] = sy / l; n[i * 3 + 2] = sz / l;
   }
-  // Two smoothing passes over surface normals so shading forms clean bands, not grit.
-  for (let pass = 0; pass < 2 * RES; pass++) {
-    const src = n.slice();
-    for (let z = 0; z < H; z++) for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
-      const i = idx(x, y, z);
-      if (!v[i] || (!src[i * 3] && !src[i * 3 + 1] && !src[i * 3 + 2])) continue;
-      let sx = 0, sy = 0, sz = 0;
-      for (let dz = -1; dz <= 1; dz++) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-        const X = x + dx, Y = y + dy, Z = z + dz;
-        if (X < 0 || Y < 0 || Z < 0 || X >= W || Y >= D || Z >= H) continue;
-        const j = idx(X, Y, Z);
-        if (v[j] !== v[i]) continue;
-        sx += src[j * 3]; sy += src[j * 3 + 1]; sz += src[j * 3 + 2];
-      }
-      const l = Math.hypot(sx, sy, sz) || 1;
-      n[i * 3] = sx / l; n[i * 3 + 1] = sy / l; n[i * 3 + 2] = sz / l;
-    }
+  // How far each slice reaches from the turning axis, so drawing can skip the empty part of each slice.
+  const reach = new Float32Array(H).fill(-1);
+  const ox = (W - 1) / 2, oy = (D - 1) / 2;
+  for (let z = 0; z < H; z++) for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
+    if (v[idx(x, y, z)]) reach[z] = Math.max(reach[z], Math.hypot(x - ox, y - oy) + 1);
   }
-  vol.n = n; vol.top = top;
+  vol.n = n; vol.top = top; vol.reach = reach;
   return vol;
 }
 
@@ -691,10 +695,13 @@ function renderStack(vol, turn, squash, spacing, frontier, img, BW, BH) {
   }
   const zMax = Math.min(H, frontier);
   for (let z = 0; z < zMax; z++) {
+    const rz = vol.reach ? vol.reach[z] : halfW;
+    if (rz < 0) continue;                                         // empty slice
     const lift = z * spacing;
     const yMid = cy0 - lift;
-    const y0 = Math.max(0, Math.floor(yMid - halfH)), y1 = Math.min(BH - 1, Math.ceil(yMid + halfH));
-    const x0 = Math.max(0, Math.floor(cx - halfW)), x1 = Math.min(BW - 1, Math.ceil(cx + halfW));
+    const hw = Math.min(halfW, rz), hh = Math.min(halfH, rz * squash);
+    const y0 = Math.max(0, Math.floor(yMid - hh)), y1 = Math.min(BH - 1, Math.ceil(yMid + hh));
+    const x0 = Math.max(0, Math.floor(cx - hw)), x1 = Math.min(BW - 1, Math.ceil(cx + hw));
     const zOff = z * D;
     for (let sy = y0; sy <= y1; sy++) {
       const wy = (sy - yMid) / squash;
