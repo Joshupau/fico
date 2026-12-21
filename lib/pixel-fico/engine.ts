@@ -21,6 +21,10 @@ const RAMPS = [
   ["#8E2A55", "#C94776", "#EC6E98", "#F786AA", "#FFB3CB"],  // 11 piggy pink
   ["#7D6A55", "#B3A083", "#DCCDB2", "#F1E8D6", "#FFFDF6"],  // 12 eggshell cream
   ["#6E0F1E", "#A3172E", "#D9304A", "#F2607A", "#FFA3B3"],  // 13 scarf red
+  ["#9FB3CC", "#C9D6E6", "#EAF1F8", "#F7FAFD", "#FFFFFF"],  // 14 eye shine
+  ["#000C22", "#001A40", "#00285F", "#063A7D", "#1B5296"],  // 15 feather edge (darker navy)
+  ["#B0456E", "#D9658C", "#F28CAB", "#F7A8C0", "#FFC9D8"],  // 16 cheek blush
+  ["#005F5C", "#008A86", "#00B8AE", "#3FD9CC", "#9EF0E6"],  // 17 belly fluff (deeper cyan)
 ].map(r => r && r.map(hex));
 const OUTLINE = hex("#04060A");
 
@@ -114,8 +118,50 @@ function blurAxis(src, dst, W, D, H, axis, r) {
     }
   }
 }
-function bake(model) {
+// Fine details drawn on the refined grid, which the coarse models have no room for: eyes with a shine,
+// cheeks, rows of wing feathers and belly fluff. `fn` gets model coordinates (fractional on the fine
+// grid) and the current material of each surface voxel, and returns a new material or 0.
+function details(vol, fn) {
+  const { W, D, H, v, idx, get } = vol;
+  const m = (i) => (i + 0.5) / RES - 0.5;
+  for (let z = 0; z < H; z++) for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
+    const i = idx(x, y, z), cur = v[i];
+    if (!cur) continue;
+    if (get(x - 1, y, z) && get(x + 1, y, z) && get(x, y - 1, z) && get(x, y + 1, z) && get(x, y, z - 1) && get(x, y, z + 1)) continue;
+    const to = fn(m(x), m(y), m(z), cur);
+    if (to) v[i] = to;
+  }
+}
+// The same face for every stage: round eyes with a shine, and cheeks.
+const face = (cx, front, ez, ex, er, cheekX, cheekZ, cheekR) => (x, y, z, cur) => {
+  if (y < front || (cur !== 1 && cur !== 5)) return 0;
+  for (const sx of [-1, 1]) {
+    const e = cx + sx * ex;
+    if (Math.hypot(x - (e - er * 0.32), z - (ez + er * 0.34)) <= er * 0.34) return 14;
+    if (Math.hypot(x - e, z - ez) <= er) return 5;
+    if (cur === 1 && Math.hypot(x - (cx + sx * cheekX), z - cheekZ) <= cheekR) return 16;
+  }
+  return cur === 5 ? 1 : 0;                                   // the coarse eye is replaced by the round one
+};
+// Overlapping rows of feather tips on the wings, below `top`.
+const wingRows = (top, gap) => (x, y, z, cur) => (cur === 6 && z < top && (((top - z) % gap) + gap) % gap < 0.45 ? 15 : 0);
+// Small "v" tufts on the belly, in staggered rows.
+const fluff = (cx, rows, gap) => (x, y, z, cur) => {
+  if (cur !== 2) return 0;
+  for (let k = 0; k < rows.length; k++) {
+    const u = (((x - cx + (k % 2) * gap / 2) % gap) + gap) % gap - gap / 2;
+    if (Math.abs(z - (rows[k] + Math.abs(u) * 0.55)) < 0.28 && Math.abs(u) < gap * 0.42) return 17;
+  }
+  return 0;
+};
+// Glasses, shades, monocle and heart glasses draw their own lenses over the eyes, so the face is left alone.
+const FACE_WEAR = ["glasses", "shades", "monocle", "hearts"];
+const bareFace = (wear) => !FACE_WEAR.some((w) => wear.has(w));
+const all = (...fns) => (x, y, z, cur) => { for (const f of fns) { if (!f) continue; const r = f(x, y, z, cur); if (r) return r; } return 0; };
+
+function bake(model, detail) {
   const vol = refine(model);
+  if (detail && RES > 1) details(vol, detail);
   const { W, D, H, v, idx, get } = vol;
   const N = W * D * H;
   let e = new Float32Array(N), tmp = new Float32Array(N);
@@ -486,7 +532,7 @@ function peacock(stage = "adult", wear = NO_WEAR) {
     V.ellipsoid(cx + 6.9, 20.5 + oy, 45.6, 2.4, 2.4, 2.4, 2);
   }
   dress(V, wear, { cx, hy: 21 + oy, hz: 30, hr: 8.6, hrz: 8.8, ny: 20 + oy, nz: 23, nrx: 7.6, nry: 7, hang: 8, ez: 32.5, ex: 3.5, er: 2.3, fy: 32, arm: 6, tz: 37, cr: 5.8, bz: 18, by: 33, bw: 4, bcy: 20 + oy, bcz: 13, brx: 11, bry: 10, brz: 13.5, wz: 11, hem: 3 });
-  return bake(V);
+  return bake(V, all(bareFace(wear) && face(cx, 24.5 + oy, 32.6, 3.5, 1.75, 5.6, 29.6, 1.1), wingRows(16, 1.8), fluff(cx, [5.5, 8.5, 11.5], 2.6)));
 }
 
 // Stage 1: an egg with blue speckles in a little nest.
@@ -529,7 +575,7 @@ function chick(wear = NO_WEAR) {
     return z <= rim ? 12 : 0;
   });
   dress(V, wear, { cx, hy: cy + 0.5, hz: 22.5, hr: 6.6, hrz: 6.3, bcy: cy, bcz: 12.5, brx: 8.6, bry: 8.2, brz: 8, ny: cy, nz: 18, nrx: 6.2, nry: 5.8, hang: 5, ez: 24.2, ex: 2.6, er: 1.7, fy: 21, arm: 4, tz: 27.5, cr: 4.4, bz: 14.5, by: 23, bw: 3, wz: 11.5, hem: 5 });
-  return bake(V);
+  return bake(V, all(bareFace(wear) && face(cx, cy + 4.5, 24.3, 2.6, 1.3, 4.1, 22.4, 0.85), wingRows(15, 1.5), fluff(cx, [9.5, 12], 2.2)));
 }
 
 function coin() {
