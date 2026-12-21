@@ -142,7 +142,21 @@ function bake(model) {
   for (let z = 0; z < H; z++) for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
     if (v[idx(x, y, z)]) reach[z] = Math.max(reach[z], Math.hypot(x - ox, y - oy) + 1);
   }
-  vol.n = n; vol.top = top; vol.reach = reach;
+  // Feather texture: rows of small scallops on the blue body and wings, fixed to the model so it turns
+  // with it. Each scallop's rim is drawn one shade darker.
+  const tex = new Int8Array(N);
+  const row = 3 * RES, col = 3.6 * RES;
+  for (let z = 0; z < H; z++) for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
+    const i = idx(x, y, z), m = v[i];
+    if ((m !== 1 && m !== 6) || (!n[i * 3] && !n[i * 3 + 1] && !n[i * 3 + 2])) continue;
+    const r = Math.hypot(x - ox, y - oy);
+    const u = Math.atan2(y - oy, x - ox) * Math.max(r, 4 * RES);
+    const k = Math.floor(z / row);
+    const a = ((u / col + (k % 2) * 0.5) % 1 + 1) % 1, b = z / row - k;
+    const q = Math.hypot((a - 0.5) * 2, b * 1.15);
+    if (q > 0.74 && q < 1.04) tex[i] = -1;
+  }
+  vol.n = n; vol.top = top; vol.reach = reach; vol.tex = tex;
   return vol;
 }
 
@@ -676,7 +690,7 @@ const L = (() => { const l = [-0.55, 0.4, 0.74], m = Math.hypot(...l); return l.
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 
 function renderStack(vol, turn, squash, spacing, frontier, img, BW, BH) {
-  const { W, D, H, v, n, top } = vol;
+  const { W, D, H, v, n, top, tex } = vol;
   const data = img.data; data.fill(0);
   const c = Math.cos(turn), s = Math.sin(turn);
   const S = Math.ceil(Math.hypot(W, D)) + 2;
@@ -714,23 +728,32 @@ function renderStack(vol, turn, squash, spacing, frontier, img, BW, BH) {
         const nx = n[i * 3], ny = n[i * 3 + 1], nz = n[i * 3 + 2];
         const rnx = nx * c - ny * s, rny = nx * s + ny * c;
         let d = rnx * L[0] + rny * L[1] + nz * L[2];
+        // Near a band edge, a checker fixed to the model mixes the two shades (classic pixel-art dither).
+        if ((ix + iy + z) & 1) d += 0.05; else d -= 0.05;
         let t = d > 0.62 ? 4 : d > 0.25 ? 3 : d > -0.12 ? 2 : d > -0.45 ? 1 : 0;
-        if (top[i] && nz > 0.55 && t < 3) t++;
+        if (top[i] && nz > 0.85 && t < 3) t++;
         if (z < 2 * RES && t > 0) t--;
+        if (tex && tex[i] && t > 0) t += tex[i];
         const col = RAMPS[m][t];
         const p = (sy * BW + sx) * 4;
         data[p] = col[0]; data[p + 1] = col[1]; data[p + 2] = col[2]; data[p + 3] = 255;
       }
     }
   }
-  // one 1px outline around the finished stack (shadow pixels excluded)
+  // A dark outline around the finished stack (shadow pixels excluded), RES - 1 pixels thick so it
+  // stays as bold as on the original coarse models.
   const solid = new Uint8Array(BW * BH);
   for (let i = 0; i < BW * BH; i++) solid[i] = data[i * 4 + 3] === 255 ? 1 : 0;
-  for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) {
-    const i = y * BW + x; if (solid[i]) continue;
-    if ((x > 0 && solid[i - 1]) || (x < BW - 1 && solid[i + 1]) || (y > 0 && solid[i - BW]) || (y < BH - 1 && solid[i + BW])) {
-      const p = i * 4; data[p] = OUTLINE[0]; data[p + 1] = OUTLINE[1]; data[p + 2] = OUTLINE[2]; data[p + 3] = 255;
+  for (let pass = 0; pass < Math.max(1, RES - 1); pass++) {
+    const next = solid.slice();
+    for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) {
+      const i = y * BW + x; if (solid[i]) continue;
+      if ((x > 0 && solid[i - 1]) || (x < BW - 1 && solid[i + 1]) || (y > 0 && solid[i - BW]) || (y < BH - 1 && solid[i + BW])) {
+        const p = i * 4; data[p] = OUTLINE[0]; data[p + 1] = OUTLINE[1]; data[p + 2] = OUTLINE[2]; data[p + 3] = 255;
+        next[i] = 1;
+      }
     }
+    solid.set(next);
   }
 }
 
