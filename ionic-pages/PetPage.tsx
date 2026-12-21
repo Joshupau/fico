@@ -263,46 +263,7 @@ export function PetMilestonesPage() {
                 <LevelBar state={state} />
               </section>
 
-              <section className={cn(card, 'mt-3 p-4 sm:p-5')} aria-label="Logging streak">
-                <div className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-1.5">
-                  <div className="row-span-2 min-w-16 text-center font-heading text-[34px] font-bold leading-none text-warning">
-                    {state.streak}
-                    <span className="mt-1 block font-sans text-[11px] font-semibold text-muted-foreground">day{state.streak === 1 ? '' : 's'}</span>
-                  </div>
-                  <p className="text-sm">
-                    <span className="font-semibold text-foreground">{state.streak ? 'On a streak' : 'No streak yet'}</span>{' '}
-                    <span className="text-xs text-muted-foreground">· best {state.best}</span>
-                  </p>
-                  <ol className="flex gap-1.5" aria-label="Last 7 days">
-                    {last7.map((d, i) => {
-                      const on = logged.has(format(d, 'yyyy-MM-dd'))
-                      return (
-                        <li
-                          key={i}
-                          aria-label={`${format(d, 'EEEE')}: ${on ? 'logged' : 'not logged'}`}
-                          className={cn('grid h-[22px] flex-1 place-items-center rounded-[7px] text-[10px]', on ? 'bg-warning/25 text-warning' : 'bg-secondary text-muted-foreground')}
-                        >
-                          {i === 6 ? 'Today' : ''}
-                        </li>
-                      )
-                    })}
-                  </ol>
-                </div>
-                <div className="mt-3 flex gap-1.5">
-                  {streakGoals.map((a) => {
-                    const c = CLOTHES.find((x) => x.ach === a.id)!
-                    const got = state.earned.has(a.id)
-                    return (
-                      <span key={a.id} className={cn('flex-1 rounded-xl px-1 py-1.5 text-center text-[11.5px]', got ? 'bg-gold/15 text-gold' : 'bg-secondary text-muted-foreground')}>
-                        {a.streak} days
-                        <br />
-                        {c.em} {c.name}
-                      </span>
-                    )
-                  })}
-                </div>
-                <p className="mt-3 text-xs text-muted-foreground">Missing a day only resets the streak. Levels, clothes and trophies are never taken away.</p>
-              </section>
+
 
               <div className="mt-6 flex items-baseline justify-between gap-3 px-1">
                 <h2 className="font-heading text-lg font-semibold text-foreground">The trail</h2>
@@ -357,6 +318,47 @@ export function PetMilestonesPage() {
                   )
                 })}
               </ol>
+
+              <section className={cn(card, 'mt-6 p-4 sm:p-5')} aria-label="Logging streak">
+                <div className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-1.5">
+                  <div className="row-span-2 min-w-16 text-center font-heading text-[34px] font-bold leading-none text-warning">
+                    {state.streak}
+                    <span className="mt-1 block font-sans text-[11px] font-semibold text-muted-foreground">day{state.streak === 1 ? '' : 's'}</span>
+                  </div>
+                  <p className="text-sm">
+                    <span className="font-semibold text-foreground">{state.streak ? 'On a streak' : 'No streak yet'}</span>{' '}
+                    <span className="text-xs text-muted-foreground">· best {state.best}</span>
+                  </p>
+                  <ol className="flex gap-1.5" aria-label="Last 7 days">
+                    {last7.map((d, i) => {
+                      const on = logged.has(format(d, 'yyyy-MM-dd'))
+                      return (
+                        <li
+                          key={i}
+                          aria-label={`${format(d, 'EEEE')}: ${on ? 'logged' : 'not logged'}`}
+                          className={cn('grid h-[22px] flex-1 place-items-center rounded-[7px] text-[10px]', on ? 'bg-warning/25 text-warning' : 'bg-secondary text-muted-foreground')}
+                        >
+                          {i === 6 ? 'Today' : ''}
+                        </li>
+                      )
+                    })}
+                  </ol>
+                </div>
+                <div className="mt-3 flex gap-1.5">
+                  {streakGoals.map((a) => {
+                    const c = CLOTHES.find((x) => x.ach === a.id)!
+                    const got = state.earned.has(a.id)
+                    return (
+                      <span key={a.id} className={cn('flex-1 rounded-xl px-1 py-1.5 text-center text-[11.5px]', got ? 'bg-gold/15 text-gold' : 'bg-secondary text-muted-foreground')}>
+                        {a.streak} days
+                        <br />
+                        {c.em} {c.name}
+                      </span>
+                    )
+                  })}
+                </div>
+                <p className="mt-3 text-xs text-muted-foreground">Missing a day only resets the streak. Levels, clothes and trophies are never taken away.</p>
+              </section>
 
               <div className="mt-6 flex items-baseline justify-between gap-3 px-1">
                 <h2 className="font-heading text-lg font-semibold text-foreground">Achievements</h2>

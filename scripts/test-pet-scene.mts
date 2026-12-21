@@ -21,7 +21,7 @@ check('nothing usable at all: folded', fanFor(safe(0, 0)) === 'folded')
 
 const s1 = homeScene({ safe: safe(400, 500, false, [{ dueDate: '2026-12-24', amount: 900, name: 'Meralco' }]), name: 'Mango', loggedToday: true, hour: 9, money })
 check('envelope carries the first bill before payday', s1.envelope === 'Meralco' && s1.line!.includes('Meralco'), s1)
-check('open fan says how much is free', s1.fan === 'open' && s1.line!.startsWith('Tail open: ₱400'), s1)
+check('open fan says how much is free', s1.fan === 'open' && s1.line!.startsWith('Fan open: ₱400'), s1)
 const s2 = homeScene({ safe: safe(400, 500, false, [{ dueDate: '2026-12-24', amount: 900 }]), name: 'Mango', loggedToday: true, hour: 9, money })
 check('unnamed bill still shows an envelope', s2.envelope === 'A bill', s2)
 const s3 = homeScene({ safe: safe(400, 500), name: 'Mango', loggedToday: false, hour: 19, money })

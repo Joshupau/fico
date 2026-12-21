@@ -91,7 +91,7 @@ export function FicoBalanceCard({
           {/* The pet's state as words: the picture beside it is the fast read, this line the exact one. */}
           {scene.line && (
             <p className="mt-2 flex items-start gap-2 border-t border-border pt-2 text-[13px] leading-snug text-muted-foreground">
-              {scene.fan && <FanSprite fan={scene.fan} className="mt-0.5 h-4 w-auto shrink-0" />}
+              {scene.fan && <FanSprite fan={scene.fan} className="h-5 w-auto shrink-0" />}
               <span>{scene.line}</span>
             </p>
           )}

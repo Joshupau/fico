@@ -42,12 +42,12 @@ export function homeScene(input: {
   if (safe && fan) {
     line =
       fan === 'open'
-        ? `Tail open: ${money(Math.round(safe.leftToday))} of today's ${money(Math.round(safe.perDay))} is still free.`
+        ? `Fan open: ${money(Math.round(safe.leftToday))} of today's ${money(Math.round(safe.perDay))} is still free.`
         : fan === 'half'
-          ? `Tail half open: ${money(Math.round(Math.max(0, safe.leftToday)))} left of today's share.`
+          ? `Fan half open: ${money(Math.round(Math.max(0, safe.leftToday)))} left of today's share.`
           : safe.short
-            ? `Tail folded: bills before payday are more than your cash.`
-            : `Tail folded: today's share is used up. Tomorrow it opens again.`
+            ? `Fan folded: bills before payday are more than your cash.`
+            : `Fan folded: today's share is used up. Tomorrow it opens again.`
     if (envelope) line += ` ${name} is holding ${envelope === 'A bill' ? 'a bill' : envelope} for you, due before payday.`
   }
   if (nudge) line = `${line ? line + ' ' : ''}Nothing logged today yet.`
