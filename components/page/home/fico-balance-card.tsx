@@ -1,7 +1,7 @@
 'use client'
 
 import { ArrowDownLeft, ArrowUpRight, Eye, EyeOff, Sparkles } from 'lucide-react'
-import { PeacockMascot } from '@/components/peacock-mascot'
+import { MyPet } from '@/components/pet/my-pet'
 import { Skeleton } from '@/components/ui/skeleton'
 
 export type Period = 'today' | 'week' | 'month'
@@ -84,11 +84,7 @@ export function FicoBalanceCard({
           <span aria-hidden="true" className="absolute -right-3.5 bottom-6 h-3.5 w-3.5 rounded-full border border-border bg-card shadow-sm sm:bottom-8" />
           <span aria-hidden="true" className="absolute -right-[1.65rem] bottom-4 h-2 w-2 rounded-full border border-border bg-card shadow-sm sm:bottom-6" />
         </div>
-        <PeacockMascot
-          pose="advisor"
-          className="-mb-10 ml-7 h-24 w-24 shrink-0 sm:h-28 sm:w-28"
-          label="Fico, your financial advisor"
-        />
+        <MyPet className="-mb-10 ml-7 h-24 w-24 shrink-0 sm:h-28 sm:w-28" />
       </div>
 
       {/* Balance */}

@@ -43,29 +43,85 @@ function Vol(W, D, H) {
   return api;
 }
 
+/* ---------- more slices: every model is drawn at RES x the voxels it was built with ---------- */
+// The models are written on a coarse grid. refine() resamples each one at RES voxels per model voxel
+// (so RES x the slices, and RES x the pixels across), smoothing the staircase on curved edges while
+// keeping thin parts (feather shafts, glasses, eyes) and every colour exactly where the model put it.
+const RES = 2;
+const SIGMA = 0.62;          // blur radius, in model voxels, used to round edges
+const KEEP = 0.3;            // a filled model voxel stays filled down to this much cover
+const GROW = 0.56;           // an empty model voxel fills in (a concave corner) from this much cover
+const NR = RES;              // half-width of the window that surface normals are taken from
+function refine(lo) {
+  if (RES === 1) return lo;
+  const { W, D, H, v } = lo;
+  const hi = Vol(W * RES, D * RES, H * RES);
+  const hv = hi.v;
+  // For each sub-position inside a model voxel, the Gaussian weight of the 27 model voxels around it.
+  const subs = [];
+  for (let s = 0; s < RES; s++) subs.push((s + 0.5) / RES - 0.5);
+  const tables = [];
+  for (const oz of subs) for (const oy of subs) for (const ox of subs) {
+    const w = [];
+    for (let dz = -1; dz <= 1; dz++) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const d2 = (dx - ox) ** 2 + (dy - oy) ** 2 + (dz - oz) ** 2;
+      w.push(Math.exp(-d2 / (2 * SIGMA * SIGMA)));
+    }
+    const sum = w.reduce((a, b) => a + b, 0);
+    tables.push(w.map((x) => x / sum));
+  }
+  const at = (x, y, z) => (x < 0 || y < 0 || z < 0 || x >= W || y >= D || z >= H ? 0 : v[(z * D + y) * W + x]);
+  for (let z = 0; z < H; z++) for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
+    const own = v[(z * D + y) * W + x];
+    // Deep inside or far outside: copy the block as it is.
+    let filled = 0;
+    const near = [];
+    for (let dz = -1; dz <= 1; dz++) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const m = at(x + dx, y + dy, z + dz);
+      near.push(m);
+      if (m) filled++;
+    }
+    if (filled === 0) continue;
+    let t = 0;
+    for (let sz = 0; sz < RES; sz++) for (let sy = 0; sy < RES; sy++) for (let sx = 0; sx < RES; sx++, t++) {
+      let m = own;
+      if (filled < 27) {
+        const w = tables[t];
+        let cover = 0, best = 0, bestW = 0;
+        for (let k = 0; k < 27; k++) if (near[k]) { cover += w[k]; if (w[k] > bestW) { bestW = w[k]; best = near[k]; } }
+        if (own) { if (cover < KEEP) m = 0; }
+        else m = cover >= GROW ? best : 0;
+      }
+      if (m) hv[((z * RES + sz) * hi.D + (y * RES + sy)) * hi.W + (x * RES + sx)] = m;
+    }
+  }
+  return hi;
+}
+
 // Smoothed surface normals from empty neighbours in a 5x5x5 window.
-function bake(vol) {
+function bake(model) {
+  const vol = refine(model);
   const { W, D, H, v, idx, get } = vol;
   const n = new Float32Array(W * D * H * 3);
   const top = new Uint8Array(W * D * H);
   for (let z = 0; z < H; z++) for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
     const i = idx(x, y, z); if (!v[i]) continue;
     top[i] = get(x, y, z + 1) ? 0 : 1;
-    let sx = 0, sy = 0, sz = 0, open = false;
-    for (let dz = -2; dz <= 2; dz++) for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+    // Only surface voxels get a normal; the window grows with RES so shading bands stay as wide as before.
+    if (get(x - 1, y, z) && get(x + 1, y, z) && get(x, y - 1, z) && get(x, y + 1, z) && get(x, y, z - 1) && !top[i]) continue;
+    let sx = 0, sy = 0, sz = 0;
+    for (let dz = -NR; dz <= NR; dz++) for (let dy = -NR; dy <= NR; dy++) for (let dx = -NR; dx <= NR; dx++) {
       if (!dx && !dy && !dz) continue;
       if (!get(x + dx, y + dy, z + dz)) {
         const w = 1 / (dx * dx + dy * dy + dz * dz);
         sx += dx * w; sy += dy * w; sz += dz * w;
-        if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) === 1) open = true;
       }
     }
-    if (!open) continue;
     const l = Math.hypot(sx, sy, sz) || 1;
     n[i * 3] = sx / l; n[i * 3 + 1] = sy / l; n[i * 3 + 2] = sz / l;
   }
   // Two smoothing passes over surface normals so shading forms clean bands, not grit.
-  for (let pass = 0; pass < 2; pass++) {
+  for (let pass = 0; pass < 2 * RES; pass++) {
     const src = n.slice();
     for (let z = 0; z < H; z++) for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
       const i = idx(x, y, z);
@@ -653,7 +709,7 @@ function renderStack(vol, turn, squash, spacing, frontier, img, BW, BH) {
         let d = rnx * L[0] + rny * L[1] + nz * L[2];
         let t = d > 0.62 ? 4 : d > 0.25 ? 3 : d > -0.12 ? 2 : d > -0.45 ? 1 : 0;
         if (top[i] && nz > 0.55 && t < 3) t++;
-        if (z < 2 && t > 0) t--;
+        if (z < 2 * RES && t > 0) t--;
         const col = RAMPS[m][t];
         const p = (sy * BW + sx) * 4;
         data[p] = col[0]; data[p + 1] = col[1]; data[p + 2] = col[2]; data[p + 3] = 255;

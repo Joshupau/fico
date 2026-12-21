@@ -1,6 +1,6 @@
 'use client'
 
-import { PeacockAvatar } from '@/components/peacock-mascot'
+import { MyPetAvatar } from '@/components/pet/my-pet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react'
 import { createPortal } from 'react-dom'
@@ -600,7 +600,7 @@ export function FloatingAgent() {
         onClick={() => setIsHidden(false)}
         className="fixed bottom-[calc(var(--bottom-nav-h)+1rem)] right-4 z-40 flex items-center gap-2 rounded-full border border-border bg-card py-1.5 pl-1.5 pr-4 text-sm font-semibold text-foreground shadow-ios transition-colors hover:border-primary/50 lg:bottom-6 lg:right-6"
       >
-        <PeacockAvatar className="h-8 w-8" />
+        <MyPetAvatar className="h-8 w-8" />
         Show Fico
       </button>,
       document.body
@@ -656,7 +656,7 @@ export function FloatingAgent() {
                 </g>
               </svg>
               <div className="relative flex items-center gap-3">
-                <PeacockAvatar className="h-11 w-11 ring-2 ring-white/40" />
+                <MyPetAvatar className="h-11 w-11 ring-2 ring-white/40" />
                 <div className="min-w-0 flex-1">
                   <p className="font-heading text-base font-semibold leading-tight">Fico</p>
                   <p className="text-xs text-white/75">Add transactions by chat</p>
@@ -681,7 +681,7 @@ export function FloatingAgent() {
                 <div className="min-h-[14rem] flex-1 space-y-3 overflow-y-auto p-4">
                   {messages.map(msg => (
                     <div key={msg.id} className={`flex items-end gap-2 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                      {msg.role === 'agent' && <PeacockAvatar className="mb-0.5 h-6 w-6" />}
+                      {msg.role === 'agent' && <MyPetAvatar className="mb-0.5 h-6 w-6" />}
                       <div
                         className={`max-w-[82%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${
                           msg.role === 'user'
@@ -701,7 +701,7 @@ export function FloatingAgent() {
                   {/* Typing / scanning indicator */}
                   {busy && (
                     <div className="flex items-end gap-2">
-                      <PeacockAvatar className="mb-0.5 h-6 w-6" />
+                      <MyPetAvatar className="mb-0.5 h-6 w-6" />
                       <div className="flex items-center gap-1.5 rounded-2xl rounded-bl-md bg-secondary px-3.5 py-3 text-sm text-muted-foreground">
                         {isOcring ? (
                           <span>Scanning receipt… {ocrProgress}%</span>
@@ -858,7 +858,7 @@ export function FloatingAgent() {
           {/* Both stay mounted and cross-fade, so the peacock never re-decodes on close. */}
           <X size={24} aria-hidden="true" className={`absolute text-primary transition-[opacity,rotate] duration-200 ${isOpen ? 'rotate-0 opacity-100' : '-rotate-90 opacity-0'}`} />
           <span aria-hidden={isOpen} className={`flex items-center justify-center transition-[opacity,scale] duration-200 ${isOpen ? 'scale-75 opacity-0' : 'scale-100 opacity-100'}`}>
-            <PeacockAvatar className="h-14 w-14" label="Fico, your financial advisor" />
+            <MyPetAvatar className="h-14 w-14" label="Fico, your financial advisor" />
             <span className="absolute right-0 top-0 h-4 w-4 rounded-full border-2 border-card bg-success" />
           </span>
         </button>
