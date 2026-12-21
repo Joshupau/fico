@@ -2,8 +2,8 @@
 
 import { IonPage, IonContent } from '@ionic/react'
 import { Link } from 'react-router-dom'
-import { BarChart3, CalendarClock, ChevronRight, CreditCard, Egg, Gift, HandCoins, LineChart, PieChart, PiggyBank, Receipt, Settings as SettingsIcon, ShieldCheck, Tag, TrendingUp, Wand2, type LucideIcon } from 'lucide-react'
-import { PeacockMascot } from '@/components/peacock-mascot'
+import { BarChart3, CalendarClock, ChevronRight, CreditCard, Egg, Gift, HandCoins, LineChart, Map as MapIcon, PieChart, PiggyBank, Receipt, Settings as SettingsIcon, ShieldCheck, Tag, TrendingUp, Wand2, type LucideIcon } from 'lucide-react'
+import { MyPet } from '@/components/pet/my-pet'
 import { UserAvatar } from '@/components/ui/user-avatar'
 import { useBillSummary } from '@/queries/user/bill/bills'
 import { useUser } from '@/store/auth-store'
@@ -24,6 +24,14 @@ interface ManageGroup {
 }
 
 const MANAGE_GROUPS: ManageGroup[] = [
+  // The pet is the heart of the gamified build, so it leads the list instead of closing it.
+  {
+    title: 'Your pet',
+    items: [
+      { label: 'Pet', href: '/pet', icon: Egg, description: 'Level up, dress up and see your trophies', tone: 'bg-gold/15 text-gold' },
+      { label: 'Trail', href: '/pet/milestones', icon: MapIcon, description: 'Every level, the clothes on the way, and your streak', tone: 'bg-success/15 text-success' },
+    ],
+  },
   {
     title: 'Plan',
     items: [
@@ -43,10 +51,6 @@ const MANAGE_GROUPS: ManageGroup[] = [
       { label: 'Insights', href: '/statistics', icon: BarChart3, description: 'Spending, money, bills and debts', tone: 'bg-accent/15 text-accent' },
       { label: 'Forecast', href: '/forecast', icon: LineChart, description: 'Future cash and past balances', tone: 'bg-primary/10 text-primary' },
     ],
-  },
-  {
-    title: 'Play',
-    items: [{ label: 'Pet', href: '/pet', icon: Egg, description: 'Level up Fico, dress it up and earn trophies', tone: 'bg-gold/15 text-gold' }],
   },
   {
     title: 'Set up',
@@ -104,7 +108,7 @@ export default function ManagePage() {
                   <ChevronRight className="h-3.5 w-3.5" />
                 </span>
               </div>
-              <PeacockMascot pose="advisor" glasses={false} className="hidden h-24 w-24 shrink-0 sm:block" label="" />
+              <MyPet className="hidden h-24 w-24 shrink-0 sm:flex" label="" />
             </div>
           </Link>
 

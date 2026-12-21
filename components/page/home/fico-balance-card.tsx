@@ -1,7 +1,10 @@
 'use client'
 
 import { ArrowDownLeft, ArrowUpRight, Eye, EyeOff, Sparkles } from 'lucide-react'
-import { MyPet } from '@/components/pet/my-pet'
+import { HomePet } from '@/components/pet/home-pet'
+import { FanSprite } from '@/components/pet/pixel-sprites'
+import { usePetGame } from '@/hooks/use-pet-game'
+import type { HomeScene } from '@/utils/pet-scene'
 import { Skeleton } from '@/components/ui/skeleton'
 
 export type Period = 'today' | 'week' | 'month'
@@ -25,6 +28,8 @@ interface FicoBalanceCardProps {
   onPeriodChange: (period: Period) => void
   showAmounts: boolean
   onToggleAmounts: () => void
+  /** What the pet shows: tail fan from Safe to spend, a bill envelope, the evening nudge. */
+  scene: HomeScene
 }
 
 /** Concentric eye-spot rings, the same motif as the peacock's tail feathers. */
@@ -47,8 +52,8 @@ function EyeSpots() {
 }
 
 /**
- * The top of the home screen in one piece: Fico's thought bubble above the card, the
- * peacock standing on the card's top edge beside it, and the balance card below.
+ * The top of the home screen in one piece: the pet's thought bubble above the card, the pet
+ * standing on the card's top edge beside it (its tail fan showing Safe to spend), and the balance card below.
  */
 export function FicoBalanceCard({
   note,
@@ -62,7 +67,10 @@ export function FicoBalanceCard({
   onPeriodChange,
   showAmounts,
   onToggleAmounts,
+  scene,
 }: FicoBalanceCardProps) {
+  const { state } = usePetGame()
+  const name = state?.name || 'Fico'
   return (
     <section>
       {/* Thought bubble and peacock */}
@@ -70,7 +78,7 @@ export function FicoBalanceCard({
         <div className="relative min-w-0 max-w-2xl flex-1 rounded-[1.75rem] border border-border bg-card px-4 py-3.5 shadow-ios">
           <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.16em] text-primary">
             <Sparkles className="h-3.5 w-3.5" />
-            Fico is thinking
+            {name} is thinking
           </p>
           {noteLoading ? (
             <div className="mt-2 space-y-2" aria-label="Loading">
@@ -80,11 +88,18 @@ export function FicoBalanceCard({
           ) : (
             <p className="mt-1.5 text-[15px] leading-relaxed text-foreground">{note}</p>
           )}
+          {/* The pet's state as words: the picture beside it is the fast read, this line the exact one. */}
+          {scene.line && (
+            <p className="mt-2 flex items-start gap-2 border-t border-border pt-2 text-[13px] leading-snug text-muted-foreground">
+              {scene.fan && <FanSprite fan={scene.fan} className="mt-0.5 h-4 w-auto shrink-0" />}
+              <span>{scene.line}</span>
+            </p>
+          )}
           {/* Thought trail leading to the peacock */}
           <span aria-hidden="true" className="absolute -right-3.5 bottom-6 h-3.5 w-3.5 rounded-full border border-border bg-card shadow-sm sm:bottom-8" />
           <span aria-hidden="true" className="absolute -right-[1.65rem] bottom-4 h-2 w-2 rounded-full border border-border bg-card shadow-sm sm:bottom-6" />
         </div>
-        <MyPet className="-mb-10 ml-7 h-24 w-24 shrink-0 sm:h-28 sm:w-28" />
+        <HomePet scene={scene} className="-mb-10 ml-7 h-24 w-24 sm:h-28 sm:w-28" />
       </div>
 
       {/* Balance */}

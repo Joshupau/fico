@@ -18,7 +18,8 @@ import { useLiveHoldings } from '@/queries/crypto/prices'
 import { coinLabel, formatCoinQuantity, priceAsOf } from '@/utils/crypto-prices'
 import type { Investment } from '@/types/investment'
 import { resolveOrder, useHomeWidgets, type WidgetId } from '@/store/home-widgets-store'
-import { PetHomeCard } from '@/components/pet/pet-home-card'
+import { usePetGame } from '@/hooks/use-pet-game'
+import { homeScene as buildHomeScene } from '@/utils/pet-scene'
 import { CustomizeWidgetsSheet } from '@/components/page/home/customize-widgets-sheet'
 import { PaydayCard } from '@/components/page/home/payday-card'
 import { getCategoryTotal, normalizeCategoryData } from '@/components/page/statistics/statistics-utils'
@@ -203,13 +204,26 @@ export default function DashboardPage() {
   const backendHasBills = process.env.NEXT_PUBLIC_BACKEND === 'supabase'
   const { inputs: safeInputs, loading: safeLoading, wallets: safeWallets } = useSafeToSpendInputs()
   const safeResult = useMemo(() => (safeInputs ? safeToSpend(safeInputs) : null), [safeInputs])
+  const { state: petState, facts: petFacts } = usePetGame()
+  const homeScene = useMemo(
+    () =>
+      buildHomeScene({
+        safe: safeResult,
+        name: petState?.name || 'Fico',
+        loggedToday: petFacts.loggedDays.includes(format(new Date(), 'yyyy-MM-dd')),
+        hour: new Date().getHours(),
+        money,
+      }),
+    // money changes with the currency and the hide-amounts toggle
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [safeResult, petState?.name, petFacts.loggedDays, currency, showAmounts]
+  )
 
   const { items: unsorted } = useUncategorized()
   const toSort = unsorted.filter((t: any) => t.type !== 'transfer')
   const [inboxOpen, setInboxOpen] = useState(false)
 
   const widgetNodes: Record<WidgetId, React.ReactNode> = {
-    pet: backendHasBills ? <PetHomeCard /> : null,
     toSort:
       !backendHasBills || toSort.length === 0 ? null : (
         <Card>
@@ -473,6 +487,7 @@ export default function DashboardPage() {
                   onPeriodChange={setPeriod}
                   showAmounts={showAmounts}
                   onToggleAmounts={toggleAmounts}
+                  scene={homeScene}
                 />
               {/* A new account: one big button straight to the number pad. The navbar opens quick-add
                   from ?add=expense (the same path the app-icon shortcut uses). */}

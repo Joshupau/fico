@@ -2,7 +2,9 @@
 
 import { useState } from 'react'
 import { format, parseISO } from 'date-fns'
-import { Archive, MoreHorizontal, Pencil, PiggyBank } from 'lucide-react'
+import { Archive, MoreHorizontal, Pencil } from 'lucide-react'
+import { NestSprite } from '@/components/pet/pixel-sprites'
+import { nestStage } from '@/utils/pet-scene'
 import { useSettingsStore } from '@/store/settings-store'
 import { formatMoney } from '@/utils/formatter'
 import { TapReveal, useCardReveal } from '@/components/ui/tap-reveal'
@@ -42,9 +44,8 @@ export function GoalCard({ goal, progress, hideAmounts, onEdit, onArchive }: Goa
   return (
     <article className={`rounded-3xl border border-border bg-card p-4 shadow-ios ${reached ? 'opacity-90' : ''}`}>
       <div className="flex items-start gap-3">
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-success/15 text-success">
-          <PiggyBank className="h-5 w-5" />
-        </span>
+        {/* The nest your pet is building: twigs fill in with the saved share; a reached goal gets an egg and a feather. */}
+        <NestSprite pct={pct} stage={nestStage(pct)} reached={reached} className="h-11 w-auto shrink-0" />
         <div className="min-w-0 flex-1">
           <h3 className="truncate text-base font-semibold text-foreground">{goal.name}</h3>
           <p className="truncate text-xs text-muted-foreground">{fundedBy}</p>

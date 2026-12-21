@@ -425,9 +425,25 @@ function dress(V, wear, a) {
   }
 }
 
+// A bill: an envelope with a navy flap and a red seal, held in the beak (or, for the egg,
+// leaning on the front of it): a yellow envelope so it shows on the cream shell. y is its back face, zTop its top edge, w its half-width, h its height.
+function holdEnvelope(V, cx, y, zTop, w, h) {
+  const x0 = Math.round(cx - w), x1 = Math.round(cx + w), z0 = zTop - h;
+  V.box(x0, y, z0, x1, y + 1, zTop, 7);
+  for (let x = x0; x <= x1; x++) {                                  // flap: a V from the top corners
+    const z = Math.round(zTop - (w - Math.abs(x - cx)) * (h * 0.55) / w);
+    V.set(x, y + 1, z, 6);
+  }
+  V.box(Math.round(cx) - 1, y + 1, Math.round(zTop - h * 0.55) - 1, Math.round(cx), y + 1, Math.round(zTop - h * 0.55), 13); // seal
+}
+
 // stage: "young" has a short tail and crest; "adult" is the full peacock.
-function peacock(stage = "adult", wear = NO_WEAR) {
+// fan: how far the tail is spread. "open" is the full fan, "half" a narrower fan, "folded" the
+// feathers gathered behind the body and leaning back (Home: Safe to spend left today).
+const FAN = { open: 1, half: 0.42, folded: 0.12 };
+function peacock(stage = "adult", wear = NO_WEAR, fan = "open") {
   const young = stage === "young";
+  const f = FAN[fan] ?? 1, lean = (1 - f) * 14;
   const V = Vol(56, 42, 52), cx = 27.5, oy = 4;
   // Tail: a fan of separate feathers rising from behind the body and leaning back.
   // Each feather: 2px shaft, side barbs, and an eye (cyan vane, blue ring, green core) at the tip.
@@ -457,12 +473,12 @@ function peacock(stage = "adult", wear = NO_WEAR) {
   };
   if (young) {
     // a few short feathers, eyes only just showing
-    for (let a = -40; a <= 40; a += 20) feather(a, 13 - Math.abs(a) * 0.03, 34 + Math.abs(a) * 0.2, 1.7);
+    for (let a = -40; a <= 40; a += 20) feather(a * f, 13 - Math.abs(a) * 0.03, 34 + lean + Math.abs(a) * 0.2, 1.7);
   } else {
     // back row: shorter, leaning further back, between the main feathers
-    for (let a = -70; a <= 70; a += 20) feather(a, 17, 44 + Math.abs(a) * 0.15, 2.4);
+    for (let a = -70; a <= 70; a += 20) feather(a * f, 17, 44 + lean + Math.abs(a) * 0.15, 2.4);
     // main row: long, fanned wide, edges spread back
-    for (let a = -80; a <= 80; a += 20) feather(a, 24 - Math.abs(a) * 0.05, 26 + Math.abs(a) * 0.18, 3.1);
+    for (let a = -80; a <= 80; a += 20) feather(a * f, 24 - Math.abs(a) * 0.05 - (1 - f) * 4, 26 + lean + Math.abs(a) * 0.18, 3.1);
   }
   V.ellipsoid(cx, 20 + oy, 13, 11, 10, 13.5, 1);                    // body
   V.ellipsoid(cx, 21 + oy, 30, 8.6, 8.6, 8.8, 1);                   // head
@@ -485,6 +501,7 @@ function peacock(stage = "adult", wear = NO_WEAR) {
     V.ellipsoid(cx - 6.9, 20.5 + oy, 45.6, 2.4, 2.4, 2.4, 2);
     V.ellipsoid(cx + 6.9, 20.5 + oy, 45.6, 2.4, 2.4, 2.4, 2);
   }
+  if (wear.has("envelope")) holdEnvelope(V, cx, 36 + oy, 27, 4.5, 8);
   dress(V, wear, { cx, hy: 21 + oy, hz: 30, hr: 8.6, hrz: 8.8, ny: 20 + oy, nz: 23, nrx: 7.6, nry: 7, hang: 8, ez: 32.5, ex: 3.5, er: 2.3, fy: 32, arm: 6, tz: 37, cr: 5.8, bz: 18, by: 33, bw: 4, bcy: 20 + oy, bcz: 13, brx: 11, bry: 10, brz: 13.5, wz: 11, hem: 3 });
   return bake(V);
 }
@@ -503,6 +520,7 @@ function egg(wear = NO_WEAR) {
     if (d > 2.6) return 0;
     return Math.floor((Math.atan2(y - cy, x - cx) + Math.PI) * 4 + z) % 3 ? 8 : 7;
   });
+  if (wear.has("envelope")) holdEnvelope(V, cx, 25, 17, 4, 7);
   dress(V, wear, { cx, hy: cy, hz: 17, hr: 9.3, hrz: 11.4, ny: cy, nz: 11, nrx: 9.2, nry: 9.2, hang: 4, ez: 20, ex: 3.3, er: 2, fy: 21.5, arm: 5, gm: 9, tz: 25.5, cr: 5, bz: 12, by: 23, bw: 3, bcy: cy, bcz: 15.5, brx: 9.4, bry: 9.4, brz: 13, wz: 12, hem: 6.5, gt: 17 });
   return bake(V);
 }
@@ -528,6 +546,7 @@ function chick(wear = NO_WEAR) {
     const rim = 7 + 2 * Math.abs(((ang * 7 / Math.PI) % 2 + 2) % 2 - 1);
     return z <= rim ? 12 : 0;
   });
+  if (wear.has("envelope")) holdEnvelope(V, cx, Math.round(cy + 8), 21, 3.5, 6);
   dress(V, wear, { cx, hy: cy + 0.5, hz: 22.5, hr: 6.6, hrz: 6.3, bcy: cy, bcz: 12.5, brx: 8.6, bry: 8.2, brz: 8, ny: cy, nz: 18, nrx: 6.2, nry: 5.8, hang: 5, ez: 24.2, ex: 2.6, er: 1.7, fy: 21, arm: 4, tz: 27.5, cr: 4.4, bz: 14.5, by: 23, bw: 3, wz: 11.5, hem: 5 });
   return bake(V);
 }
@@ -745,17 +764,17 @@ function silhouette(d) {
 
 
 const BUILDERS = {
-  egg: (w) => egg(w), chick: (w) => chick(w), young: (w) => peacock("young", w), peacock: (w) => peacock("adult", w),
+  egg: (w) => egg(w), chick: (w) => chick(w), young: (w, fan) => peacock("young", w, fan), peacock: (w, fan) => peacock("adult", w, fan),
   coin: () => coin(), wallet: () => wallet(), chest: () => chest(), piggy: () => piggy(), card: () => card(), growth: () => growth(), shield: () => shield(),
 };
 const built = new Map();
 
 /** A baked voxel volume for a piece. Cached per piece and outfit, since baking takes a few ms. */
-export function buildPiece(id: string, wear: string[] = []): any {
-  const key = id + "|" + [...wear].sort().join(",");
+export function buildPiece(id: string, wear: string[] = [], fan: "open" | "half" | "folded" = "open"): any {
+  const key = id + "|" + [...wear].sort().join(",") + "|" + fan;
   let vol = built.get(key);
   if (!vol) {
-    vol = BUILDERS[id](new Set(wear));
+    vol = BUILDERS[id](new Set(wear), fan);
     built.set(key, vol);
     if (built.size > 40) built.delete(built.keys().next().value);
   }
