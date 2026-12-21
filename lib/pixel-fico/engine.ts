@@ -21,10 +21,6 @@ const RAMPS = [
   ["#8E2A55", "#C94776", "#EC6E98", "#F786AA", "#FFB3CB"],  // 11 piggy pink
   ["#7D6A55", "#B3A083", "#DCCDB2", "#F1E8D6", "#FFFDF6"],  // 12 eggshell cream
   ["#6E0F1E", "#A3172E", "#D9304A", "#F2607A", "#FFA3B3"],  // 13 scarf red
-  ["#9FB3CC", "#C9D6E6", "#EAF1F8", "#F7FAFD", "#FFFFFF"],  // 14 eye shine
-  ["#000C22", "#001A40", "#00285F", "#063A7D", "#1B5296"],  // 15 feather edge (darker navy)
-  ["#B0456E", "#D9658C", "#F28CAB", "#F7A8C0", "#FFC9D8"],  // 16 cheek blush
-  ["#005F5C", "#008A86", "#00B8AE", "#3FD9CC", "#9EF0E6"],  // 17 belly fluff (deeper cyan)
 ].map(r => r && r.map(hex));
 const OUTLINE = hex("#04060A");
 
@@ -47,148 +43,46 @@ function Vol(W, D, H) {
   return api;
 }
 
-/* ---------- more slices: every model is drawn at RES x the voxels it was built with ---------- */
-// The models are written on a coarse grid. refine() resamples each one at RES voxels per model voxel
-// (so RES x the slices, and RES x the pixels across), smoothing the staircase on curved edges while
-// keeping thin parts (feather shafts, glasses, eyes) and every colour exactly where the model put it.
-const RES = 2;
-const SIGMA = 0.62;          // blur radius, in model voxels, used to round edges
-const KEEP = 0.3;            // a filled model voxel stays filled down to this much cover
-const GROW = 0.56;           // an empty model voxel fills in (a concave corner) from this much cover
-const NR = 2 * RES;          // half-width of the blur that surface normals are taken from
-function refine(lo) {
-  if (RES === 1) return lo;
-  const { W, D, H, v } = lo;
-  const hi = Vol(W * RES, D * RES, H * RES);
-  const hv = hi.v;
-  // For each sub-position inside a model voxel, the Gaussian weight of the 27 model voxels around it.
-  const subs = [];
-  for (let s = 0; s < RES; s++) subs.push((s + 0.5) / RES - 0.5);
-  const tables = [];
-  for (const oz of subs) for (const oy of subs) for (const ox of subs) {
-    const w = [];
-    for (let dz = -1; dz <= 1; dz++) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-      const d2 = (dx - ox) ** 2 + (dy - oy) ** 2 + (dz - oz) ** 2;
-      w.push(Math.exp(-d2 / (2 * SIGMA * SIGMA)));
-    }
-    const sum = w.reduce((a, b) => a + b, 0);
-    tables.push(w.map((x) => x / sum));
-  }
-  const at = (x, y, z) => (x < 0 || y < 0 || z < 0 || x >= W || y >= D || z >= H ? 0 : v[(z * D + y) * W + x]);
-  for (let z = 0; z < H; z++) for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
-    const own = v[(z * D + y) * W + x];
-    // Deep inside or far outside: copy the block as it is.
-    let filled = 0;
-    const near = [];
-    for (let dz = -1; dz <= 1; dz++) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-      const m = at(x + dx, y + dy, z + dz);
-      near.push(m);
-      if (m) filled++;
-    }
-    if (filled === 0) continue;
-    let t = 0;
-    for (let sz = 0; sz < RES; sz++) for (let sy = 0; sy < RES; sy++) for (let sx = 0; sx < RES; sx++, t++) {
-      let m = own;
-      if (filled < 27) {
-        const w = tables[t];
-        let cover = 0, best = 0, bestW = 0;
-        for (let k = 0; k < 27; k++) if (near[k]) { cover += w[k]; if (w[k] > bestW) { bestW = w[k]; best = near[k]; } }
-        if (own) { if (cover < KEEP) m = 0; }
-        else m = cover >= GROW ? best : 0;
-      }
-      if (m) hv[((z * RES + sz) * hi.D + (y * RES + sy)) * hi.W + (x * RES + sx)] = m;
-    }
-  }
-  return hi;
-}
-
-// Surface normals from a blurred "emptiness" field: box-blurred twice along each axis (a tent of
-// half-width NR), so it costs the same per voxel whatever RES is. The normal points toward open space.
-function blurAxis(src, dst, W, D, H, axis, r) {
-  const [n0, n1, n2, s0, s1, s2] =
-    axis === 0 ? [W, D, H, 1, W, W * D] : axis === 1 ? [D, W, H, W, 1, W * D] : [H, W, D, W * D, 1, W];
-  const k = 1 / (2 * r + 1);
-  for (let b = 0; b < n2; b++) for (let a = 0; a < n1; a++) {
-    const base = a * s1 + b * s2;
-    let sum = 0;
-    for (let t = -r; t <= r; t++) sum += src[base + Math.min(n0 - 1, Math.max(0, t)) * s0];
-    for (let t = 0; t < n0; t++) {
-      dst[base + t * s0] = sum * k;
-      sum += src[base + Math.min(n0 - 1, t + r + 1) * s0] - src[base + Math.max(0, t - r) * s0];
-    }
-  }
-}
-// Fine details drawn on the refined grid, which the coarse models have no room for: eyes with a shine,
-// cheeks, rows of wing feathers and belly fluff. `fn` gets model coordinates (fractional on the fine
-// grid) and the current material of each surface voxel, and returns a new material or 0.
-function details(vol, fn) {
+// Smoothed surface normals from empty neighbours in a 5x5x5 window.
+function bake(vol) {
   const { W, D, H, v, idx, get } = vol;
-  const m = (i) => (i + 0.5) / RES - 0.5;
-  for (let z = 0; z < H; z++) for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
-    const i = idx(x, y, z), cur = v[i];
-    if (!cur) continue;
-    if (get(x - 1, y, z) && get(x + 1, y, z) && get(x, y - 1, z) && get(x, y + 1, z) && get(x, y, z - 1) && get(x, y, z + 1)) continue;
-    const to = fn(m(x), m(y), m(z), cur);
-    if (to) v[i] = to;
-  }
-}
-// The same face for every stage: round eyes with a shine, and cheeks.
-const face = (cx, front, ez, ex, er, cheekX, cheekZ, cheekR) => (x, y, z, cur) => {
-  if (y < front || (cur !== 1 && cur !== 5)) return 0;
-  for (const sx of [-1, 1]) {
-    const e = cx + sx * ex;
-    if (Math.hypot(x - (e - er * 0.32), z - (ez + er * 0.34)) <= er * 0.34) return 14;
-    if (Math.hypot(x - e, z - ez) <= er) return 5;
-    if (cur === 1 && Math.hypot(x - (cx + sx * cheekX), z - cheekZ) <= cheekR) return 16;
-  }
-  return cur === 5 ? 1 : 0;                                   // the coarse eye is replaced by the round one
-};
-// Overlapping rows of feather tips on the wings, below `top`.
-const wingRows = (top, gap) => (x, y, z, cur) => (cur === 6 && z < top && (((top - z) % gap) + gap) % gap < 0.45 ? 15 : 0);
-// Small "v" tufts on the belly, in staggered rows.
-const fluff = (cx, rows, gap) => (x, y, z, cur) => {
-  if (cur !== 2) return 0;
-  for (let k = 0; k < rows.length; k++) {
-    const u = (((x - cx + (k % 2) * gap / 2) % gap) + gap) % gap - gap / 2;
-    if (Math.abs(z - (rows[k] + Math.abs(u) * 0.55)) < 0.28 && Math.abs(u) < gap * 0.42) return 17;
-  }
-  return 0;
-};
-// Glasses, shades, monocle and heart glasses draw their own lenses over the eyes, so the face is left alone.
-const FACE_WEAR = ["glasses", "shades", "monocle", "hearts"];
-const bareFace = (wear) => !FACE_WEAR.some((w) => wear.has(w));
-const all = (...fns) => (x, y, z, cur) => { for (const f of fns) { if (!f) continue; const r = f(x, y, z, cur); if (r) return r; } return 0; };
-
-function bake(model, detail) {
-  const vol = refine(model);
-  if (detail && RES > 1) details(vol, detail);
-  const { W, D, H, v, idx, get } = vol;
-  const N = W * D * H;
-  let e = new Float32Array(N), tmp = new Float32Array(N);
-  for (let i = 0; i < N; i++) e[i] = v[i] ? 0 : 1;
-  for (let pass = 0; pass < 2; pass++) for (let axis = 0; axis < 3; axis++) {
-    blurAxis(e, tmp, W, D, H, axis, NR);
-    const t = e; e = tmp; tmp = t;
-  }
-  const n = new Float32Array(N * 3);
-  const top = new Uint8Array(N);
-  const ev = (x, y, z) => e[idx(Math.min(W - 1, Math.max(0, x)), Math.min(D - 1, Math.max(0, y)), Math.min(H - 1, Math.max(0, z)))];
+  const n = new Float32Array(W * D * H * 3);
+  const top = new Uint8Array(W * D * H);
   for (let z = 0; z < H; z++) for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
     const i = idx(x, y, z); if (!v[i]) continue;
     top[i] = get(x, y, z + 1) ? 0 : 1;
-    // Only surface voxels get a normal.
-    if (get(x - 1, y, z) && get(x + 1, y, z) && get(x, y - 1, z) && get(x, y + 1, z) && get(x, y, z - 1) && !top[i]) continue;
-    const sx = ev(x + 1, y, z) - ev(x - 1, y, z), sy = ev(x, y + 1, z) - ev(x, y - 1, z), sz = ev(x, y, z + 1) - ev(x, y, z - 1);
+    let sx = 0, sy = 0, sz = 0, open = false;
+    for (let dz = -2; dz <= 2; dz++) for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+      if (!dx && !dy && !dz) continue;
+      if (!get(x + dx, y + dy, z + dz)) {
+        const w = 1 / (dx * dx + dy * dy + dz * dz);
+        sx += dx * w; sy += dy * w; sz += dz * w;
+        if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) === 1) open = true;
+      }
+    }
+    if (!open) continue;
     const l = Math.hypot(sx, sy, sz) || 1;
     n[i * 3] = sx / l; n[i * 3 + 1] = sy / l; n[i * 3 + 2] = sz / l;
   }
-  // How far each slice reaches from the turning axis, so drawing can skip the empty part of each slice.
-  const reach = new Float32Array(H).fill(-1);
-  const ox = (W - 1) / 2, oy = (D - 1) / 2;
-  for (let z = 0; z < H; z++) for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
-    if (v[idx(x, y, z)]) reach[z] = Math.max(reach[z], Math.hypot(x - ox, y - oy) + 1);
+  // Two smoothing passes over surface normals so shading forms clean bands, not grit.
+  for (let pass = 0; pass < 2; pass++) {
+    const src = n.slice();
+    for (let z = 0; z < H; z++) for (let y = 0; y < D; y++) for (let x = 0; x < W; x++) {
+      const i = idx(x, y, z);
+      if (!v[i] || (!src[i * 3] && !src[i * 3 + 1] && !src[i * 3 + 2])) continue;
+      let sx = 0, sy = 0, sz = 0;
+      for (let dz = -1; dz <= 1; dz++) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const X = x + dx, Y = y + dy, Z = z + dz;
+        if (X < 0 || Y < 0 || Z < 0 || X >= W || Y >= D || Z >= H) continue;
+        const j = idx(X, Y, Z);
+        if (v[j] !== v[i]) continue;
+        sx += src[j * 3]; sy += src[j * 3 + 1]; sz += src[j * 3 + 2];
+      }
+      const l = Math.hypot(sx, sy, sz) || 1;
+      n[i * 3] = sx / l; n[i * 3 + 1] = sy / l; n[i * 3 + 2] = sz / l;
+    }
   }
-  vol.n = n; vol.top = top; vol.reach = reach;
+  vol.n = n; vol.top = top;
   return vol;
 }
 
@@ -532,7 +426,7 @@ function peacock(stage = "adult", wear = NO_WEAR) {
     V.ellipsoid(cx + 6.9, 20.5 + oy, 45.6, 2.4, 2.4, 2.4, 2);
   }
   dress(V, wear, { cx, hy: 21 + oy, hz: 30, hr: 8.6, hrz: 8.8, ny: 20 + oy, nz: 23, nrx: 7.6, nry: 7, hang: 8, ez: 32.5, ex: 3.5, er: 2.3, fy: 32, arm: 6, tz: 37, cr: 5.8, bz: 18, by: 33, bw: 4, bcy: 20 + oy, bcz: 13, brx: 11, bry: 10, brz: 13.5, wz: 11, hem: 3 });
-  return bake(V, all(bareFace(wear) && face(cx, 24.5 + oy, 32.6, 3.5, 1.75, 5.6, 29.6, 1.1), wingRows(16, 1.8), fluff(cx, [5.5, 8.5, 11.5], 2.6)));
+  return bake(V);
 }
 
 // Stage 1: an egg with blue speckles in a little nest.
@@ -575,7 +469,7 @@ function chick(wear = NO_WEAR) {
     return z <= rim ? 12 : 0;
   });
   dress(V, wear, { cx, hy: cy + 0.5, hz: 22.5, hr: 6.6, hrz: 6.3, bcy: cy, bcz: 12.5, brx: 8.6, bry: 8.2, brz: 8, ny: cy, nz: 18, nrx: 6.2, nry: 5.8, hang: 5, ez: 24.2, ex: 2.6, er: 1.7, fy: 21, arm: 4, tz: 27.5, cr: 4.4, bz: 14.5, by: 23, bw: 3, wz: 11.5, hem: 5 });
-  return bake(V, all(bareFace(wear) && face(cx, cy + 4.5, 24.3, 2.6, 1.3, 4.1, 22.4, 0.85), wingRows(15, 1.5), fluff(cx, [9.5, 12], 2.2)));
+  return bake(V);
 }
 
 function coin() {
@@ -741,13 +635,10 @@ function renderStack(vol, turn, squash, spacing, frontier, img, BW, BH) {
   }
   const zMax = Math.min(H, frontier);
   for (let z = 0; z < zMax; z++) {
-    const rz = vol.reach ? vol.reach[z] : halfW;
-    if (rz < 0) continue;                                         // empty slice
     const lift = z * spacing;
     const yMid = cy0 - lift;
-    const hw = Math.min(halfW, rz), hh = Math.min(halfH, rz * squash);
-    const y0 = Math.max(0, Math.floor(yMid - hh)), y1 = Math.min(BH - 1, Math.ceil(yMid + hh));
-    const x0 = Math.max(0, Math.floor(cx - hw)), x1 = Math.min(BW - 1, Math.ceil(cx + hw));
+    const y0 = Math.max(0, Math.floor(yMid - halfH)), y1 = Math.min(BH - 1, Math.ceil(yMid + halfH));
+    const x0 = Math.max(0, Math.floor(cx - halfW)), x1 = Math.min(BW - 1, Math.ceil(cx + halfW));
     const zOff = z * D;
     for (let sy = y0; sy <= y1; sy++) {
       const wy = (sy - yMid) / squash;
@@ -759,29 +650,24 @@ function renderStack(vol, turn, squash, spacing, frontier, img, BW, BH) {
         if (!m) continue;
         const nx = n[i * 3], ny = n[i * 3 + 1], nz = n[i * 3 + 2];
         const rnx = nx * c - ny * s, rny = nx * s + ny * c;
-        const d = rnx * L[0] + rny * L[1] + nz * L[2];
+        let d = rnx * L[0] + rny * L[1] + nz * L[2];
         let t = d > 0.62 ? 4 : d > 0.25 ? 3 : d > -0.12 ? 2 : d > -0.45 ? 1 : 0;
-        if (z < 2 * RES && t > 0) t--;
+        if (top[i] && nz > 0.55 && t < 3) t++;
+        if (z < 2 && t > 0) t--;
         const col = RAMPS[m][t];
         const p = (sy * BW + sx) * 4;
         data[p] = col[0]; data[p + 1] = col[1]; data[p + 2] = col[2]; data[p + 3] = 255;
       }
     }
   }
-  // A dark outline around the finished stack (shadow pixels excluded), RES - 1 pixels thick so it
-  // stays as bold as on the original coarse models.
+  // one 1px outline around the finished stack (shadow pixels excluded)
   const solid = new Uint8Array(BW * BH);
   for (let i = 0; i < BW * BH; i++) solid[i] = data[i * 4 + 3] === 255 ? 1 : 0;
-  for (let pass = 0; pass < Math.max(1, RES - 1); pass++) {
-    const next = solid.slice();
-    for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) {
-      const i = y * BW + x; if (solid[i]) continue;
-      if ((x > 0 && solid[i - 1]) || (x < BW - 1 && solid[i + 1]) || (y > 0 && solid[i - BW]) || (y < BH - 1 && solid[i + BW])) {
-        const p = i * 4; data[p] = OUTLINE[0]; data[p + 1] = OUTLINE[1]; data[p + 2] = OUTLINE[2]; data[p + 3] = 255;
-        next[i] = 1;
-      }
+  for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) {
+    const i = y * BW + x; if (solid[i]) continue;
+    if ((x > 0 && solid[i - 1]) || (x < BW - 1 && solid[i + 1]) || (y > 0 && solid[i - BW]) || (y < BH - 1 && solid[i + BW])) {
+      const p = i * 4; data[p] = OUTLINE[0]; data[p + 1] = OUTLINE[1]; data[p + 2] = OUTLINE[2]; data[p + 3] = 255;
     }
-    solid.set(next);
   }
 }
 
