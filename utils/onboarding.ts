@@ -1,4 +1,4 @@
-import { supabase } from '@/utils/supabase-client'
+import { supabase, supabaseServer } from '@/utils/supabase-client'
 import { useSettingsStore } from '@/store/settings-store'
 
 const isSupabase = () => process.env.NEXT_PUBLIC_BACKEND === 'supabase'
@@ -35,7 +35,9 @@ export async function isOnboardingDone(): Promise<boolean> {
     }
 
     // Accounts made before the flag existed: anyone who already has a wallet is set up.
-    const { count } = await supabase.from('wallets').select('id', { count: 'exact', head: true })
+    // Asked of the server: opening the on-device database here (on the sign-in callback, right before
+    // a full page load) did all its heavy first-run work for nothing, and could crash phone browsers.
+    const { count } = await supabaseServer.from('wallets').select('id', { count: 'exact', head: true })
     if ((count ?? 0) > 0) {
       await markOnboardingDone()
       return true

@@ -105,6 +105,9 @@ function AppShellInner() {
   const isAuthenticated = useIsAuthenticated();
   const isAuthLoading = useAuthLoading();
   const userId = useUser()?._id;
+  // The sign-in callback only decides where to go, then reloads into that page. Nothing on it may open
+  // the on-device database (see utils/onboarding.ts).
+  const onCallback = location.pathname === '/auth/callback';
 
   // The launch splash leaves once we know which screen to show (after the session check), on the
   // frame after that screen has rendered.
@@ -116,8 +119,8 @@ function AppShellInner() {
 
   // One traffic ping per app open (and per account switch).
   useEffect(() => {
-    if (userId) void logAppActivity(Capacitor.getPlatform());
-  }, [userId]);
+    if (userId && !onCallback) void logAppActivity(Capacitor.getPlatform());
+  }, [userId, onCallback]);
 
   return (
     <div className={`h-full flex flex-col bg-background text-foreground${!fullScreen ? ' has-bottom-nav' : ''}`}>
@@ -167,7 +170,7 @@ function AppShellInner() {
       </div>
       <UpdateBar />
       {!fullScreen && <FloatingAgent />}
-      {isAuthenticated && <AppBadge />}
+      {isAuthenticated && !onCallback && <AppBadge />}
     </div>
   );
 }

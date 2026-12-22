@@ -1,13 +1,14 @@
 'use client'
 
 import { useEffect } from 'react'
-import { useLocation } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { jwtDecode } from 'jwt-decode'
 import { useAuthStore, useIsAuthenticated, useAuthLoading } from '@/store/auth-store'
 import { useSettingsStore } from '@/store/settings-store'
 import type { AccessToken } from '@/types/auth'
 import { isOnboardingDone } from '@/utils/onboarding'
 import { useRootNavigate } from '@/utils/use-root-navigate'
+import { authRedirectError } from '@/utils/supabase-client'
 
 const isSupabase = () => process.env.NEXT_PUBLIC_BACKEND === 'supabase'
 
@@ -26,7 +27,8 @@ export function AuthCallbackPage() {
     if (!isSupabase()) return
     if (isAuthLoading) return
     if (!isAuthenticated) {
-      rootNavigate('/signin')
+      // A failed link stays here and says why, instead of dropping the user on sign-in with no reason.
+      if (!authRedirectError) rootNavigate('/signin')
       return
     }
     // Onboarding is remembered on the account, so ask it instead of trusting this browser alone.
@@ -77,6 +79,22 @@ export function AuthCallbackPage() {
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  if (isSupabase() && authRedirectError && !isAuthLoading && !isAuthenticated) {
+    return (
+      <div className="min-h-screen bg-[#f5f5f5] dark:bg-zinc-950 flex items-center justify-center px-6">
+        <div className="flex flex-col items-center gap-4 max-w-sm text-center">
+          <p className="text-[15px] text-gray-900 dark:text-white">{authRedirectError}</p>
+          <Link
+            to="/signin"
+            className="w-full bg-gray-900 dark:bg-white text-white dark:text-gray-900 rounded-2xl py-3.5 font-semibold text-[15px] hover:opacity-90 active:scale-[0.98] transition-ui"
+          >
+            Go to sign in
+          </Link>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="min-h-screen bg-[#f5f5f5] dark:bg-zinc-950 flex items-center justify-center">
