@@ -20,6 +20,73 @@ export interface Runtime {
 /** After the local database fails to start, use the server for this long before trying again. */
 const RETRY_AFTER_MS = 30_000
 
+/**
+ * Crash guard. Opening the database (and above all the first download) is the heaviest work the app
+ * does; on some phones, such as the in-app browser a confirmation email opens in, it ran out of memory
+ * and the browser killed the page, reloaded it, and killed it again ("A problem repeatedly occurred").
+ * A heartbeat is kept in storage while that work runs. A page that dies mid-way can't clear it, so the
+ * next load finds a fresh one and uses the server for a day instead of crashing again.
+ */
+const OPENING_KEY = 'fico-local-db-opening'
+const SKIP_UNTIL_KEY = 'fico-local-db-skip-until'
+const HEARTBEAT_MS = 5_000
+/** A heartbeat older than this was left by a closed app, not by a crash that reloads within seconds. */
+const CRASH_WINDOW_MS = 30_000
+const SKIP_FOR_MS = 24 * 60 * 60 * 1000
+
+const store = {
+  get: (key: string) => {
+    try {
+      return window.localStorage.getItem(key)
+    } catch {
+      return null
+    }
+  },
+  set: (key: string, value: string) => {
+    try {
+      window.localStorage.setItem(key, value)
+    } catch {
+      // storage unavailable
+    }
+  },
+  remove: (key: string) => {
+    try {
+      window.localStorage.removeItem(key)
+    } catch {
+      // storage unavailable
+    }
+  },
+}
+
+/** Run once per page load: did the previous page die while opening the database? */
+function noteCrashFromLastLoad() {
+  const beat = Number(store.get(OPENING_KEY) ?? 0)
+  if (!beat) return
+  store.remove(OPENING_KEY)
+  if (Date.now() - beat < CRASH_WINDOW_MS) {
+    console.warn('[offline] the page closed while opening the local database; using the server for now')
+    store.set(SKIP_UNTIL_KEY, String(Date.now() + SKIP_FOR_MS))
+  }
+}
+
+const skippingLocalDb = () => Date.now() < Number(store.get(SKIP_UNTIL_KEY) ?? 0)
+
+/** Keeps the heartbeat going while `work` runs. Leaving the page normally clears it. */
+async function guardHeavyWork<T>(work: () => Promise<T>): Promise<T> {
+  const beat = () => store.set(OPENING_KEY, String(Date.now()))
+  const clear = () => store.remove(OPENING_KEY)
+  beat()
+  const timer = window.setInterval(beat, HEARTBEAT_MS)
+  window.addEventListener('pagehide', clear)
+  try {
+    return await work()
+  } finally {
+    window.clearInterval(timer)
+    window.removeEventListener('pagehide', clear)
+    clear()
+  }
+}
+
 export const offlineEnabled = () =>
   typeof window !== 'undefined' &&
   typeof indexedDB !== 'undefined' &&
@@ -58,6 +125,7 @@ async function cachedSession() {
 
 export async function getRuntime(): Promise<Runtime | null> {
   if (!offlineEnabled() || !real) return null
+  if (!current && skippingLocalDb()) return null
   const session = await cachedSession()
   if (!session) {
     if (current) void teardown(false)
@@ -169,7 +237,7 @@ async function startRuntime(entry: Starting, email?: string, username?: string):
       throw e
     })
     let sync: SyncEngine | null = null
-    local = await LocalDatabase.open({ userId, email, username, onQueued: () => sync?.queued() })
+    local = await guardHeavyWork(() => LocalDatabase.open({ userId, email, username, onQueued: () => sync?.queued() }))
     sync = new SyncEngine(local, real!)
 
     const hydrated = await local.meta('last_pull_at')
@@ -192,7 +260,8 @@ async function startRuntime(entry: Starting, email?: string, username?: string):
       if (copyLost) console.warn('[offline] the device cleared the offline copy; downloading it again')
       syncStatus.set({ preparing: true, copyLost, error: null })
       try {
-        await sync.hydrate()
+        const engine = sync
+        await guardHeavyWork(() => engine.hydrate())
       } finally {
         syncStatus.set({ preparing: false, progress: null })
       }
@@ -272,6 +341,7 @@ async function routeRpc(client: SupabaseClient, name: string, calls: Call[]): Pr
 export function withOfflineSupport(client: SupabaseClient): SupabaseClient {
   if (!offlineEnabled()) return client
   real = client
+  noteCrashFromLastLoad()
 
   // A start that failed because the device was offline is worth retrying as soon as it is back.
   // The badge reads `online` even when no sync engine is running (the first download never finished).

@@ -31,7 +31,23 @@ const webStorage = {
 
 // withOfflineSupport answers from/rpc calls from the on-device database (synced to Supabase in the
 // background) and passes auth, storage and edge functions straight through. See lib/local/.
-export const supabase = withOfflineSupport(createClient(
+/**
+ * The error a sign-in link came back with (say an expired or already used confirmation link), read
+ * before supabase-js handles and clears the URL, so the callback page can say what went wrong.
+ */
+export const authRedirectError: string | null = (() => {
+  if (typeof window === "undefined" || !window.location.pathname.startsWith("/auth/callback")) return null;
+  const params = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+  new URLSearchParams(window.location.search).forEach((value, key) => {
+    if (!params.has(key)) params.set(key, value);
+  });
+  if (!params.get("error") && !params.get("error_code")) return null;
+  const code = params.get("error_code") ?? "";
+  if (code === "otp_expired") return "This link has expired or was already used. Try signing in.";
+  return params.get("error_description") || "That sign-in link didn't work. Please try again.";
+})();
+
+const client = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
   {
@@ -42,4 +58,12 @@ export const supabase = withOfflineSupport(createClient(
       detectSessionInUrl: !Capacitor.isNativePlatform(),
     },
   },
-));
+);
+
+export const supabase = withOfflineSupport(client);
+
+/**
+ * The same client without the on-device database: always asks the server. For screens that must stay
+ * light, like the sign-in callback, which only needs one answer before it moves on.
+ */
+export const supabaseServer = client;
