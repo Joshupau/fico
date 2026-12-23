@@ -8,46 +8,132 @@ type Wave = 'square' | 'triangle' | 'sawtooth' | 'noise'
 /** [wave, start Hz, end Hz, start s, length s, loudness 0-1] */
 type Note = [Wave, number, number, number, number, number]
 
-const run = (wave: Wave, hz: number[], each: number, vol: number, len = each): Note[] => hz.map((f, i) => [wave, f, f, i * each, len, vol])
+/** Note name to Hz: 'A4' is 440, 'C#5' and 'Bb3' work too. */
+export function hz(name: string): number {
+  const m = /^([A-G])([#b]?)(\d)$/.exec(name)
+  if (!m) return 0
+  const step = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1] as 'C'] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0)
+  return 440 * 2 ** ((step + 12 * (Number(m[3]) + 1) - 69) / 12)
+}
+const f = (x: number | string) => (typeof x === 'number' ? x : hz(x))
+const t = (wave: Wave, from: number | string, to: number | string, at: number, len: number, vol: number): Note => [wave, f(from), f(to), at, len, vol]
+/** Notes one after another, `each` seconds apart; '.' is a rest. */
+const run = (wave: Wave, notes: string, each: number, vol: number, len = each, at = 0): Note[] =>
+  notes.split(' ').flatMap((n, i) => (n === '.' ? [] : [t(wave, n, n, at + i * each, len, vol)]))
 
+/* The set the user picked on the sound test page (2026-12-23). Comments name each pick there. */
 export const SOUNDS = {
-  step: [['noise', 900, 500, 0, 0.03, 0.05]],
-  bump: [['square', 140, 90, 0, 0.07, 0.12]],
-  select: [['square', 880, 880, 0, 0.04, 0.1]],
-  open: run('square', [523, 784], 0.06, 0.12),
-  coin: [['square', 988, 988, 0, 0.07, 0.14], ['square', 1319, 1319, 0.07, 0.22, 0.14]],
-  stamp: [['noise', 500, 120, 0, 0.09, 0.3], ['square', 659, 659, 0.12, 0.08, 0.12], ['square', 988, 988, 0.2, 0.18, 0.12]],
-  chest: [['sawtooth', 110, 170, 0, 0.16, 0.1], ...run('square', [523, 659, 784, 1047], 0.08, 0.13, 0.12).map((x): Note => [x[0], x[1], x[2], x[3] + 0.18, x[4], x[5]])],
-  card: [['square', 440, 740, 0, 0.09, 0.1]],
-  hit: [['noise', 1800, 200, 0, 0.13, 0.32], ['square', 240, 80, 0, 0.13, 0.14]],
-  hurt: [['noise', 700, 90, 0, 0.18, 0.3], ['square', 170, 60, 0, 0.18, 0.14]],
-  block: [['square', 1200, 1100, 0, 0.05, 0.1], ['triangle', 600, 560, 0.04, 0.12, 0.2]],
-  heal: run('triangle', [523, 659, 784, 1047], 0.07, 0.25, 0.1),
-  win: [...run('square', [523, 523, 523, 698], 0.11, 0.14, 0.09), ...run('square', [659, 784, 1047], 0.13, 0.14, 0.13).map((x, i): Note => [x[0], x[1], x[2], 0.56 + i * 0.13, i === 2 ? 0.45 : 0.12, x[5]]), ['triangle', 262, 262, 0.56, 0.7, 0.25]],
-  rest: run('triangle', [440, 392, 330, 262], 0.16, 0.25, 0.18),
-  glow: [['triangle', 220, 660, 0, 1.9, 0.14], ['square', 440, 880, 0.4, 1.5, 0.04]],
-  grow: [...run('square', [523, 659, 784, 1047, 1319], 0.1, 0.13, 0.12), ['square', 1568, 1568, 0.5, 0.5, 0.13], ['triangle', 262, 262, 0.5, 0.7, 0.28]],
-  travel: run('triangle', [392, 523, 659], 0.08, 0.22, 0.1),
+  // Menus
+  select: [t('square', 660, 990, 0, 0.05, 0.09)], // Chirp
+  open: run('square', 'G5 C6 G6', 0.04, 0.09), // Sparkle
+  back: [t('triangle', 600, 300, 0, 0.09, 0.25)], // Slide down
+  bump: run('square', 'A3 E3', 0.08, 0.1), // Uh-oh
+  // Map
+  step: [t('triangle', 180, 120, 0, 0.035, 0.18)], // Soft pad
+  travel: run('triangle', 'G4 C5 E5', 0.08, 0.22, 0.1), // Little tune
+  find: [...run('square', 'G5 B5 D6', 0.06, 0.1), t('square', 'G6', 'G6', 0.18, 0.3, 0.1)], // Ta-da
+  // Battles
+  card: [t('triangle', 330, 990, 0, 0.12, 0.25)], // Rise
+  hit: [t('noise', 800, 100, 0, 0.1, 0.35), t('square', 300, 60, 0, 0.1, 0.16)], // Punch
+  crit: [0, 0.07, 0.14].flatMap((at, i) => [t('noise', 2500, 300, at, 0.07, 0.3), t('square', 300 + i * 120, 100, at, 0.07, 0.12)]), // Combo
+  miss: [t('noise', 4000, 2000, 0, 0.12, 0.1)], // Hush
+  hurt: [t('triangle', 500, 80, 0, 0.28, 0.3)], // Deflate
+  block: [t('noise', 1500, 300, 0, 0.08, 0.25), t('triangle', 300, 260, 0, 0.15, 0.3)], // Thump
+  heal: run('triangle', 'G5 B5 D6 G6 B6', 0.05, 0.22, 0.08), // Twinkle
+  win: [...run('square', 'D5 G5 B5 . D6 . B5 D6', 0.09, 0.13, 0.08), t('square', 'G6', 'G6', 0.72, 0.45, 0.12), t('triangle', 'G3', 'G3', 0.72, 0.6, 0.3)], // Hooray
+  rest: run('square', 'G4 F#4 F4 E4', 0.22, 0.08, 0.24), // Wah wah
+  // PvP and friends
+  challenge: [t('square', 'E5', 'E5', 0, 0.07, 0.12), t('square', 'A5', 'A5', 0.09, 0.18, 0.12)], // Call out
+  challenged: [t('sawtooth', 220, 440, 0, 0.3, 0.06), t('square', 'A5', 'A5', 0.3, 0.15, 0.1)], // Siren
+  versus: [
+    ...[0, 0.04, 0.08, 0.12, 0.16, 0.2, 0.24, 0.28, 0.32, 0.36].map((at) => t('noise', 3000, 1200, at, 0.04, 0.08 + at * 0.4)),
+    t('square', 'C5', 'C5', 0.42, 0.4, 0.1),
+    t('square', 'G5', 'G5', 0.42, 0.4, 0.1),
+    t('triangle', 'C3', 'C3', 0.42, 0.5, 0.35),
+  ], // Drum roll
+  pvpWin: [
+    ...run('square', 'C5 E5 G5 C6 . G5 C6', 0.1, 0.13, 0.09),
+    t('square', 'E6', 'E6', 0.7, 0.5, 0.13),
+    t('triangle', 'C3', 'C3', 0, 0.4, 0.3),
+    t('triangle', 'G3', 'G3', 0.4, 0.3, 0.3),
+    t('triangle', 'C4', 'C4', 0.7, 0.6, 0.3),
+  ], // Champion
+  pvpLose: run('triangle', 'C5 E5 D5 C5', 0.14, 0.25, 0.2), // Good game
+  friend: run('triangle', 'E5 G5 C6', 0.08, 0.25, 0.12), // Hello
+  // Money moments
+  coin: [t('triangle', 'G6', 'G6', 0, 0.06, 0.3), t('triangle', 'C7', 'C7', 0.06, 0.25, 0.3)], // Soft coin
+  stamp: [t('noise', 5000, 3000, 0, 0.08, 0.15), t('square', 'G6', 'G6', 0.08, 0.06, 0.1), t('square', 'C7', 'C7', 0.15, 0.3, 0.1)], // Ka-ching
+  chest: [t('square', 200, 900, 0, 0.06, 0.12), t('square', 'C6', 'C6', 0.12, 0.1, 0.12), t('square', 'G6', 'G6', 0.24, 0.35, 0.12)], // Pop open
+  grow: [...run('square', 'C5 E5 G5 C6 E6', 0.1, 0.13, 0.12), t('square', 'G6', 'G6', 0.5, 0.5, 0.13), t('triangle', 'C4', 'C4', 0.5, 0.7, 0.28)], // Level up: Climb
+  glow: [
+    ...[1568, 2093, 1760, 2349, 1976, 2637, 2093, 3136].map((h, i) => t('square', h, h, [0, 0.12, 0.2, 0.35, 0.42, 0.55, 0.6, 0.72][i], 0.06, 0.06)),
+    t('triangle', 262, 1047, 0, 0.9, 0.16),
+  ], // Evolution: Starburst
+  badge: [t('sawtooth', 'C5', 'C5', 0, 0.1, 0.06), t('sawtooth', 'C5', 'C5', 0.12, 0.1, 0.06), t('sawtooth', 'G5', 'G5', 0.24, 0.4, 0.06)], // Trumpet
 } satisfies Record<string, Note[]>
 export type SoundName = keyof typeof SOUNDS
 
-/* Tunes as steps of an eighth note; 0 is a rest. Lead over bass, both looped. */
-const N = { A2: 110, C3: 130.8, D3: 146.8, E3: 164.8, F2: 87.3, G2: 98, G3: 196, A3: 220, F3: 174.6, E2: 82.4, B2: 123.5, C4: 261.6, D4: 293.7, E4: 329.6, F4: 349.2, G4: 392, A4: 440, B4: 493.9, C5: 523.3, D5: 587.3, E5: 659.3, F5: 698.5, G5: 784, A5: 880, G4s: 415.3 }
-const _ = 0
+/* Tunes, one step per eighth note, looped. Lead and bass are note names ('.' is a rest); bass() spells a
+   line from one root per bar. Drums: k kick, s snare, h hat. */
+interface Tune {
+  beat: number
+  lead: string
+  bass: string
+  drums?: string
+  /** Lead voice; square unless set. */
+  wave?: Wave
+  /** Lead loudness and note length in beats. */
+  vol?: number
+  hold?: number
+}
+/** One bar of 8 steps per root, from a pattern: R root, 5 its fifth, 8 its octave, '.' rest. */
+function bass(roots: string, pattern: string, steps?: number) {
+  const line = roots.split(' ').flatMap((r) => [...pattern].map((c) => (c === '.' ? '.' : c === 'R' ? r : c === '5' ? String(hz(r) * 1.5) : String(hz(r) * 2))))
+  return line.slice(0, steps ?? line.length).join(' ')
+}
 export const TUNES = {
-  // An easy stroll in C.
+  // Night trail: slow and dreamy, D minor.
   map: {
-    beat: 0.24,
-    lead: [N.G4, _, N.C5, _, N.D5, N.E5, _, N.C5, N.A4, _, N.C5, _, N.G4, _, _, _, N.F4, _, N.A4, _, N.C5, N.D5, _, N.A4, N.B4, _, N.D5, _, N.G4, _, _, _, N.E5, _, N.D5, N.C5, _, N.A4, N.C5, _, N.G4, _, N.E4, _, N.G4, _, _, _, N.A4, _, N.C5, N.F5, _, N.E5, N.D5, _, N.C5, _, _, N.G4, N.C5, _, _, _],
-    bass: [N.C3, _, N.G3, _, N.C3, _, N.G3, _, N.A2, _, N.E3, _, N.C3, _, N.G3, _, N.F2, _, N.C3, _, N.F2, _, N.C3, _, N.G2, _, N.D3, _, N.G2, _, N.D3, _, N.A2, _, N.E3, _, N.A2, _, N.E3, _, N.C3, _, N.G3, _, N.C3, _, N.G3, _, N.F2, _, N.C3, _, N.G2, _, N.D3, _, N.C3, _, N.G3, _, N.C3, _, _, _],
+    beat: 0.3,
+    wave: 'triangle',
+    vol: 0.16,
+    hold: 1.8,
+    lead: 'D5 . F5 . A5 . . . G5 . F5 . E5 . . . F5 . E5 . D5 . C5 . D5 . . . . . . . A4 . D5 . F5 . . . E5 . D5 . C5 . . . Bb4 . A4 . G4 . A4 . D5 . . . . . . .',
+    bass: bass('D3 C3 Bb2 A2 D3 C3 Bb2 A2', 'R...5...'),
   },
-  // Quicker, in A minor.
+  // Morning coffee: laid back with a light beat.
+  home: {
+    beat: 0.26,
+    vol: 0.05,
+    lead: 'E5 . . C5 . . D5 . E5 . G5 . E5 . . . D5 . . B4 . . C5 . D5 . . . . . . . E5 . . C5 . . D5 . E5 . A5 . G5 . . . F5 . E5 . D5 . C5 . . . . . . . . .',
+    bass: bass('C3 G2 A2 F2 C3 G2 F2 C3', 'R..5..8.'),
+    drums: 'k.h.s.h.',
+  },
+  // Coin counter: cheerful shop tune.
+  shop: {
+    beat: 0.17,
+    lead: 'C5 E5 G5 . E5 . C5 . D5 F5 A5 . F5 . D5 . E5 G5 C6 . G5 . E5 . D5 . G4 . . . . . C5 E5 G5 . E5 . C5 . F5 A5 C6 . A5 . F5 . E5 . D5 . G5 . B4 . C5 . . . . . . .',
+    bass: bass('C3 D3 C3 G2 C3 F2 G2 C3', 'R.5.R.5.'),
+    drums: 'k.h.k.s.',
+  },
+  // Spooky cave: low and tense, for monster battles.
   battle: {
-    beat: 0.155,
-    lead: [N.A4, _, N.A4, N.C5, N.E5, _, N.D5, N.C5, N.B4, _, N.G4, _, N.B4, _, N.D5, _, N.C5, _, N.A4, _, N.F4, _, N.A4, N.C5, N.B4, _, N.G4s, _, N.E4, _, _, _, N.A4, _, N.A4, N.C5, N.E5, _, N.G5, N.E5, N.D5, _, N.B4, _, N.G4, _, N.D5, _, N.F5, N.E5, N.D5, _, N.C5, _, N.B4, _, N.A4, _, N.E4, _, N.A4, _, _, _],
-    bass: [N.A2, N.A2, N.E3, N.A2, N.A2, N.A2, N.E3, N.A2, N.G2, N.G2, N.D3, N.G2, N.G2, N.G2, N.D3, N.G2, N.F2, N.F2, N.C3, N.F2, N.F2, N.F2, N.C3, N.F2, N.E2, N.E2, N.B2, N.E2, N.E2, N.E2, N.B2, N.E2, N.A2, N.A2, N.E3, N.A2, N.A2, N.A2, N.E3, N.A2, N.G2, N.G2, N.D3, N.G2, N.G2, N.G2, N.D3, N.G2, N.F2, N.F2, N.C3, N.F2, N.E2, N.E2, N.B2, N.E2, N.A2, N.A2, N.E3, N.A2, N.A2, _, _, _],
+    beat: 0.18,
+    wave: 'sawtooth',
+    vol: 0.04,
+    lead: 'E4 . F4 . E4 . . . E4 . F4 . G4 . F4 . E4 . F4 . E4 . . . B3 . C4 . D4 . Eb4 .',
+    bass: bass('E2 E2 E2 B2', 'R.R.R.R.'),
+    drums: 'k...s...',
   },
-} satisfies Record<string, { beat: number; lead: number[]; bass: number[] }>
+  // Final round: big and dramatic, for battles with a friend.
+  pvp: {
+    beat: 0.12,
+    vol: 0.06,
+    lead: 'A4 A4 A4 . C5 . A4 . E5 . D5 . C5 . B4 . A4 A4 A4 . C5 . E5 . A5 . G5 . E5 . . . F5 F5 F5 . E5 . D5 . C5 . B4 . C5 . D5 . E5 E5 E5 . G#5 . B5 . A5 . . . . . . .',
+    bass: bass('A2 A2 A2 C3 F2 G2 E2 A2', 'RRRRRRRR'),
+    drums: 'kkskkksk',
+  },
+} satisfies Record<string, Tune>
 export type TuneName = keyof typeof TUNES
 
 let ctx: AudioContext | null = null
@@ -134,7 +220,12 @@ function syncTune() {
   if (!on) return stopTune()
   if (tune?.name === name) return
   stopTune()
-  const { beat, lead, bass } = TUNES[name]
+  const song: Tune = TUNES[name]
+  const steps = (s: string) => s.split(' ').map((n) => (n === '.' ? 0 : f(Number(n) || n)))
+  const lead = steps(song.lead)
+  const low = steps(song.bass)
+  const drums = song.drums ? [...song.drums] : []
+  const { beat } = song
   const gain = ctx!.createGain()
   gain.gain.value = 0.5
   gain.connect(out!)
@@ -145,9 +236,13 @@ function syncTune() {
     if (at < ctx!.currentTime) at = ctx!.currentTime + 0.05
     while (at < ctx!.currentTime + 0.5) {
       const l = lead[i % lead.length]
-      const b = bass[i % bass.length]
-      if (l) note(['square', l, l, 0, beat * 1.4, 0.07], at, gain)
+      const b = low[i % low.length]
+      const d = drums.length ? drums[i % drums.length] : '.'
+      if (l) note([song.wave ?? 'square', l, l, 0, beat * (song.hold ?? 1.4), song.vol ?? 0.07], at, gain)
       if (b) note(['triangle', b, b, 0, beat * 1.1, 0.24], at, gain)
+      if (d === 'k') note(['triangle', 150, 45, 0, 0.12, 0.35], at, gain)
+      else if (d === 's') note(['noise', 3000, 800, 0, 0.1, 0.12], at, gain)
+      else if (d === 'h') note(['noise', 9000, 7000, 0, 0.03, 0.05], at, gain)
       at += beat
       i++
     }
