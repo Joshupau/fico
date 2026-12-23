@@ -38,6 +38,7 @@ export async function generateStaticParams() {
     { all: ['pet', 'live'] },
     { all: ['pet', 'chat'] },
     { all: ['pet', 'ranks'] },
+    { all: ['pet', 'tower'] },
     { all: ['talents'] },
     { all: ['together'] },
     { all: ['onboarding'] },

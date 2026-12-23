@@ -142,7 +142,7 @@ export function GroundLayer({ land }: { land: MapLand }) {
 
 const PAL: Record<string, string> = {
   w: '#F1E8D6', W: '#D8C7A3', g: '#8CE8E4', d: '#6E3A12', D: '#4A2A0C', k: '#1B2A41', y: '#FFD064', o: '#F0A630', x: '#FFFFFF',
-  b: '#2F7FE0', B: '#004C99', r: '#DB3A4E', R: '#94182E', v: '#3DB56B', V: '#1F7A43', p: '#B5682A', P: '#7E4315',
+  b: '#2F7FE0', B: '#004C99', s: '#A9B2BF', S: '#6B7480', r: '#DB3A4E', R: '#94182E', v: '#3DB56B', V: '#1F7A43', p: '#B5682A', P: '#7E4315',
   I: '#FFB3CB',
 }
 type House = 'bank' | 'shop' | 'post' | 'barn'
@@ -179,6 +179,33 @@ export const isHouse = (id: PlaceId): id is House => id in ROOF
 
 const SIGNPOST = ['.pppppppppp.', 'pwwwwwwwwwwp', 'pwDDDDDDDwwp', 'pwwwwwwwwwwp', 'pwDDDDDwwwwp', 'pwwwwwwwwwwp', '.pppppppppp.', '.....dd.....', '.....dd.....', '.....dd.....', '....dddd....'].map((r) => [...r])
 export const SignSprite = ({ className }: { className?: string }) => <Sprite grid={SIGNPOST} pal={PAL} className={className} />
+
+/** The endless tower: a tall stone tower with lit windows going up and a flag on top. 26 x 52. */
+export function TowerSprite({ className }: { className?: string }) {
+  const grid = useMemo(() => {
+    const g = blank(26, 52)
+    // Flag.
+    for (let y = 0; y < 9; y++) put(g, 13, y, 'D')
+    for (let y = 0; y < 4; y++) for (let x = 14; x < 19 - y; x++) put(g, x, y, y === 0 || x === 18 - y ? 'B' : 'b')
+    // Battlements: teeth, then the top band.
+    for (let x = 2; x < 24; x++) if ((x - 2) % 4 < 2) for (let y = 8; y < 11; y++) put(g, x, y, x === 2 || x === 23 || (x - 2) % 4 === 1 ? 'S' : 's')
+    for (let y = 11; y < 15; y++) for (let x = 2; x < 24; x++) put(g, x, y, y === 14 || x === 2 || x === 23 ? 'S' : 's')
+    // Body, a little narrower, with brick lines.
+    for (let y = 15; y < 52; y++)
+      for (let x = 4; x < 22; x++) {
+        const row = Math.floor((y - 15) / 3)
+        const mortar = (y - 15) % 3 === 2 || (x + (row % 2) * 3) % 6 === 0
+        put(g, x, y, x === 4 || x === 21 ? 'S' : x > 18 ? (mortar ? 'S' : 'W') : mortar ? 'S' : 's')
+      }
+    // Lit windows, one per storey.
+    for (const y0 of [18, 27, 36]) for (let y = y0; y < y0 + 5; y++) for (let x = 11; x < 15; x++) put(g, x, y, y === y0 || x === 11 || x === 14 ? 'k' : y === y0 + 1 ? 'o' : 'y')
+    // Arched door.
+    for (let y = 43; y < 52; y++) for (let x = 9; x < 17; x++) if (!(y === 43 && (x === 9 || x === 16))) put(g, x, y, x === 9 || x === 16 || y === 43 ? 'k' : 'D')
+    put(g, 14, 48, 'y')
+    return g
+  }, [])
+  return <Sprite grid={grid} pal={PAL} className={className} />
+}
 
 /** The Camp: a tent with a party flag and a campfire, where raids start. 32 x 30. */
 export function CampSprite({ className }: { className?: string }) {

@@ -16,7 +16,7 @@ import { BridgeSprite, EnvelopeSprite, NestSprite } from '@/components/pet/pixel
 import { SayBubble, WorldPlayers } from '@/components/pet/world-players'
 import { SoundButtons } from '@/components/pet/sound-buttons'
 import { TextBox } from '@/components/pet/text-box'
-import { CampSprite, DenSprite, GateSprite, GroundLayer, HouseSprite, LairSprite, SignSprite, isHouse } from '@/components/pet/world-art'
+import { CampSprite, DenSprite, GateSprite, GroundLayer, HouseSprite, LairSprite, SignSprite, TowerSprite, isHouse } from '@/components/pet/world-art'
 import { usePetGame } from '@/hooks/use-pet-game'
 import { useLiveWorld, type Other } from '@/hooks/use-live-world'
 import { useOneMapDevice } from '@/hooks/use-one-map-device'
@@ -531,6 +531,7 @@ function ThingArt({ t, facts, beaten, earned, bosses, daily }: { t: Thing; facts
   if (id === 'camp') return <CampSprite className="h-24 w-auto" />
   if (id === 'den') return <DenSprite className="h-24 w-auto" />
   if (id === 'lair') return <LairSprite className="h-24 w-auto" />
+  if (id === 'tower') return <TowerSprite className="-mb-1 h-36 w-auto max-w-none" />
   if (isHouse(id))
     return (
       <span className="relative">
