@@ -8,7 +8,7 @@ import { useState, type ReactNode } from 'react'
 import { IonContent, IonPage } from '@ionic/react'
 import { Link } from 'react-router-dom'
 import { format, subDays } from 'date-fns'
-import { ChevronRight, Map as MapIcon, Pause, RotateCw, Shirt } from '@/components/ui/icons'
+import { ChevronDown, ChevronRight, Map as MapIcon, Pause, RotateCw, Shirt } from '@/components/ui/icons'
 import { EmptyState } from '@/components/peacock-mascot'
 import { BadgeCase } from '@/components/pet/badge-case'
 import { PixelIcon } from '@/components/pet/pixel-icons'
@@ -169,6 +169,8 @@ export function PetDressPage() {
   const game = usePetGame({ drive: true })
   const [naming, setNaming] = useState(false)
   const [slot, setSlot] = useState<Slot | 'all'>('all')
+  // Colors start folded away so the wardrobe sits right under the pet.
+  const [colorsOpen, setColorsOpen] = useState(false)
   const { mutate: save } = useSavePet()
   return (
     <Shell eyebrow="Your pet" title="Dress up">
@@ -178,6 +180,7 @@ export function PetDressPage() {
           // Unlocked pieces first, then locked ones in the order they unlock (sort is stable).
           const shown = CLOTHES.filter((c) => slot === 'all' || c.slot === slot).sort((a, b) => Number(owns(b, state.level, state.earned)) - Number(owns(a, state.level, state.earned)))
           const wear = (id: string) => save({ wearing: outfit(toggleWear(state.wearing, id), state.color) })
+          const current = PET_COLORS.find((c) => c.id === state.color) ?? PET_COLORS[0]
           return (
             <>
               <section className="relative rounded-3xl border border-border bg-[radial-gradient(circle_at_50%_70%,color-mix(in_srgb,var(--primary)_18%,transparent),transparent_70%),var(--card)] px-4 pb-4 pt-3 shadow-ios" aria-label="Your pet">
@@ -192,38 +195,61 @@ export function PetDressPage() {
                 </button>
               </section>
 
-              <h2 id="pet-color" className="mt-6 px-1 font-heading text-lg font-semibold text-foreground">
-                Color
+              <h2 className="mt-6 font-heading text-lg font-semibold text-foreground">
+                <button
+                  type="button"
+                  id="pet-color"
+                  aria-expanded={colorsOpen}
+                  aria-controls="pet-color-list"
+                  onClick={() => setColorsOpen((o) => !o)}
+                  className="flex min-h-11 w-full items-center justify-between gap-3 px-1 text-left"
+                >
+                  <span className="flex items-center gap-1.5">
+                    <ChevronDown aria-hidden="true" className={cn('size-4 text-muted-foreground transition-transform duration-(--dur-press)', !colorsOpen && '-rotate-90')} />
+                    Color
+                  </span>
+                  <span className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+                    <span aria-hidden="true" className="grid size-5 grid-cols-[2fr_1fr] border-2 border-(--ink)">
+                      <span style={{ backgroundColor: current.body }} />
+                      <span style={{ backgroundColor: current.accent }} />
+                    </span>
+                    {current.name}
+                  </span>
+                </button>
               </h2>
-              <div role="group" aria-labelledby="pet-color" className="mt-2 grid grid-cols-4 gap-2 sm:grid-cols-8">
-                {PET_COLORS.map((c) => {
-                  const on = state.color === c.id
-                  const lock = state.colors.includes(c.id) ? null : colorLock(c.id)
-                  return (
-                    <button
-                      key={c.id}
-                      type="button"
-                      aria-pressed={on}
-                      disabled={!!lock}
-                      aria-label={lock ? `${c.name}, locked: ${lock}` : undefined}
-                      onClick={() => save({ wearing: outfit(state.wearing, c.id) })}
-                      className={cn(
-                        'grid min-h-16 justify-items-center gap-1 rounded-2xl border px-1 py-2 transition-transform duration-(--dur-press) active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
-                        on ? 'border-gold bg-gold/10' : 'border-border bg-card',
-                        lock && 'opacity-60'
-                      )}
-                    >
-                      <span aria-hidden="true" className={cn('grid size-7 grid-cols-[2fr_1fr] border-2 border-(--ink)', lock && 'grayscale')}>
-                        <span style={{ backgroundColor: c.body }} />
-                        <span style={{ backgroundColor: c.accent }} />
-                      </span>
-                      <span className={cn('text-xs font-semibold leading-tight', on ? 'text-gold' : 'text-foreground')}>{c.name}</span>
-                      {lock && <span className="text-[10px] leading-tight text-muted-foreground">{lock}</span>}
-                    </button>
-                  )
-                })}
-              </div>
-              {state.look === 'egg' && <p className="mt-2 px-1 text-xs text-muted-foreground">An egg only shows it in its speckles. It really shows once your pet hatches.</p>}
+              {colorsOpen && (
+                <>
+                  <div id="pet-color-list" role="group" aria-labelledby="pet-color" className="mt-2 grid grid-cols-4 gap-2 sm:grid-cols-8">
+                    {PET_COLORS.map((c) => {
+                      const on = state.color === c.id
+                      const lock = state.colors.includes(c.id) ? null : colorLock(c.id)
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          aria-pressed={on}
+                          disabled={!!lock}
+                          aria-label={lock ? `${c.name}, locked: ${lock}` : undefined}
+                          onClick={() => save({ wearing: outfit(state.wearing, c.id) })}
+                          className={cn(
+                            'grid min-h-16 justify-items-center gap-1 rounded-2xl border px-1 py-2 transition-transform duration-(--dur-press) active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+                            on ? 'border-gold bg-gold/10' : 'border-border bg-card',
+                            lock && 'opacity-60'
+                          )}
+                        >
+                          <span aria-hidden="true" className={cn('grid size-7 grid-cols-[2fr_1fr] border-2 border-(--ink)', lock && 'grayscale')}>
+                            <span style={{ backgroundColor: c.body }} />
+                            <span style={{ backgroundColor: c.accent }} />
+                          </span>
+                          <span className={cn('text-xs font-semibold leading-tight', on ? 'text-gold' : 'text-foreground')}>{c.name}</span>
+                          {lock && <span className="text-[10px] leading-tight text-muted-foreground">{lock}</span>}
+                        </button>
+                      )
+                    })}
+                  </div>
+                  {state.look === 'egg' && <p className="mt-2 px-1 text-xs text-muted-foreground">An egg only shows it in its speckles. It really shows once your pet hatches.</p>}
+                </>
+              )}
 
               <div className="mt-6 flex items-baseline justify-between gap-3 px-1">
                 <h2 className="font-heading text-lg font-semibold text-foreground">Wardrobe</h2>
