@@ -19,8 +19,8 @@ if (!existsSync(MIGRATIONS)) {
 // Server-only pieces: admin/staff tables, row level security, Supabase Storage, push subscriptions (and their check-in hour),
 // account reset/delete and the admin dashboard and its drop-off numbers (these touch auth.users and stay online-only),
 // Fico chat (0078), friends, referrals and friend battles (0080, 0081), live battles (0082) and
-// unique pet names (0083), friend chat (0084) and the most active days board (0085), and plans with friends (0086), which read other accounts.
-const SKIP = [/^0010_/, /^0011_/, /^0024_/, /^0034_/, /^0039_/, /^0048_/, /^0069_/, /^0071_/, /^0078_/, /^0080_/, /^0081_/, /^0082_/, /^0083_/, /^0084_/, /^0085_/, /^0086_/, /^0087_/]
+// unique pet names (0083), friend chat (0084) and the most active days board (0085), plans with friends (0086), friend push (0087), plan chat (0088) and raids (0089), which read other accounts.
+const SKIP = [/^0010_/, /^0011_/, /^0024_/, /^0034_/, /^0039_/, /^0048_/, /^0069_/, /^0071_/, /^0078_/, /^0080_/, /^0081_/, /^0082_/, /^0083_/, /^0084_/, /^0085_/, /^0086_/, /^0087_/, /^0088_/, /^0089_/]
 // Statements the browser database can't or shouldn't run.
 // is_maintenance_mode and the AI cache are server-only (maintenance table, finance_agent_cache).
 const DROP_STATEMENT = [/pg_cron/i, /cron.schedule/i, /create extension/i, /is_maintenance_mode/i, /reports_top_category_today/i, /finance_agent_cache/i]

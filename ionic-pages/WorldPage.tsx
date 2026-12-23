@@ -6,24 +6,26 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { IonContent, IonPage } from '@ionic/react'
 import { Link, useHistory, useLocation } from 'react-router-dom'
+import { BattleScreen } from '@/components/pet/battle-screen'
 import { MonsterSprite } from '@/components/pet/monster-sprites'
 import { PlantSprite } from '@/components/pet/page-sprites'
 import { PixelPet, type PixelPiece } from '@/components/pet/pixel-pet'
 import { BridgeSprite, EnvelopeSprite, NestSprite } from '@/components/pet/pixel-sprites'
 import { SoundButtons } from '@/components/pet/sound-buttons'
 import { TextBox } from '@/components/pet/text-box'
-import { GroundLayer, HouseSprite, SignSprite, isHouse } from '@/components/pet/world-art'
+import { CampSprite, GroundLayer, HouseSprite, SignSprite, isHouse } from '@/components/pet/world-art'
 import { usePetGame } from '@/hooks/use-pet-game'
 import { useWorldFacts } from '@/hooks/use-world-facts'
 import { Gate } from '@/ionic-pages/PetPage'
 import { playSound, requestTune } from '@/lib/sound'
 import { cn } from '@/lib/utils'
 import { useWorldStore } from '@/store/world-store'
-import { monsterState } from '@/utils/battle'
+import { monsterById, monsterState } from '@/utils/battle'
+import { bossById, bossState } from '@/utils/bosses'
 import { LANDS } from '@/utils/page-scenes'
 import { nestStage } from '@/utils/pet-scene'
 import type { PetState } from '@/utils/pet'
-import { MAP_H, MAP_W, PLACES, THINGS, facing, isOpen, landInfo, pathTo, step, talk, validSpot, type Dir, type PlaceId, type Spot, type Thing, type WorldFacts } from '@/utils/world'
+import { MAP_H, MAP_W, PLACES, THINGS, facing, isOpen, landInfo, pathTo, step, talk, tileAt, validSpot, wildFoe, type Dir, type PlaceId, type Spot, type Thing, type WorldFacts } from '@/utils/world'
 
 /** Size of a tile on screen, and how long one step takes. */
 const TILE = 48
@@ -34,12 +36,13 @@ const KEYS: Record<string, Dir> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft:
 export default function WorldPage() {
   const game = usePetGame()
   return (
-    // No page heading: the top bar says Map, and the walking buttons must fit on a phone without scrolling.
+    // The Map takes the whole screen, like a battle: no top bar, tabs, plus or chat button. The land
+    // stretches into the room the buttons leave, so they stay under the thumb on any phone.
     <IonPage>
       <IonContent className="bg-background text-foreground">
-        <main className="mx-auto max-w-3xl px-4 pb-10 pt-3 sm:px-6">
+        <BattleScreen label="Map" fill>
           <Gate game={game}>{(state) => <World state={state} />}</Gate>
-        </main>
+        </BattleScreen>
       </IonContent>
     </IonPage>
   )
@@ -52,8 +55,10 @@ function World({ state }: { state: PetState }) {
   const saved = useWorldStore((s) => s.spot)
   const setSaved = useWorldStore((s) => s.setSpot)
   const [spot, setSpot] = useState<Spot>(() => validSpot(saved, state.level))
-  /** A closed way out, said until the next step. */
-  const [notice, setNotice] = useState<string | null>(null)
+  /** A closed way out or a wild monster, said until the next step. */
+  const [notice, setNotice] = useState<{ speaker: string; line: string } | null>(null)
+  /** Places and lands, as a list over the map. */
+  const [list, setList] = useState(false)
 
   const at = useRef(spot)
   const held = useRef<Dir | null>(null)
@@ -61,6 +66,9 @@ function World({ state }: { state: PetState }) {
   const timer = useRef(0)
   const level = useRef(state.level)
   level.current = state.level
+  const beaten = useRef(state.beaten)
+  beaten.current = state.beaten
+  const wild = useRef(0)
 
   // One step, then the next: the one held down, or the next one of a tapped walk.
   const go = useCallback((dir: Dir) => {
@@ -68,17 +76,28 @@ function World({ state }: { state: PetState }) {
     const turned = at.current.dir !== dir
     at.current = move.to
     setSpot(move.to)
-    setNotice(move.type === 'closed' ? `${landInfo(move.land).name} opens at level ${landInfo(move.land).from}.` : null)
+    setNotice(move.type === 'closed' ? { speaker: 'Closed', line: `${landInfo(move.land).name} opens at level ${landInfo(move.land).from}.` } : null)
     if (move.type === 'walk') playSound('step')
     else if (move.type === 'travel') playSound('travel')
     else if (turned || move.type === 'closed') playSound('bump')
     if (move.type === 'travel') route.current = []
+    // Tall grass: now and then a monster already beaten here jumps out, for a rematch and a loot roll.
+    const foe = move.type === 'walk' && tileAt(move.to.land, move.to.x, move.to.y) === 'w' ? wildFoe(move.to.land, beaten.current, Math.random()) : null
+    if (foe) {
+      held.current = null
+      route.current = []
+      playSound('find')
+      setNotice({ speaker: 'Wild!', line: `A wild ${monsterById(foe)!.name} jumps out of the tall grass!` })
+      wild.current = window.setTimeout(() => history.push(`/pet/battle?fight=${foe}&wild=1`), 900)
+      timer.current = window.setTimeout(() => (timer.current = 0), 900)
+      return
+    }
     timer.current = window.setTimeout(() => {
       timer.current = 0
       const next = held.current ?? route.current.shift()
       if (next) go(next)
     }, STEP_MS)
-  }, [])
+  }, [history])
   const press = useCallback(
     (dir: Dir) => {
       held.current = dir
@@ -116,14 +135,17 @@ function World({ state }: { state: PetState }) {
       document.removeEventListener('visibilitychange', stop)
     }
   }, [here])
-  useEffect(() => () => clearTimeout(timer.current), [])
+  useEffect(() => () => {
+    clearTimeout(timer.current)
+    clearTimeout(wild.current)
+  }, [])
 
   const thing = facing(spot)
-  const says = thing ? talk(thing, facts, state.beaten, state.earned) : null
+  const says = thing ? talk(thing, facts, state.beaten, state.earned, state.bosses) : null
   const act = () => {
     if (!says?.action) return
     playSound('open')
-    history.push(says.action.href ?? `/pet/battle?fight=${says.action.fight}`)
+    history.push(says.action.href ?? (says.action.boss ? `/pet/battle?boss=${says.action.boss}` : `/pet/battle?fight=${says.action.fight}`))
   }
   const actRef = useRef(act)
   actRef.current = act
@@ -148,26 +170,44 @@ function World({ state }: { state: PetState }) {
     }
   }, [here, press, release])
 
+  useEffect(() => {
+    if (!list) return
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setList(false)
+    window.addEventListener('keydown', esc)
+    return () => window.removeEventListener('keydown', esc)
+  }, [list])
+
   const land = landInfo(spot.land)
   const name = state.name || 'Fico'
+  const leave = () => {
+    playSound('back')
+    if (history.length > 1) history.goBack()
+    else history.replace('/pet')
+  }
   return (
-    <div>
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h1 className="font-heading text-xl leading-tight text-foreground">{land.name}</h1>
-        <SoundButtons />
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      <div className="mb-2 flex shrink-0 items-center gap-2">
+        <button type="button" onClick={leave} className="game-outline h-11 shrink-0 bg-card px-3 text-sm font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+          <span aria-hidden="true">◀{'\uFE0E'} </span>Leave
+        </button>
+        <h1 className="min-w-0 flex-1 truncate font-heading text-xl leading-tight text-foreground">{land.name}</h1>
+        <button type="button" aria-expanded={list} onClick={() => setList(!list)} className={cn('h-11 shrink-0 border-2 border-(--ink) px-3 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary', list ? 'bg-primary text-primary-foreground' : 'bg-card text-foreground')}>
+          Places
+        </button>
+        <SoundButtons className="max-sm:hidden" />
       </div>
 
       <Scene key={spot.land} spot={spot} state={state} facts={facts} onTile={walkTo} />
 
       {/* One height for every line, so the buttons below stay under the thumb. */}
       <TextBox
-        key={notice ?? thing?.id ?? 'idle'}
-        speaker={notice ? 'Closed' : says?.title}
-        pages={[notice ?? says?.line ?? `${name} looks around. Walk up to something.`]}
-        className="mt-3 min-h-[6.75rem]"
+        key={notice?.line ?? thing?.id ?? 'idle'}
+        speaker={notice ? notice.speaker : says?.title}
+        pages={[notice?.line ?? says?.line ?? `${name} looks around. Walk up to something.`]}
+        className="mt-3 min-h-[6.75rem] shrink-0"
       />
 
-      <div className="mt-3 flex items-center justify-between gap-4">
+      <div className="mt-3 flex shrink-0 items-center justify-between gap-4">
         <Pad onPress={press} onRelease={release} />
         <div className="grid min-w-0 flex-1 justify-items-center gap-2">
           <button type="button" onClick={act} disabled={!says?.action} className="h-14 w-full max-w-60 truncate bg-primary px-3 text-base font-semibold text-primary-foreground disabled:opacity-40">
@@ -178,28 +218,33 @@ function World({ state }: { state: PetState }) {
         </div>
       </div>
 
-      <h2 className="mt-8 px-1 font-heading text-lg text-foreground">Places</h2>
-      <ul className="mt-2 grid gap-2 sm:grid-cols-2">
-        {(Object.keys(PLACES) as PlaceId[]).map((id) => (
-          <li key={id}>
-            <Link to={PLACES[id].href} className="flex min-h-14 flex-col justify-center border border-border bg-card px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary rounded-2xl">
-              <span className="text-sm font-semibold text-foreground">
-                {PLACES[id].name} <span className="font-normal text-muted-foreground">· {PLACES[id].page}</span>
-              </span>
-              <span className="text-xs text-muted-foreground">{PLACES[id].line(facts)}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-      <h2 className="mt-6 px-1 font-heading text-lg text-foreground">Lands</h2>
-      <ul className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {LANDS.map((l) => (
-          <li key={l.id} className={cn('border border-border px-3 py-2 text-sm rounded-2xl', isOpen(l.id, state.level) ? 'bg-card text-foreground' : 'bg-secondary text-muted-foreground')}>
-            <span className="block font-semibold">{l.name}</span>
-            <span className="text-xs text-muted-foreground">{l.id === spot.land ? `${name} is here` : isOpen(l.id, state.level) ? 'Open' : `Opens at level ${l.from}`}</span>
-          </li>
-        ))}
-      </ul>
+      {list && (
+        <section aria-label="Places and lands" className="absolute inset-x-0 bottom-0 top-14 z-10 overflow-y-auto overscroll-contain border-2 border-(--ink) bg-background p-3">
+          <SoundButtons className="mb-3 sm:hidden" />
+          <h2 className="px-1 font-heading text-lg text-foreground">Places</h2>
+          <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+            {(Object.keys(PLACES) as PlaceId[]).map((id) => (
+              <li key={id}>
+                <Link to={PLACES[id].href} className="flex min-h-14 flex-col justify-center border border-border bg-card px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary rounded-2xl">
+                  <span className="text-sm font-semibold text-foreground">
+                    {PLACES[id].name} <span className="font-normal text-muted-foreground">· {PLACES[id].page}</span>
+                  </span>
+                  <span className="text-xs text-muted-foreground">{PLACES[id].line(facts)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <h2 className="mt-6 px-1 font-heading text-lg text-foreground">Lands</h2>
+          <ul className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {LANDS.map((l) => (
+              <li key={l.id} className={cn('border border-border px-3 py-2 text-sm rounded-2xl', isOpen(l.id, state.level) ? 'bg-card text-foreground' : 'bg-secondary text-muted-foreground')}>
+                <span className="block font-semibold">{l.name}</span>
+                <span className="text-xs text-muted-foreground">{l.id === spot.land ? `${name} is here` : isOpen(l.id, state.level) ? 'Open' : `Opens at level ${l.from}`}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   )
 }
@@ -226,17 +271,17 @@ function Scene({ spot, state, facts, onTile }: { spot: Spot; state: PetState; fa
     <div
       ref={view}
       role="img"
-      aria-label={`${landInfo(spot.land).name}. ${state.name || 'Fico'} is walking here. All the houses are listed under Places.`}
+      aria-label={`${landInfo(spot.land).name}. ${state.name || 'Fico'} is walking here. All the houses are listed under the Places button.`}
       onClick={(e) => {
         const r = e.currentTarget.getBoundingClientRect()
         onTile(Math.floor((e.clientX - r.left - e.currentTarget.clientLeft - cx) / TILE), Math.floor((e.clientY - r.top - e.currentTarget.clientTop - cy) / TILE))
       }}
-      className="relative h-[calc(var(--app-h,100dvh)-28rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] max-h-[32rem] min-h-52 cursor-pointer touch-manipulation overflow-hidden border-2 border-(--ink) bg-[#1B2A41]"
+      className="relative min-h-40 flex-1 cursor-pointer touch-manipulation overflow-hidden border-2 border-(--ink) bg-[#1B2A41]"
     >
       {size && (
         <div className={slide} style={{ position: 'absolute', width: W, height: H, transform: `translate(${Math.round(cx)}px, ${Math.round(cy)}px)`, transitionDuration: `${STEP_MS}ms` }}>
           <GroundLayer land={spot.land} />
-          <Things land={spot.land} facts={facts} beaten={state.beaten} earned={state.earned} />
+          <Things land={spot.land} facts={facts} beaten={state.beaten} earned={state.earned} bosses={state.bosses} />
           <div className={slide} style={{ position: 'absolute', zIndex: spot.y * 2 + 3, width: TILE, height: TILE, transform: `translate(${spot.x * TILE}px, ${spot.y * TILE}px)`, transitionDuration: `${STEP_MS}ms` }}>
             <div key={`${spot.x},${spot.y}`} className="world-hop absolute -left-2 bottom-0 h-20 w-16">
               <PixelPet piece={state.look} wear={state.drawn} spin={false} facing={TURN[spot.dir]} className="h-full w-full" />
@@ -248,19 +293,29 @@ function Scene({ spot, state, facts, onTile }: { spot: Spot; state: PetState; fa
   )
 }
 
-const Things = memo(function Things({ land, facts, beaten, earned }: { land: Spot['land']; facts: WorldFacts; beaten: string[]; earned: Set<string> }) {
+const Things = memo(function Things({ land, facts, beaten, earned, bosses }: { land: Spot['land']; facts: WorldFacts; beaten: string[]; earned: Set<string>; bosses: string[] }) {
   return (
     <>
       {THINGS.filter((t) => t.land === land).map((t) => (
         <div key={t.id} className="absolute flex items-end justify-center" style={{ left: t.x * TILE, top: t.y * TILE, width: t.w * TILE, height: t.h * TILE, zIndex: (t.y + t.h - 1) * 2 + 2 }}>
-          <ThingArt t={t} facts={facts} beaten={beaten} earned={earned} />
+          <ThingArt t={t} facts={facts} beaten={beaten} earned={earned} bosses={bosses} />
         </div>
       ))}
     </>
   )
 })
 
-function ThingArt({ t, facts, beaten, earned }: { t: Thing; facts: WorldFacts; beaten: string[]; earned: Set<string> }): ReactNode {
+function ThingArt({ t, facts, beaten, earned, bosses }: { t: Thing; facts: WorldFacts; beaten: string[]; earned: Set<string>; bosses: string[] }): ReactNode {
+  if (t.kind === 'boss') {
+    const s = bossState(bossById(t.id)!, beaten, new Set(bosses.map((id) => `boss:${id}`)))
+    return (
+      <span className="relative flex flex-col items-center">
+        {s === 'awake' && <span className="game-bob absolute -top-8 z-10 border-2 border-(--ink) bg-white px-1.5 font-heading text-base leading-tight text-[#B3261E]">!!</span>}
+        {s === 'asleep' && <span className="absolute -top-6 right-0 z-10 font-heading text-base leading-tight text-white [text-shadow:1px_1px_0_#0B1020]">z z</span>}
+        <MonsterSprite id={t.id} hidden={s === 'asleep'} className={cn('-mb-1 h-24 w-auto max-w-none', s === 'asleep' && 'opacity-70')} />
+      </span>
+    )
+  }
   if (t.kind === 'sign') return <SignSprite className="h-11 w-auto" />
   if (t.kind === 'trophy')
     return (
@@ -279,6 +334,7 @@ function ThingArt({ t, facts, beaten, earned }: { t: Thing; facts: WorldFacts; b
     )
   }
   const id = t.id as PlaceId
+  if (id === 'camp') return <CampSprite className="h-24 w-auto" />
   if (isHouse(id))
     return (
       <span className="relative">

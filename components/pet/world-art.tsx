@@ -142,3 +142,26 @@ export const isHouse = (id: PlaceId): id is House => id in ROOF
 
 const SIGNPOST = ['.pppppppppp.', 'pwwwwwwwwwwp', 'pwDDDDDDDwwp', 'pwwwwwwwwwwp', 'pwDDDDDwwwwp', 'pwwwwwwwwwwp', '.pppppppppp.', '.....dd.....', '.....dd.....', '.....dd.....', '....dddd....'].map((r) => [...r])
 export const SignSprite = ({ className }: { className?: string }) => <Sprite grid={SIGNPOST} pal={PAL} className={className} />
+
+/** The Camp: a tent with a party flag and a campfire, where raids start. 32 x 30. */
+export function CampSprite({ className }: { className?: string }) {
+  const grid = useMemo(() => {
+    const g = blank(32, 30)
+    // Flag pole and flag.
+    for (let y = 0; y < 12; y++) put(g, 11, y, 'D')
+    for (let y = 0; y < 5; y++) for (let x = 12; x < 12 + 6 - y; x++) put(g, x, y, y === 0 || x === 11 + 6 - y ? 'R' : 'r')
+    // Tent: a triangle with a dark door.
+    for (let y = 8; y < 26; y++) {
+      const half = Math.floor((y - 8) * 0.85)
+      for (let x = 11 - half; x <= 11 + half; x++) put(g, x, y, x === 11 - half || x === 11 + half || y === 25 ? 'P' : x > 11 ? 'p' : 'o')
+    }
+    for (let y = 16; y < 25; y++) for (let x = 11 - Math.floor((y - 14) / 3); x <= 11 + Math.floor((y - 14) / 3); x++) put(g, x, y, 'D')
+    // Campfire: logs and flames.
+    for (let x = 22; x < 31; x++) put(g, x, 27, 'd')
+    for (let x = 23; x < 30; x++) put(g, x, 28, 'D')
+    const flame = ['...o...', '..ooo..', '..oyo..', '.oyyyo.', '.oyxyo.', 'ooyxyoo', '.ooyoo.']
+    flame.forEach((row, y) => [...row].forEach((c, x) => c !== '.' && put(g, 23 + x, 20 + y, c)))
+    return g
+  }, [])
+  return <Sprite grid={grid} pal={PAL} className={className} />
+}

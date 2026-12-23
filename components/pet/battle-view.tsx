@@ -29,8 +29,12 @@ interface BattleViewProps {
   hand: string[]
   state: PetState
   loggedToday: boolean
-  /** Called once, when a win has played out (or the screen closes first). Returns nothing to show. */
-  onWin: () => void
+  /** Called once, when a win has played out (or the screen closes first). May return a line to show, such as loot found. */
+  onWin: () => string | void
+  /** What a win pays, when it isn't a monster's (a boss). */
+  prizeXp?: number
+  /** A raid round: the battle ends after this many turns, and onRound gets the damage dealt. */
+  round?: { turns: number; onRound: (damage: number) => void }
   onAgain: () => void
   onLeave: () => void
   /** Called once when the pet loses (friend battles keep a score). */
@@ -39,21 +43,24 @@ interface BattleViewProps {
   rival?: { art: ReactNode; prizeXp: number; intro: string; lost: string }
 }
 
-export function BattleView({ monster, hand, state, loggedToday, onWin, onAgain, onLeave, onLose, rival }: BattleViewProps) {
+export function BattleView({ monster, hand, state, loggedToday, onWin, onAgain, onLeave, onLose, rival, prizeXp, round }: BattleViewProps) {
   const name = state.name || 'Fico'
   const [battle, setBattle] = useState(() => startBattle(monster, hand, state.level, loggedToday))
   const [steps, setSteps] = useState<Step[]>([])
   const [at, setAt] = useState(0)
   // What the win is worth is read at the start: once it is saved, the state says "already counted".
   const [prize] = useState(() => ({
-    xp: rival ? rival.prizeXp : (state.beaten.includes(monster.id) ? 0 : XP_PER_MONSTER) + (state.wonToday || !state.dayCounted ? 0 : XP_PER_WIN_DAY),
-    card: rival || state.beaten.includes(monster.id) ? null : (CARDS.find((c) => c.monster === monster.id) ?? null),
+    xp: rival ? rival.prizeXp : (prizeXp ?? (state.beaten.includes(monster.id) ? 0 : XP_PER_MONSTER)) + (state.wonToday || !state.dayCounted ? 0 : XP_PER_WIN_DAY),
+    card: rival || round || state.beaten.includes(monster.id) ? null : (CARDS.find((c) => c.monster === monster.id) ?? null),
   }))
   const [sky] = useState(() => skyFor(new Date().getHours()))
 
+  const [turns, setTurns] = useState(0)
+  const [found, setFound] = useState<string | null>(null)
   const playing = at < steps.length
   const step = playing ? steps[at] : steps.at(-1)
-  const over = !playing && battle.result !== 'on'
+  const roundUp = !!round && turns >= round.turns
+  const over = !playing && (battle.result !== 'on' || roundUp)
   const hp = step?.hp ?? battle.hp
   const foeHp = step?.foeHp ?? battle.foeHp
   const act = playing ? step?.act : undefined
@@ -76,14 +83,23 @@ export function BattleView({ monster, hand, state, loggedToday, onWin, onAgain, 
   }, [over, battle.result, rival])
 
   // Saved after the last line, so a level-up scene doesn't cut in. Leaving early still counts the win.
-  const win = useRef<(() => void) | null>(null)
+  const win = useRef<(() => string | void) | null>(null)
   useEffect(() => {
     if (over && win.current) {
-      win.current()
+      const line = win.current()
       win.current = null
+      if (line) setFound(line)
     }
   }, [over])
-  useEffect(() => () => win.current?.(), [])
+  // A raid round sends its damage once, when it is over (a lost round still counts what was dealt).
+  const sent = useRef(false)
+  useEffect(() => {
+    if (over && round && !sent.current) {
+      sent.current = true
+      round.onRound(monster.hp - battle.foeHp)
+    }
+  }, [over, round, monster.hp, battle.foeHp])
+  useEffect(() => () => void win.current?.(), [])
   const lost = useRef(false)
   useEffect(() => {
     if (over && battle.result === 'lost' && !lost.current) {
@@ -93,19 +109,22 @@ export function BattleView({ monster, hand, state, loggedToday, onWin, onAgain, 
   }, [over, battle.result, onLose])
 
   const play = (id: string) => {
-    if (playing || battle.result !== 'on') return
+    if (playing || battle.result !== 'on' || roundUp) return
     const turn = playTurn(battle, id, name, Math.random, monster)
     if (!turn.steps.length) return
     playSound('card')
     if (turn.battle.result === 'won') win.current = onWin
     setBattle(turn.battle)
+    setTurns((n) => n + 1)
     setSteps(turn.steps)
     setAt(0)
   }
 
   const text = over
-    ? battle.result === 'won'
-      ? `${name} won!${prize.xp ? ` +${prize.xp} XP.` : ''}${prize.card ? ` ${monster.name} dropped a card.` : ''}`
+    ? round
+      ? `Round over! ${name} dealt ${monster.hp - battle.foeHp} damage to ${monster.name}.`
+      : battle.result === 'won'
+      ? `${name} won!${prize.xp ? ` +${prize.xp} XP.` : ''}${prize.card ? ` ${monster.name} dropped a card.` : ''}${found ? ` ${found}` : ''}`
       : rival
         ? rival.lost
         : `${name} is resting. ${monster.name}\u2019s weak spot is ${KIND_NAME[monster.weak]} cards.`
@@ -165,10 +184,10 @@ export function BattleView({ monster, hand, state, loggedToday, onWin, onAgain, 
               <BookCard card={prize.card} owned inHand={false} onToggle={onLeave} />
             </div>
           )}
-          <button type="button" autoFocus onClick={battle.result === 'won' ? onLeave : onAgain} className="h-12 w-full bg-primary text-base font-semibold text-primary-foreground">
-            {battle.result === 'won' ? 'Continue' : 'Try again'}
+          <button type="button" autoFocus onClick={battle.result === 'won' || round ? onLeave : onAgain} className="h-12 w-full bg-primary text-base font-semibold text-primary-foreground">
+            {battle.result === 'won' || round ? 'Continue' : 'Try again'}
           </button>
-          {battle.result === 'lost' && (
+          {battle.result === 'lost' && !round && (
             <button type="button" onClick={onLeave} className="mt-2 h-11 w-full text-sm font-semibold text-muted-foreground hover:text-foreground">
               Change cards
             </button>

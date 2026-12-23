@@ -1025,3 +1025,21 @@ html.theme-instant *::after {
    its "Name me" link flips the other way to keep 4.5:1. */
 .pet-bubble-cta { color: #7CC4FF; }
 .dark .pet-bubble-cta { color: #0066CC; }
+
+/* iPhone zooms the page in whenever a text box under 16px gets focus, and it stays zoomed after.
+   On touch screens every text box is 16px; boxes that are already larger (amounts) keep their size.
+   Unlayered on purpose, so it wins over size utilities such as text-sm. Pinch zoom is left on. */
+@media (pointer: coarse) {
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color'], [type='button'], [type='submit'], [type='reset'], [type='image']),
+  textarea,
+  select,
+  [contenteditable]:not([contenteditable='false']) {
+    &:not(
+        [class~='text-lg'], [class~='text-xl'], [class~='text-2xl'], [class~='text-3xl'], [class~='text-4xl'],
+        [class~='text-5xl'], [class~='text-6xl'], [class~='text-[16px]'], [class~='text-[17px]'],
+        [class~='text-[24px]'], [class~='text-[28px]'], [class~='text-[32px]'], [class~='text-[34px]']
+      ) {
+      font-size: 16px;
+    }
+  }
+}
