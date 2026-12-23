@@ -48,6 +48,7 @@ import TogetherPage from '@/ionic-pages/TogetherPage';
 import LiveBattlePage from '@/ionic-pages/LiveBattlePage';
 import TeamBattlePage from '@/ionic-pages/TeamBattlePage';
 import RaidsPage from '@/ionic-pages/RaidsPage';
+import WorldBossPage from '@/ionic-pages/WorldBossPage';
 import FriendChatPage from '@/ionic-pages/FriendChatPage';
 import RanksPage from '@/ionic-pages/RanksPage';
 import TalentsPage from '@/ionic-pages/TalentsPage';
@@ -112,6 +113,7 @@ const GuardedTogether = withAuth(TogetherPage);
 const GuardedLiveBattle = withAuth(LiveBattlePage);
 const GuardedTeamBattle = withAuth(TeamBattlePage);
 const GuardedRaids = withAuth(RaidsPage);
+const GuardedWorldBoss = withAuth(WorldBossPage);
 const GuardedFriendChat = withAuth(FriendChatPage);
 const GuardedRanks = withAuth(RanksPage);
 const GuardedTalents = withAuth(TalentsPage);
@@ -203,6 +205,7 @@ function AppShellInner() {
           <Route exact path="/pet/live" component={GuardedLiveBattle} />
           <Route exact path="/pet/team" component={GuardedTeamBattle} />
           <Route exact path="/pet/raids" component={GuardedRaids} />
+          <Route exact path="/pet/world-boss" component={GuardedWorldBoss} />
           <Route exact path="/pet/chat" component={GuardedFriendChat} />
           <Route exact path="/pet/ranks" component={GuardedRanks} />
           <Route exact path="/talents" component={GuardedTalents} />

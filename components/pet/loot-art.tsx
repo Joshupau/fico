@@ -21,6 +21,9 @@ const ART: Record<string, string[]> = {
   box: ['............', '.xx......xx.', '.xox....xox.', '..xox..xox..', 'xxxxxxxxxxxx', 'xooooxxoooox', 'xooooxxoooox', 'xooooxxoooox', 'xooooxxoooox', 'xooooxxoooox', 'xxxxxxxxxxxx', '............'],
   fang: ['............', 'xxxxxxxxxxxx', 'xooooooooox.', '.xoooooooox.', '.xooooooox..', '..xoooooox..', '..xooooox...', '...xoooox...', '...xooox....', '....xoox....', '....xox.....', '.....x......'],
   tablet: ['...xxxxxx...', '..xooooooxx.', '.xoxxxxxxox.', '.xo......ox.', '.xo.xxxx.ox.', '.xo......ox.', '.xo.xxxx.ox.', '.xo......ox.', '.xo.xxx..ox.', '.xo......ox.', '.xxxxxxxxxx.', '............'],
+  gear: ['.....xx.....', '..x.xoox.x..', '.xoxooooxox.', '..xoxxxxox..', '.xox....xox.', 'xoox.xx.xoox', 'xoox.xx.xoox', '.xox....xox.', '..xoxxxxox..', '.xoxooooxox.', '..x.xoox.x..', '.....xx.....'],
+  'hydra-tooth': ['............', '.xxxxxxxxxx.', '.xooooooooox', '..xooooooox.', '..xoooooox..', '...xooooox..', '...xoooox...', '....xooox...', '....xoox....', '.....xox....', '.....xx.....', '............'],
+  ink: ['.....xx.....', '....xoox....', '....xoox....', '...xoooox...', '..xoooooox..', '.xoooooooox.', '.xooxxxooox.', 'xooox..xooox', 'xoox....xoox', '.xoox..xoox.', '..xxooooxx..', '....xxxx....'],
   crest: ['.xxxxxxxxxx.', 'xooooooooox.', 'xoxxxxxxxxox', 'xox.x..x.xox', 'xox.xxxx.xox', 'xox..xx..xox', '.xox....xox.', '.xoox..xoox.', '..xoxxxxox..', '...xooooox..', '....xoox....', '.....xx.....'],
 }
 
@@ -30,6 +33,7 @@ export const RARITY: Record<Rarity, { name: string; fill: string; shine: string 
   rare: { name: 'Rare', fill: '#1F6FA8', shine: '#8FD0FA' },
   boss: { name: 'Boss', fill: '#7F4BD8', shine: '#D5C2FF' },
   raid: { name: 'Raid', fill: '#C98A1E', shine: '#FFE08A' },
+  world: { name: 'World', fill: '#B3261E', shine: '#FFB0A8' },
 }
 
 export function LootArt({ loot, hidden, className }: { loot: Loot; /** Not found yet: a dark shape. */ hidden?: boolean; className?: string }) {

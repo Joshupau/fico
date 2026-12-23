@@ -23,7 +23,7 @@ const row: PetRow = { id: 'p', name: '', wearing: ['color:clay'], earned: {}, le
 check('a boss color is locked until the boss is beaten', evaluate(row, NO_FACTS, '2026-12-23').color === 'blue' && !ownsColor('clay', {}) && colorLock('clay') === 'Beat a boss' && colorLock('blue') === null)
 const after = evaluate({ ...row, earned: { 'boss:golem': '2026-12-23' } }, NO_FACTS, '2026-12-23')
 check('beating it gives the color and boss XP', after.color === 'clay' && after.xp === XP_PER_BOSS && after.bosses.join() === 'golem' && after.colors.includes('clay'))
-check('every found color has a source', PET_COLORS.every((c) => !('from' in c) || c.from.startsWith('boss:') ? !('from' in c) || !!bossById(c.from.slice(5)) : RAID_COLORS.some((r) => `loot:${r}` === c.from)))
+check('every found color has a source', PET_COLORS.every((c) => !('from' in c) || c.from.startsWith('boss:') ? !('from' in c) || !!bossById(c.from.slice(5)) : [...RAID_COLORS, 'starlight'].some((r) => `loot:${r}` === c.from)))
 
 // Rage: below half HP the boss hits harder.
 const golem = BOSSES[0]
@@ -91,7 +91,7 @@ check('a round never takes more than 60% of a share', raidCounted(golem, 12, 999
 check('raid HP needs a few days of rounds', BOSSES.every((b) => b.raidHp > raidCap(b.level) * 0.6 && b.raidHp < raidCap(b.level) * 4))
 
 // --- loot ---------------------------------------------------------------------------------------------
-check('loot ids are unique and every source exists', new Set(LOOT.map((l) => l.id)).size === LOOT.length && LOOT.every((l) => l.from === 'raid' || MONSTERS.some((m) => m.id === l.from) || !!bossById(l.from)))
+check('loot ids are unique and every source exists', new Set(LOOT.map((l) => l.id)).size === LOOT.length && LOOT.every((l) => l.from === 'raid' || l.from === 'world' || MONSTERS.some((m) => m.id === l.from) || !!bossById(l.from)))
 check('every monster and boss carries something', [...MONSTERS, ...BOSSES].every((m) => LOOT.some((l) => l.from === m.id)))
 check('loot never adds power', LOOT.every((l) => !CARDS.some((c) => c.id === l.id)))
 const day = '2026-12-23'
