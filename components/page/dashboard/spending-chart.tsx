@@ -14,6 +14,7 @@ import {
   TooltipProps,
 } from 'recharts'
 import { useTransactionChartData } from '@/queries/user/transaction/transaction'
+import { useHiddenOnOpen } from '@/hooks/use-amount-reveal'
 import { useSettingsStore } from '@/store/settings-store'
 import { formatMoney } from '@/utils/formatter'
 import { describePeriod, getPeriodRange, isShiftablePeriod } from '@/queries/user/transaction/period-range'
@@ -74,6 +75,7 @@ function BlockColumn({ x = 0, y = 0, width = 0, height = 0, fill }: { x?: number
 export function SpendingChart({ period, walletId, offset = 0 }: ChartProps) {
   const { data: chartDataResponse, isLoading } = useTransactionChartData({ period, walletId, offset })
   const { currency } = useSettingsStore()
+  const hidden = useHiddenOnOpen()
   const [slice, setSlice] = useState<Slice | null>(null)
 
   const openPoint = (index: number | undefined) => {
@@ -147,7 +149,7 @@ export function SpendingChart({ period, walletId, offset = 0 }: ChartProps) {
                 axisLine={false}
                 tickLine={false}
                 width={40}
-                tickFormatter={(v) => new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(Number(v) || 0)}
+                tickFormatter={(v) => hidden ? '••' : new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(Number(v) || 0)}
               />
               <Tooltip content={<CustomTooltip />} />
               <Bar dataKey="Income" fill="var(--hp-high)" stroke="var(--ink)" strokeWidth={1} shape={<BlockColumn />} isAnimationActive={false} />
@@ -165,6 +167,7 @@ export function SpendingChart({ period, walletId, offset = 0 }: ChartProps) {
 export function PeriodSummaryCard({ period, walletId, offset = 0 }: ChartProps) {
   const { data: chartDataResponse, isLoading } = useTransactionChartData({ period, walletId, offset })
   const { currency } = useSettingsStore()
+  const hidden = useHiddenOnOpen()
 
   const totals = useMemo(() => {
     const raw = chartDataResponse?.data
@@ -196,7 +199,7 @@ export function PeriodSummaryCard({ period, walletId, offset = 0 }: ChartProps) 
             <div className={`flex items-center gap-2 ${isPositive ? 'text-success' : 'text-destructive'}`}>
               {isPositive ? <TrendingUp className="w-5 h-5" /> : <TrendingDown className="w-5 h-5" />}
               <span className="truncate text-3xl leading-none tabular-nums">
-                {`${isPositive ? '+' : ''}${formatMoney(Math.abs(net), currency, false)}`}
+                {`${isPositive ? '+' : ''}${formatMoney(Math.abs(net), currency, hidden)}`}
               </span>
             </div>
           </div>
@@ -208,7 +211,7 @@ export function PeriodSummaryCard({ period, walletId, offset = 0 }: ChartProps) 
                 <TrendingUp className="w-3.5 h-3.5 text-success" />
                 Income
               </span>
-              <span className="font-semibold text-success">{formatMoney(totals.income, currency, false)}</span>
+              <span className="font-semibold text-success">{formatMoney(totals.income, currency, hidden)}</span>
             </div>
             <div className="h-1.5 bg-secondary rounded-full overflow-hidden">
               <div
@@ -225,7 +228,7 @@ export function PeriodSummaryCard({ period, walletId, offset = 0 }: ChartProps) 
                 <TrendingDown className="w-3.5 h-3.5 text-destructive" />
                 Expenses
               </span>
-              <span className="font-semibold text-destructive">{formatMoney(totals.expenses, currency, false)}</span>
+              <span className="font-semibold text-destructive">{formatMoney(totals.expenses, currency, hidden)}</span>
             </div>
             <div className="h-1.5 bg-secondary rounded-full overflow-hidden">
               <div
@@ -243,7 +246,7 @@ export function PeriodSummaryCard({ period, walletId, offset = 0 }: ChartProps) 
                   <ArrowLeftRight className="w-3.5 h-3.5 text-accent" />
                   Transfers
                 </span>
-                <span className="font-semibold text-accent">{formatMoney(totals.transfers, currency, false)}</span>
+                <span className="font-semibold text-accent">{formatMoney(totals.transfers, currency, hidden)}</span>
               </div>
             </div>
           )}

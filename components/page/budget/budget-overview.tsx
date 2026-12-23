@@ -1,5 +1,6 @@
 'use client'
 
+import { useHiddenOnOpen } from '@/hooks/use-amount-reveal'
 import { formatMoney } from '@/utils/formatter'
 import { Wallet, TrendingUp, AlertCircle, PieChart, Info } from '@/components/ui/icons'
 import { Progress } from '@/components/ui/progress'
@@ -32,8 +33,9 @@ export function BudgetOverview({
 }: BudgetOverviewProps) {
   const percentageSpent = totalBudgeted > 0 ? (totalSpent / totalBudgeted) * 100 : 0
   
+  const hidden = useHiddenOnOpen()
   const formatValue = (val: number) => {
-    return formatMoney(val, currency, false)
+    return formatMoney(val, currency, hidden)
   }
 
   if (loading) {
@@ -93,7 +95,7 @@ export function BudgetOverview({
             </div>
             
             {message && (
-              <Badge variant="outline" className={`py-1.5 px-3 rounded-lg border-none shadow-sm flex items-center gap-2 w-fit ${
+              <Badge variant="outline" className={`py-1.5 px-3 rounded-lg border-none shadow-sm flex items-center justify-start gap-2 w-full sm:w-fit whitespace-normal text-left ${
                 percentageSpent > 100 ? 'bg-destructive/10 text-destructive' : 'bg-success/10 text-success'
               }`}>
                 <Info className="w-4 h-4 shrink-0" />

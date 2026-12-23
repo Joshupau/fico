@@ -177,7 +177,7 @@ export function ProfilePageContent() {
         </div>
       </section>
 
-      <Card className="border-border/70 bg-card/90 shadow-ios backdrop-blur-sm">
+      <Card className="rounded-3xl border-border bg-card shadow-ios">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-lg">
             <IdCard className="size-4" />
@@ -196,7 +196,7 @@ export function ProfilePageContent() {
         </CardContent>
       </Card>
 
-      <Card className="border-border/70 bg-card/90 shadow-ios backdrop-blur-sm">
+      <Card className="rounded-3xl border-border bg-card shadow-ios">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-lg">
             <UserIcon className="size-4" />
@@ -214,7 +214,7 @@ export function ProfilePageContent() {
         </CardContent>
       </Card>
 
-      <Card className="border-border/70 bg-card/90 shadow-ios backdrop-blur-sm">
+      <Card className="rounded-3xl border-border bg-card shadow-ios">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-lg">
             <Mail className="size-4" />
@@ -229,7 +229,7 @@ export function ProfilePageContent() {
         </CardContent>
       </Card>
 
-      <Card className="border-border/70 bg-card/90 shadow-ios backdrop-blur-sm">
+      <Card className="rounded-3xl border-border bg-card shadow-ios">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-lg">
             <KeyRound className="size-4" />
@@ -264,7 +264,7 @@ export function ProfilePageContent() {
         </CardContent>
       </Card>
 
-      <Card className="border-border/70 bg-card/90 shadow-ios backdrop-blur-sm">
+      <Card className="rounded-3xl border-border bg-card shadow-ios">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-lg">
             <Shield className="size-4" />
