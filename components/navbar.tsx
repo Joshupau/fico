@@ -80,7 +80,7 @@ export default function DNavbar() {
   return (
     <>
       {/* Mobile: minimal title bar (nav lives in the bottom tab bar) */}
-      <header className="ios-blur safe-top sticky top-0 z-40 border-b-2 border-(--ink) lg:hidden">
+      <header className="top-bar safe-top sticky top-0 z-40 border-b-2 border-(--ink) lg:hidden">
         <div className="flex h-14 items-center justify-between gap-3 px-4">
           <div className="flex items-center gap-2.5 min-w-0">
             {showBack ? (
@@ -118,7 +118,7 @@ export default function DNavbar() {
       <AccountSheet open={accountOpen} onOpenChange={setAccountOpen} />
 
       {/* Desktop: full horizontal nav */}
-      <header className="ios-blur sticky top-0 z-40 border-b-2 border-(--ink) hidden lg:block">
+      <header className="top-bar sticky top-0 z-40 border-b-2 border-(--ink) hidden lg:block">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16 gap-3">
             {/* Logo / brand */}

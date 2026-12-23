@@ -8,7 +8,7 @@ import { useState, type ReactNode } from 'react'
 import { IonContent, IonPage } from '@ionic/react'
 import { Link } from 'react-router-dom'
 import { format, subDays } from 'date-fns'
-import { ChevronRight, Map as MapIcon, Shirt } from '@/components/ui/icons'
+import { ChevronRight, Map as MapIcon, Pause, RotateCw, Shirt } from '@/components/ui/icons'
 import { EmptyState } from '@/components/peacock-mascot'
 import { BadgeCase } from '@/components/pet/badge-case'
 import { PixelIcon } from '@/components/pet/pixel-icons'
@@ -19,6 +19,7 @@ import { LevelBar, NameDialog, NameTag, StreakChip } from '@/components/pet/pet-
 import { Skeleton } from '@/components/ui/skeleton'
 import { celebrate } from '@/store/celebration-store'
 import { GREW, usePetGame, type PetGame } from '@/hooks/use-pet-game'
+import { usePetSpinStore } from '@/store/pet-spin-store'
 import { useSavePet } from '@/queries/user/pet/pet'
 import { LANDS, landAt, type Land } from '@/utils/page-scenes'
 import { cn } from '@/lib/utils'
@@ -74,12 +75,23 @@ const linkButton =
 /** The pet as a picture, with the name above it. */
 function Stage({ state, onName, height = 'h-56', children }: { state: PetState; onName: () => void; height?: string; children?: ReactNode }) {
   const label = `${state.name || 'Fico'}, a ${LOOK_NAME[state.look].toLowerCase()}${state.wearing.length ? ` wearing ${state.wearing.map((id) => CLOTHES.find((c) => c.id === id)?.name.toLowerCase()).join(', ')}` : ''}. Drag or use the arrow keys to turn.`
+  const { spin, setSpin } = usePetSpinStore()
   return (
     <div className="relative">
       <div className="flex justify-center pt-1">
         <NameTag state={state} onOpen={onName} />
       </div>
-      <PixelPet piece={state.look} wear={state.drawn} turnable label={label} className={cn('mt-2 w-full', height)} />
+      <PixelPet piece={state.look} wear={state.drawn} spin={spin} turnable label={label} className={cn('mt-2 w-full', height)} />
+      {/* With reduced motion the pet never turns on its own, so there is nothing to stop. */}
+      <button
+        type="button"
+        onClick={() => setSpin(!spin)}
+        className="absolute bottom-0 left-0 inline-flex h-11 items-center gap-1.5 border-2 border-(--ink) bg-card px-3 text-xs font-semibold text-foreground transition-transform duration-(--dur-press) active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:hidden"
+      >
+        {spin ? <Pause className="h-3.5 w-3.5" /> : <RotateCw className="h-3.5 w-3.5" />}
+        {spin ? 'Stop' : 'Spin'}
+        <span className="sr-only"> the pet</span>
+      </button>
       {children}
     </div>
   )

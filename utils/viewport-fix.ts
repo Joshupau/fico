@@ -92,7 +92,18 @@ function installAppHeight(): () => void {
     return () => {}
   }
 
+  // Icons added since the status bar style became 'default' start below the status bar: the top inset
+  // is 0 and the layout height is already right, so screen.height would push the tab bar off screen.
+  const probe = document.createElement('div')
+  probe.style.cssText = 'position:fixed;top:0;left:0;width:0;height:env(safe-area-inset-top);visibility:hidden;pointer-events:none'
+  document.body.appendChild(probe)
+
   const apply = () => {
+    if (probe.offsetHeight === 0) {
+      root.removeAttribute('data-app-h')
+      root.style.removeProperty('--app-h')
+      return
+    }
     // iOS reports screen.width/height in portrait terms even when rotated.
     const portrait = window.innerHeight >= window.innerWidth
     const long = Math.max(screen.width, screen.height)
@@ -112,13 +123,14 @@ function installAppHeight(): () => void {
     if (document.visibilityState === 'visible') applyAfterResume()
   }
 
-  apply()
+  applyAfterResume()
   window.addEventListener('resize', apply)
   window.addEventListener('orientationchange', applyAfterResume)
   window.addEventListener('pageshow', applyAfterResume)
   window.addEventListener('focus', applyAfterResume)
   document.addEventListener('visibilitychange', onVisibility)
   return () => {
+    probe.remove()
     timers.forEach(clearTimeout)
     window.removeEventListener('resize', apply)
     window.removeEventListener('orientationchange', applyAfterResume)

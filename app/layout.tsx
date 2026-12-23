@@ -41,7 +41,9 @@ export const metadata: Metadata = {
   },
   appleWebApp: {
     capable: true,
-    statusBarStyle: 'black-translucent',
+    // Not 'black-translucent': iOS 26+ blurs the top of apps that run under the status bar.
+    // iOS keeps the value from when the icon was added, so older icons still run under it.
+    statusBarStyle: 'default',
     title: 'Fico',
   },
   other: {
