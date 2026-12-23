@@ -10,7 +10,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
 import { PixelPet } from '@/components/pet/pixel-pet'
 import { CHALLENGE_SECONDS, incomingChallenges, myId, onChallenge, respond, type LiveMatch } from '@/queries/user/friends/live'
-import { CHAT_SUMMARY_KEY, useChatLive, useChatSummary, type ChatMessage, type ChatSummary } from '@/queries/user/friends/chat'
+import { CHAT_SUMMARY_KEY, useAppPresence, useChatLive, useChatSummary, type ChatMessage, type ChatSummary } from '@/queries/user/friends/chat'
 import { FRIENDS_KEY, type Friend } from '@/queries/user/friends/friends'
 import { playSound } from '@/lib/sound'
 
@@ -54,6 +54,7 @@ export function ChallengeListener() {
     [history, queryClient]
   )
   useChatLive(onMessage)
+  useAppPresence()
 
   const check = useCallback(() => {
     incomingChallenges().then((list) => {
