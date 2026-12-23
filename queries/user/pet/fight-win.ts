@@ -7,6 +7,7 @@ import toast from 'react-hot-toast'
 import { PET_KEY, savePet } from '@/queries/user/pet/pet'
 import { monsterById, winRewards } from '@/utils/battle'
 import { bossById, bossRewards } from '@/utils/bosses'
+import { DAILY_ID, dailyRewards } from '@/utils/daily-foe'
 import { dropLine, rollDrop } from '@/utils/loot'
 import { PET_COLORS, type PetRow, type PetState } from '@/utils/pet'
 
@@ -20,6 +21,12 @@ const today = () => format(new Date(), 'yyyy-MM-dd')
 export function saveFightWin(queryClient: QueryClient, state: PetState, id: string, helped = false): string | void {
   const pet = queryClient.getQueryData<PetRow | null>(PET_KEY)
   if (!pet) return
+  // The monster of the day: the day's daily win and battle win, no loot (it is not a monster of a land).
+  if (id === DAILY_ID) {
+    const patch = dailyRewards(pet.earned, today())
+    if (Object.keys(patch).length) savePet(queryClient, { earned: { ...pet.earned, ...patch } }).catch(() => toast.error('Could not save the win. Check your connection and try again.'))
+    return
+  }
   const b = bossById(id)
   const firstBoss = !!b && !helped && !(`boss:${id}` in pet.earned)
   const day = `win:${today()}`

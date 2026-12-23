@@ -5,6 +5,7 @@
 
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { IonContent, IonPage } from '@ionic/react'
+import { format } from 'date-fns'
 import toast from 'react-hot-toast'
 import { Link, useHistory, useLocation } from 'react-router-dom'
 import { BattleScreen } from '@/components/pet/battle-screen'
@@ -28,6 +29,7 @@ import { useBattleHand } from '@/store/battle-store'
 import { useWorldStore } from '@/store/world-store'
 import { monsterById, monsterState, validHand } from '@/utils/battle'
 import { bossById, bossState } from '@/utils/bosses'
+import { dailyFoe, dailyState, dailyTalk, type DailyState } from '@/utils/daily-foe'
 import { LANDS } from '@/utils/page-scenes'
 import { nestStage } from '@/utils/pet-scene'
 import type { PetState } from '@/utils/pet'
@@ -167,7 +169,9 @@ function World({ state }: { state: PetState }) {
   }, [])
 
   const thing = facing(spot)
-  const says = thing ? talk(thing, facts, state.beaten, state.earned, state.bosses) : null
+  const daily = dailyFoe(format(new Date(), 'yyyy-MM-dd'), state.level)
+  const dailyNow = dailyState(state.dayCounted, state.dailyToday)
+  const says = thing?.kind === 'daily' ? dailyTalk(daily, dailyNow) : thing ? talk(thing, facts, state.beaten, state.earned, state.bosses) : null
   const act = () => {
     if (!says?.action || taken) return
     playSound('open')
@@ -411,7 +415,7 @@ function Scene({ spot, state, facts, onTile, others, parties, mySay }: { spot: S
       {size && (
         <div className={slide} style={{ position: 'absolute', width: W, height: H, transform: `translate(${Math.round(cx)}px, ${Math.round(cy)}px)`, transitionDuration: `${STEP_MS}ms` }}>
           <GroundLayer land={spot.land} />
-          <Things land={spot.land} facts={facts} beaten={state.beaten} earned={state.earned} bosses={state.bosses} parties={parties} />
+          <Things land={spot.land} facts={facts} beaten={state.beaten} earned={state.earned} bosses={state.bosses} parties={parties} dailySprite={dailyFoe(format(new Date(), 'yyyy-MM-dd'), state.level).monster.sprite!} dailyNow={dailyState(state.dayCounted, state.dailyToday)} />
           <WorldPlayers others={others} tile={TILE} stepMs={STEP_MS} turn={TURN} />
           <div className={slide} style={{ position: 'absolute', zIndex: spot.y * 2 + 3, width: TILE, height: TILE, transform: `translate(${spot.x * TILE}px, ${spot.y * TILE}px)`, transitionDuration: `${STEP_MS}ms` }}>
             <div key={`${spot.x},${spot.y}`} className="world-hop absolute -left-2 bottom-0 h-20 w-16">
@@ -429,12 +433,12 @@ function Scene({ spot, state, facts, onTile, others, parties, mySay }: { spot: S
   )
 }
 
-const Things = memo(function Things({ land, facts, beaten, earned, bosses, parties }: { land: Spot['land']; facts: WorldFacts; beaten: string[]; earned: Set<string>; bosses: string[]; parties: Look['parties'] }) {
+const Things = memo(function Things({ land, facts, beaten, earned, bosses, parties, dailySprite, dailyNow }: { land: Spot['land']; facts: WorldFacts; beaten: string[]; earned: Set<string>; bosses: string[]; parties: Look['parties']; dailySprite: string; dailyNow: DailyState }) {
   return (
     <>
       {THINGS.filter((t) => t.land === land).map((t) => (
         <div key={t.id} className="absolute flex items-end justify-center" style={{ left: t.x * TILE, top: t.y * TILE, width: t.w * TILE, height: t.h * TILE, zIndex: (t.y + t.h - 1) * 2 + 2 }}>
-          <ThingArt t={t} facts={facts} beaten={beaten} earned={earned} bosses={bosses} />
+          <ThingArt t={t} facts={facts} beaten={beaten} earned={earned} bosses={bosses} daily={{ sprite: dailySprite, state: dailyNow }} />
           {t.kind === 'boss' && parties.some((p) => p.boss === t.id) && (
             <span className="absolute left-1/2 top-full z-10 -translate-x-1/2 whitespace-nowrap border-2 border-[#0B1020] bg-[#F0A630] px-1.5 text-[11px] font-bold leading-4 text-[#0B1020]">Party {parties.find((p) => p.boss === t.id)!.count}/4</span>
           )}
@@ -444,7 +448,19 @@ const Things = memo(function Things({ land, facts, beaten, earned, bosses, parti
   )
 })
 
-function ThingArt({ t, facts, beaten, earned, bosses }: { t: Thing; facts: WorldFacts; beaten: string[]; earned: Set<string>; bosses: string[] }): ReactNode {
+/** Today's monster of the day: which look it wears and whether it is awake. */
+type DailyLook = { sprite: string; state: DailyState }
+
+function ThingArt({ t, facts, beaten, earned, bosses, daily }: { t: Thing; facts: WorldFacts; beaten: string[]; earned: Set<string>; bosses: string[]; daily: DailyLook }): ReactNode {
+  if (t.kind === 'daily')
+    return (
+      <span className="relative flex flex-col items-center">
+        {daily.state === 'awake' && <span className="game-bob absolute -top-7 z-10 border-2 border-(--ink) bg-[#F0A630] px-1.5 font-heading text-base leading-tight text-[#0B1020]">{'\u2605'}</span>}
+        {daily.state === 'asleep' && <span className="absolute -top-6 right-0 z-10 font-heading text-base leading-tight text-white [text-shadow:1px_1px_0_#0B1020]">z z</span>}
+        {daily.state === 'done' && <span className="absolute -top-6 z-10 border-2 border-(--ink) bg-white px-1 font-heading text-sm leading-tight text-success">{'\u2713'}</span>}
+        <MonsterSprite id={daily.sprite} label="Monster of the day" className={cn('h-16 w-auto max-w-none', daily.state === 'awake' ? 'drop-shadow-[0_0_5px_#F0A630]' : 'opacity-70')} />
+      </span>
+    )
   if (t.kind === 'boss') {
     const s = bossState(bossById(t.id)!, beaten, new Set(bosses.map((id) => `boss:${id}`)))
     return (

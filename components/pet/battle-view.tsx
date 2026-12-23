@@ -11,7 +11,7 @@ import { HpBar } from '@/components/pet/hp-bar'
 import { MonsterSprite } from '@/components/pet/monster-sprites'
 import { PixelPet } from '@/components/pet/pixel-pet'
 import { TextBox } from '@/components/pet/text-box'
-import { BRACE, CARDS, FLAP, INTENT_TEXT, KIND_NAME, cardById, outOfCards, playTurn, startBattle, type Intent, type Monster, type Step } from '@/utils/battle'
+import { BRACE, CARDS, FLAP, INTENT_TEXT, KIND_NAME, cardById, outOfCards, playTurn, startBattle, type BattleRules, type Intent, type Monster, type Step } from '@/utils/battle'
 import { XP_PER_MONSTER, XP_PER_WIN_DAY, type PetState } from '@/utils/pet'
 import { skyFor } from '@/utils/pet-scene'
 import { playSound, type SoundName } from '@/lib/sound'
@@ -45,14 +45,17 @@ interface BattleViewProps {
   onLose?: () => void
   /** A friend battle (utils/pvp.ts): the friend's pet in place of a monster sprite, and its own lines. */
   rival?: { art: ReactNode; prizeXp: number; intro: string; lost: string }
+  /** The monster of the day's twist (utils/daily-foe.ts), and the line that tells it. */
+  rules?: BattleRules
+  intro?: string
 }
 
-export function BattleView({ monster, hand, state, loggedToday, onWin, onAgain, onLeave, onLose, rival, prizeXp, round }: BattleViewProps) {
+export function BattleView({ monster, hand, state, loggedToday, onWin, onAgain, onLeave, onLose, rival, prizeXp, round, rules, intro }: BattleViewProps) {
   const name = state.name || 'Fico'
   // Solo fights show the foe's next move and use the tracker's talent perks. Friend battles stay even, and
   // a raid round is scored by the server, so neither reads moves.
   const [battle, setBattle] = useState(() =>
-    startBattle(monster, hand, state.level, loggedToday, rival ? {} : { telegraph: !round, fedHp: state.perks.fedHp, guard: state.perks.guard })
+    startBattle(monster, hand, state.level, loggedToday, rival ? {} : { telegraph: !round, fedHp: state.perks.fedHp, guard: state.perks.guard, rules })
   )
   const [steps, setSteps] = useState<Step[]>([])
   const [at, setAt] = useState(0)
@@ -128,6 +131,8 @@ export function BattleView({ monster, hand, state, loggedToday, onWin, onAgain, 
     setAt(0)
   }
 
+  // A foggy day keeps the foe's moves hidden, and so there is nothing to brace for.
+  const seen = !!battle.intents && !battle.rules?.hidden
   const text = over
     ? round
       ? `Round over! ${name} dealt ${monster.hp - battle.foeHp} damage to ${monster.name}.`
@@ -135,30 +140,37 @@ export function BattleView({ monster, hand, state, loggedToday, onWin, onAgain, 
       ? `${name} won!${prize.xp ? ` +${prize.xp} XP.` : ''}${prize.card ? ` ${monster.name} dropped a card.` : ''}${found ? ` ${found}` : ''}`
       : rival
         ? rival.lost
-        : `${name} is resting. ${monster.name}\u2019s weak spot is ${KIND_NAME[monster.weak]} cards.${battle.intents ? ' Brace when it winds up a big hit.' : ''}`
+        : battle.fled
+          ? `${monster.name} ran off. Hit its weak spot, ${KIND_NAME[monster.weak]} cards, to win faster.`
+          : `${name} is resting. ${monster.name}\u2019s weak spot is ${KIND_NAME[monster.weak]} cards.${seen ? ' Brace when it winds up a big hit.' : ''}`
     : playing && step
       ? step.text
       : steps.length
         ? `What will ${name} do?`
         : rival
           ? rival.intro
-          : `${monster.name} blocks the path!${battle.intents ? ' Its next move shows under its HP.' : ''} What will ${name} do?`
+          : intro
+            ? intro
+            : `${monster.name} blocks the path!${seen ? ' Its next move shows under its HP.' : ''} What will ${name} do?`
 
-  const moves = [...(outOfCards(battle) ? [FLAP] : hand.map((id) => cardById(id)!)), ...(battle.intents ? [BRACE] : [])]
-  const intents = battle.intents && !over && !playing ? battle.intents.slice(0, state.perks.reveal ? 2 : 1) : []
+  const moves = [...(outOfCards(battle) ? [FLAP] : hand.map((id) => cardById(id)!)), ...(seen ? [BRACE] : [])]
+  const intents = seen && !over && !playing ? battle.intents!.slice(0, state.perks.reveal ? 2 : 1) : []
   return (
     <BattleScreen label={`Battle with ${monster.name}`}>
       <div className="relative h-64 overflow-hidden border-2 border-(--ink)">
         <FieldArt sky={sky} />
         <div className="absolute inset-y-0 left-1/2 w-full max-w-[26rem] -translate-x-1/2">
           <div key={`foe-${at}-${steps.length}`} className={cn('absolute right-[6%] top-[13%] h-26', act === 'hit-foe' && 'bt-hit', act === 'hit-pet' && 'bt-lunge-left', foeGone && 'bt-gone')}>
-            {rival ? rival.art : <MonsterSprite id={monster.id} label={monster.name} className="h-full w-auto" />}
+            {rival ? rival.art : <MonsterSprite id={monster.sprite ?? monster.id} label={monster.name} className="h-full w-auto" />}
           </div>
           <div className="game-window absolute left-3 top-3 w-[46%] px-2.5 py-1.5">
             <p className="truncate font-heading text-base leading-tight text-foreground">{monster.name}</p>
             <HpBar pct={(foeHp / battle.foeMaxHp) * 100} className="mt-1" />
-            <p className="mt-0.5 text-right text-xs font-semibold tabular-nums text-foreground">
-              {foeHp}/{battle.foeMaxHp}
+            <p className="mt-0.5 flex justify-between gap-2 text-xs font-semibold tabular-nums text-foreground">
+              <span className="text-muted-foreground">{battle.turnsLeft !== undefined && battle.result === 'on' ? `${battle.turnsLeft} turns left` : ''}</span>
+              <span>
+                {foeHp}/{battle.foeMaxHp}
+              </span>
             </p>
             {intents.length > 0 && (
               <p className="mt-0.5 flex flex-wrap gap-x-1.5 text-xs font-semibold leading-tight" aria-label={`Next move: ${intents.map((i) => INTENT_TEXT[i]).join(', then ')}`}>
@@ -214,13 +226,13 @@ export function BattleView({ monster, hand, state, loggedToday, onWin, onAgain, 
         </div>
       ) : (
         <>
-          <div className={cn('mt-4 grid grid-cols-2 gap-3', battle.intents ? 'sm:grid-cols-5' : 'sm:grid-cols-4')} role="group" aria-label="Your cards">
+          <div className={cn('mt-4 grid grid-cols-2 gap-3', seen ? 'sm:grid-cols-5' : 'sm:grid-cols-4')} role="group" aria-label="Your cards">
             {moves.map((c) => (
               <MoveButton
                 key={c.id}
                 card={c}
                 left={c === FLAP || c === BRACE ? Infinity : battle.uses[c.id]}
-                note={c === BRACE ? (battle.intents?.[0] === 'heavy' ? 'Now!' : undefined) : !c.power ? undefined : c.kind === monster.weak ? 'Weak spot!' : c.kind === monster.tough ? 'It resists' : undefined}
+                note={c === BRACE ? (battle.intents?.[0] === 'heavy' ? 'Now!' : undefined) : !c.power ? undefined : c.kind === monster.weak ? 'Weak spot!' : c.kind === battle.rules?.boost ? 'Boosted!' : c.kind === monster.tough ? 'It resists' : undefined}
                 disabled={playing}
                 onPlay={() => play(c.id)}
                 className={c === BRACE ? (moves.length % 2 ? 'col-span-2 sm:col-span-1' : undefined) : undefined}
