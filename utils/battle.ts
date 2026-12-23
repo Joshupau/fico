@@ -1,0 +1,238 @@
+// Card battles: the pet and four cards against a monster, turn by turn. Pure rules, no I/O, so
+// scripts/test-battle.mts can play thousands of them. All names and monsters are Fico's own.
+//
+// The monsters are money habits (an impulse buy, a small fee), never the user's bills, debts or
+// spending: nothing here reads an amount. Cards come from what the user already does (levels,
+// achievements, trophies) and from the monsters beaten. Losing costs nothing.
+
+import { ACHIEVEMENTS, TROPHIES, type AchievementId, type TrophyId } from './pet'
+
+/** Every card and every monster's weak spot is one of these. */
+export type Kind = 'save' | 'plan' | 'calm'
+export const KIND_NAME: Record<Kind, string> = { save: 'Save', plan: 'Plan', calm: 'Calm' }
+
+export interface Card {
+  id: string
+  name: string
+  kind: Kind
+  /** How many times it can be played in one battle. */
+  uses: number
+  /** Damage of one hit. */
+  power?: number
+  hits?: number
+  /** Taken off the monster's next hit. */
+  block?: number
+  heal?: number
+  /** Makes the monster hit softer for the rest of the battle, by this much. */
+  soften?: number
+  start?: boolean
+  level?: number
+  ach?: AchievementId
+  trophy?: TrophyId
+  monster?: string
+}
+
+export interface Monster {
+  id: string
+  name: string
+  /** What habit it stands for, in one line. */
+  about: string
+  hp: number
+  /** Lowest and highest hit. */
+  hit: [number, number]
+  weak: Kind
+  tough: Kind
+  /** What it does, one of these each turn. */
+  moves: string[]
+  /** The level it is meant for, shown as a hint only. */
+  level: number
+}
+
+/** In the order they are met. Each one opens when the one before is beaten. */
+export const MONSTERS: Monster[] = [
+  { id: 'imp', name: 'Impulse Imp', about: 'Wants it now. Forgets it by Friday.', hp: 30, hit: [5, 8], weak: 'calm', tough: 'plan', moves: ['waves something shiny', 'yells "Add to cart!"'], level: 1 },
+  { id: 'flea', name: 'Fee Flea', about: 'Tiny bites, again and again.', hp: 44, hit: [6, 10], weak: 'save', tough: 'calm', moves: ['nibbles a small fee', 'hops on your transfer'], level: 2 },
+  { id: 'crab', name: 'Cart Crab', about: 'Carries a full cart and never checks out.', hp: 60, hit: [7, 12], weak: 'plan', tough: 'save', moves: ['adds one more thing', 'snaps up a flash sale'], level: 3 },
+  { id: 'snail', name: 'Subsnail', about: 'A forgotten subscription, slow and sticky.', hp: 76, hit: [8, 12], weak: 'plan', tough: 'calm', moves: ['renews by itself', 'leaves a sticky trail'], level: 4 },
+  { id: 'moth', name: 'Midnight Moth', about: 'Shops when everyone is asleep.', hp: 94, hit: [9, 14], weak: 'calm', tough: 'save', moves: ['flutters at the screen light', 'orders at 2 AM'], level: 5 },
+  { id: 'toad', name: 'Hype Toad', about: 'Everyone has one. Why don\u2019t you?', hp: 108, hit: [11, 16], weak: 'calm', tough: 'plan', moves: ['croaks about a trend', 'puffs up with hype'], level: 6 },
+  { id: 'fog', name: 'Forgetful Fog', about: 'Where did the money go? It won\u2019t say.', hp: 110, hit: [10, 14], weak: 'plan', tough: 'calm', moves: ['blurs your memory', 'hides a receipt'], level: 8 },
+  { id: 'dragon', name: 'Splurge Dragon', about: 'One big night, a whole month of pay.', hp: 136, hit: [12, 17], weak: 'save', tough: 'plan', moves: ['breathes a hot deal', 'roars "Treat yourself!"'], level: 10 },
+]
+export const monsterById = (id: string) => MONSTERS.find((m) => m.id === id)
+
+export const CARDS: Card[] = [
+  { id: 'peck', name: 'Quick Peck', kind: 'calm', power: 6, uses: 20, start: true },
+  { id: 'coin', name: 'Coin Flick', kind: 'save', power: 7, uses: 12, start: true },
+  { id: 'umbrella', name: 'Rainy-day Cover', kind: 'plan', power: 3, block: 7, uses: 8, start: true },
+  { id: 'merienda', name: 'Merienda', kind: 'calm', heal: 14, uses: 3, start: true },
+  { id: 'list', name: 'Shopping List', kind: 'plan', power: 8, uses: 10, level: 2 },
+  { id: 'piggy', name: 'Piggy Slam', kind: 'save', power: 11, uses: 6, level: 4 },
+  { id: 'gust', name: 'Feather Gust', kind: 'calm', power: 10, uses: 7, level: 5 },
+  { id: 'fanflash', name: 'Fan Flash', kind: 'calm', power: 5, soften: 2, uses: 4, level: 7 },
+  { id: 'fullfan', name: 'Full Fan', kind: 'calm', power: 17, uses: 4, level: 9 },
+  { id: 'wall', name: 'Envelope Wall', kind: 'plan', power: 4, block: 12, uses: 5, ach: 'budget' },
+  { id: 'bell', name: 'Reminder Bell', kind: 'plan', power: 6, soften: 1, uses: 5, ach: 'bill' },
+  { id: 'spark', name: 'Streak Spark', kind: 'save', power: 10, uses: 6, ach: 's3' },
+  { id: 'flame', name: 'Streak Flame', kind: 'plan', power: 14, uses: 5, ach: 's7' },
+  { id: 'payday', name: 'Payday', kind: 'save', heal: 24, uses: 2, trophy: 'coin' },
+  { id: 'pockets', name: 'Three Pockets', kind: 'save', power: 4, hits: 3, uses: 6, trophy: 'wallet' },
+  { id: 'net', name: 'Safety Net', kind: 'plan', power: 6, block: 20, uses: 3, trophy: 'shield' },
+  { id: 'breaker', name: 'Debt Breaker', kind: 'plan', power: 20, uses: 3, trophy: 'card' },
+  { id: 'rising', name: 'Rising Line', kind: 'save', power: 16, uses: 4, trophy: 'growth' },
+  { id: 'm-imp', name: 'Imp Dash', kind: 'calm', power: 9, uses: 8, monster: 'imp' },
+  { id: 'm-flea', name: 'Flea Nips', kind: 'save', power: 3, hits: 4, uses: 6, monster: 'flea' },
+  { id: 'm-crab', name: 'Crab Shell', kind: 'plan', power: 6, block: 9, uses: 6, monster: 'crab' },
+  { id: 'm-snail', name: 'Snail Trail', kind: 'plan', power: 9, soften: 1, uses: 5, monster: 'snail' },
+  { id: 'm-moth', name: 'Moth Dust', kind: 'calm', power: 13, uses: 5, monster: 'moth' },
+  { id: 'm-toad', name: 'Toad Boom', kind: 'save', power: 15, uses: 5, monster: 'toad' },
+  { id: 'm-fog', name: 'Fog Veil', kind: 'calm', power: 8, block: 14, uses: 4, monster: 'fog' },
+  { id: 'm-dragon', name: 'Dragon Deal', kind: 'plan', power: 22, uses: 3, monster: 'dragon' },
+]
+export const cardById = (id: string) => CARDS.find((c) => c.id === id)
+
+export const HAND_SIZE = 4
+export const STARTER_HAND = CARDS.filter((c) => c.start).map((c) => c.id)
+
+export interface Player {
+  level: number
+  earned: Set<string>
+  beaten: string[]
+}
+export const ownsCard = (c: Card, p: Player) =>
+  !!(c.start || (c.level && p.level >= c.level) || (c.ach && p.earned.has(c.ach)) || (c.trophy && p.earned.has(c.trophy)) || (c.monster && p.beaten.includes(c.monster)))
+
+export function cardLock(c: Card): string {
+  if (c.level) return `Level ${c.level}`
+  if (c.ach) return ACHIEVEMENTS.find((a) => a.id === c.ach)!.name
+  if (c.trophy) return `${TROPHIES.find((t) => t.id === c.trophy)!.name} trophy`
+  return `Beat ${monsterById(c.monster!)!.name}`
+}
+
+/** What a card does, in a few words: "6 damage", "Blocks 7 · 3 damage". */
+export function cardText(c: Card): string {
+  const out: string[] = []
+  if (c.block) out.push(`Blocks ${c.block}`)
+  if (c.power) out.push(`${c.hits ? `${c.hits} × ` : ''}${c.power} damage`)
+  if (c.heal) out.push(`Heals ${c.heal}`)
+  if (c.soften) out.push(`Foe hits ${c.soften} softer`)
+  return out.join(' · ')
+}
+
+/** Saved hand, minus cards no longer known or owned. The first owned cards when nothing is left. */
+export function validHand(saved: string[], p: Player): string[] {
+  const has = (id: string) => {
+    const c = cardById(id)
+    return !!c && ownsCard(c, p)
+  }
+  const hand = [...new Set(saved)].filter(has).slice(0, HAND_SIZE)
+  return hand.length ? hand : CARDS.filter((c) => ownsCard(c, p)).slice(0, HAND_SIZE).map((c) => c.id)
+}
+
+/** Beaten monsters can be fought again; the first unbeaten one is next; the rest wait. */
+export const monsterState = (id: string, beaten: string[]): 'beaten' | 'next' | 'ahead' =>
+  beaten.includes(id) ? 'beaten' : MONSTERS.find((m) => !beaten.includes(m.id))?.id === id ? 'next' : 'ahead'
+
+/** Logging today makes the pet stronger for the day. */
+export const FED_BONUS = 8
+export const petMaxHp = (level: number, loggedToday: boolean) => 34 + level * 5 + (loggedToday ? FED_BONUS : 0)
+
+export interface Battle {
+  monster: string
+  level: number
+  hp: number
+  maxHp: number
+  foeHp: number
+  foeMaxHp: number
+  /** Plays left per card in the hand. */
+  uses: Record<string, number>
+  softened: number
+  result: 'on' | 'won' | 'lost'
+}
+
+export function startBattle(monster: Monster, hand: string[], level: number, loggedToday: boolean): Battle {
+  const maxHp = petMaxHp(level, loggedToday)
+  return {
+    monster: monster.id,
+    level,
+    hp: maxHp,
+    maxHp,
+    foeHp: monster.hp,
+    foeMaxHp: monster.hp,
+    uses: Object.fromEntries(hand.map((id) => [id, cardById(id)!.uses])),
+    softened: 0,
+    result: 'on',
+  }
+}
+
+/** One thing that happens, with the HP to show after it. */
+export interface Step {
+  text: string
+  hp: number
+  foeHp: number
+  act?: 'hit-foe' | 'hit-pet' | 'heal' | 'block' | 'foe-out' | 'pet-rests'
+}
+
+const STRONG = 1.5
+const WEAK = 0.6
+
+/** Out of plays on every card: the pet can always do this. */
+export const FLAP: Card = { id: 'flap', name: 'Little Flap', kind: 'calm', power: 3, uses: Infinity }
+export const outOfCards = (b: Battle) => Object.values(b.uses).every((n) => n <= 0)
+
+/** Plays a card and lets the monster answer. `rng` returns 0 to 1. */
+export function playTurn(b: Battle, cardId: string, name: string, rng: () => number): { battle: Battle; steps: Step[] } {
+  const card = cardId === FLAP.id ? FLAP : cardById(cardId)
+  const foe = monsterById(b.monster)
+  if (!card || !foe || b.result !== 'on' || (card !== FLAP && !(b.uses[cardId] > 0))) return { battle: b, steps: [] }
+  const steps: Step[] = []
+  const next: Battle = { ...b, uses: card === FLAP ? b.uses : { ...b.uses, [cardId]: b.uses[cardId] - 1 } }
+  const say = (text: string, act?: Step['act']) => steps.push({ text, hp: next.hp, foeHp: next.foeHp, act })
+
+  if (card.power) {
+    const factor = card.kind === foe.weak ? STRONG : card.kind === foe.tough ? WEAK : 1
+    let dealt = 0
+    for (let i = 0; i < (card.hits ?? 1); i++) dealt += Math.max(1, Math.round((card.power + b.level * 0.4) * factor * (0.9 + rng() * 0.2)))
+    say(`${name} plays ${card.name}!`)
+    next.foeHp = Math.max(0, next.foeHp - dealt)
+    say(`${factor > 1 ? 'That\u2019s its weak spot! ' : factor < 1 ? 'It hardly notices. ' : ''}${foe.name} loses ${dealt} HP.`, 'hit-foe')
+  } else say(`${name} plays ${card.name}!`)
+
+  if (next.foeHp === 0) {
+    next.result = 'won'
+    say(`${foe.name} runs away!`, 'foe-out')
+    return { battle: next, steps }
+  }
+  if (card.heal) {
+    const got = Math.min(card.heal, next.maxHp - next.hp)
+    next.hp += got
+    say(got ? `${name} gets ${got} HP back.` : `${name}\u2019s HP is already full.`, 'heal')
+  }
+  if (card.soften) {
+    // Never below a third of its hit, so the battle still means something.
+    next.softened = Math.min(Math.floor((foe.hit[0] * 2) / 3), next.softened + card.soften)
+    say(`${foe.name} will hit softer now.`)
+  }
+  if (card.block) say(`${name} is covered for the next hit.`, 'block')
+
+  const [lo, hi] = foe.hit
+  const raw = Math.max(1, lo + Math.floor(rng() * (hi - lo + 1)) - next.softened)
+  const hurt = Math.max(0, raw - (card.block ?? 0))
+  const move = foe.moves[Math.floor(rng() * foe.moves.length) % foe.moves.length]
+  say(`${foe.name} ${move}!`)
+  next.hp = Math.max(0, next.hp - hurt)
+  say(hurt ? `${name} loses ${hurt} HP.` : `${name} blocks all of it!`, hurt ? 'hit-pet' : 'block')
+  if (next.hp === 0) {
+    next.result = 'lost'
+    say(`${name} is tired and needs a rest. Nothing is lost.`, 'pet-rests')
+  }
+  return { battle: next, steps }
+}
+
+/** What to add to the pet's `earned` map after a win. Empty when it was already counted. */
+export function winRewards(monster: string, earned: Record<string, string>, today: string): Record<string, string> {
+  const out: Record<string, string> = {}
+  if (!(`beat:${monster}` in earned)) out[`beat:${monster}`] = today
+  if (!(`win:${today}` in earned)) out[`win:${today}`] = today
+  return out
+}

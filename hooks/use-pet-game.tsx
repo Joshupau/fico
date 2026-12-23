@@ -121,8 +121,8 @@ export function usePetGame({ drive = false }: { drive?: boolean } = {}): PetGame
             message: grew ? grew.message : 'Keep logging and finishing goals to climb the milestone map.',
             highlight: `Level ${after}`,
             extra: unlocked.length ? `New in the wardrobe: ${unlocked.map((c) => `${c.em} ${c.name}`).join(', ')}` : after === 12 ? 'Max level: the name turns gold.' : undefined,
-            art: <PixelPet piece={look} wear={state.wearing} className="mx-auto h-36 w-40" />,
-            evolution: grew ? { from: lookFor(before), to: look, wear: state.wearing, name } : undefined,
+            art: <PixelPet piece={look} wear={state.drawn} className="mx-auto h-36 w-40" />,
+            evolution: grew ? { from: lookFor(before), to: look, wear: state.drawn, name } : undefined,
             actionLabel: unlocked.length ? 'Try it on' : 'Nice',
             onAction: () => history.push(unlocked.length ? '/pet/dress' : '/pet'),
           })

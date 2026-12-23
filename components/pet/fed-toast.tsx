@@ -14,7 +14,7 @@ import { feed, type PetState } from '@/utils/pet'
 /** The bar starts to fill once the coin is eaten (fed-coin in globals.css: 160 ms wait + 480 ms arc). */
 const EATEN_MS = 700
 /** Facing the coin, which comes in from the right. */
-const LOOK_AT_COIN = 0.95
+const LOOK_AT_COIN = -0.95
 
 function FedToast({ state, loggedToday, message }: { state: PetState; loggedToday: boolean; message: string }) {
   const meal = feed(state, loggedToday)
@@ -28,7 +28,7 @@ function FedToast({ state, loggedToday, message }: { state: PetState; loggedToda
     <div className="flex items-stretch gap-3">
       <div aria-hidden="true" className="relative h-22 w-26 shrink-0 overflow-hidden border-2 border-(--ink) bg-[#BDEBF4]">
         <div className="absolute inset-x-0 bottom-0 h-8 border-t-4 border-[#8FD6A8] bg-[#79CB8C]" />
-        <PixelPet piece={state.look} wear={state.wearing} spin={false} facing={LOOK_AT_COIN} className="fed-pet absolute bottom-1 left-1 h-18 w-18" />
+        <PixelPet piece={state.look} wear={state.drawn} spin={false} facing={LOOK_AT_COIN} className="fed-pet absolute bottom-1 left-1 h-18 w-18" />
         <span className="fed-coin absolute right-1 top-7">
           <CoinSprite className="h-5 w-auto" />
         </span>

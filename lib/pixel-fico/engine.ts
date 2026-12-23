@@ -22,6 +22,30 @@ const RAMPS = [
   ["#7D6A55", "#B3A083", "#DCCDB2", "#F1E8D6", "#FFFDF6"],  // 12 eggshell cream
   ["#6E0F1E", "#A3172E", "#D9304A", "#F2607A", "#FFA3B3"],  // 13 scarf red
 ].map(r => r && r.map(hex));
+
+/* ---------- pet colors: body, accent (belly, crest, feather tips) and wing ramps that stand in for
+   blue, cyan and navy. Ids match PET_COLORS in utils/pet.ts. Clothes keep their own colors. ---------- */
+const SKINS = {
+  ruby: [["#5E0C1C", "#94182E", "#CF2F45", "#EE6273", "#FFA9B2"], ["#8A5A12", "#C98A1E", "#FFC94A", "#FFE08A", "#FFF5CC"], ["#420714", "#6A1022", "#94182E", "#BD3A50", "#DE7384"]],
+  rose: [["#7A1F4B", "#B83A72", "#E8649A", "#F793BA", "#FFC9DE"], ["#A38A92", "#D3BCC4", "#F7E6EC", "#FFF4F8", "#FFFFFF"], ["#581336", "#862755", "#B83A72", "#D86798", "#F09DBF"]],
+  mint: [["#0B4D33", "#157A4C", "#27A567", "#5CCB8F", "#A9EBC6"], ["#66800F", "#94B51F", "#CBE84F", "#E2F48F", "#F6FCCF"], ["#073624", "#0E5637", "#157A4C", "#36A06D", "#74CBA0"]],
+  violet: [["#3B1670", "#5B2AA6", "#7F4BD8", "#A680F0", "#D5C2FF"], ["#A3417F", "#D062A6", "#F593CC", "#FFBCE1", "#FFE2F2"], ["#270D4E", "#40197C", "#5B2AA6", "#7E50C6", "#A986E2"]],
+  gold: [["#7A470A", "#B5730E", "#E8A321", "#FFCC57", "#FFF0B0"], ["#0B5C66", "#148B96", "#2CBFC4", "#7EE2E0", "#CBF8F4"], ["#573006", "#85510A", "#B5730E", "#D69A38", "#F0C678"]],
+  snow: [["#6B7A90", "#9DACC0", "#D3DDE8", "#EEF3F8", "#FFFFFF"], ["#1F6FA8", "#3C97D3", "#74C4F2", "#A9DEFA", "#DDF4FF"], ["#4D5B70", "#748399", "#9DACC0", "#BECADA", "#DEE6EF"]],
+  storm: [["#2B3446", "#465166", "#66738C", "#8C9AB3", "#BAC6DA"], ["#8A6A0A", "#C79A12", "#FFD12E", "#FFE57E", "#FFF6CC"], ["#1C2332", "#313B4E", "#465166", "#64728A", "#8E9BB2"]],
+};
+const SKIN_AT = {};
+for (const [id, ramps] of Object.entries(SKINS)) {
+  SKIN_AT[id] = RAMPS.length;
+  for (const r of ramps) RAMPS.push(r.map(hex));
+}
+// Recolors the bird before anything is put on it: 1 blue, 2 cyan and 6 navy become the color's three ramps.
+function tint(V, wear) {
+  const id = [...wear].find((w) => w.startsWith("color:"));
+  const at = id && SKIN_AT[id.slice(6)];
+  if (!at) return;
+  V.paint((x, y, z, m) => (m === 1 ? at : m === 2 ? at + 1 : m === 6 ? at + 2 : 0));
+}
 const OUTLINE = hex("#04060A");
 
 /* ---------- voxel volume ---------- */
@@ -441,6 +465,7 @@ function peacock(stage = "adult", wear = NO_WEAR, fan = "open") {
     V.ellipsoid(cx - 6.9, 20.5 + oy, 45.6, 2.4, 2.4, 2.4, 2);
     V.ellipsoid(cx + 6.9, 20.5 + oy, 45.6, 2.4, 2.4, 2.4, 2);
   }
+  tint(V, wear);
   if (wear.has("envelope")) holdEnvelope(V, cx, 36 + oy, 27, 4.5, 8);
   dress(V, wear, { cx, hy: 21 + oy, hz: 30, hr: 8.6, hrz: 8.8, ny: 20 + oy, nz: 23, nrx: 7.6, nry: 7, hang: 8, ez: 32.5, ex: 3.5, er: 2.3, fy: 32, arm: 6, tz: 37, cr: 5.8, bz: 18, by: 33, bw: 4, bcy: 20 + oy, bcz: 13, brx: 11, bry: 10, brz: 13.5, wz: 11, hem: 3 });
   return bake(V);
@@ -460,6 +485,7 @@ function egg(wear = NO_WEAR) {
     if (d > 2.6) return 0;
     return Math.floor((Math.atan2(y - cy, x - cx) + Math.PI) * 4 + z) % 3 ? 8 : 7;
   });
+  tint(V, wear);
   if (wear.has("envelope")) holdEnvelope(V, cx, 25, 17, 4, 7);
   dress(V, wear, { cx, hy: cy, hz: 17, hr: 9.3, hrz: 11.4, ny: cy, nz: 11, nrx: 9.2, nry: 9.2, hang: 4, ez: 20, ex: 3.3, er: 2, fy: 21.5, arm: 5, gm: 9, tz: 25.5, cr: 5, bz: 12, by: 23, bw: 3, bcy: cy, bcz: 15.5, brx: 9.4, bry: 9.4, brz: 13, wz: 12, hem: 6.5, gt: 17 });
   return bake(V);
@@ -486,6 +512,7 @@ function chick(wear = NO_WEAR) {
     const rim = 7 + 2 * Math.abs(((ang * 7 / Math.PI) % 2 + 2) % 2 - 1);
     return z <= rim ? 12 : 0;
   });
+  tint(V, wear);
   if (wear.has("envelope")) holdEnvelope(V, cx, Math.round(cy + 8), 21, 3.5, 6);
   dress(V, wear, { cx, hy: cy + 0.5, hz: 22.5, hr: 6.6, hrz: 6.3, bcy: cy, bcz: 12.5, brx: 8.6, bry: 8.2, brz: 8, ny: cy, nz: 18, nrx: 6.2, nry: 5.8, hang: 5, ez: 24.2, ex: 2.6, er: 1.7, fy: 21, arm: 4, tz: 27.5, cr: 4.4, bz: 14.5, by: 23, bw: 3, wz: 11.5, hem: 5 });
   return bake(V);

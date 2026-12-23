@@ -19,7 +19,7 @@ export function MyPet({ className, label }: { className?: string; label?: string
   const { state, loading } = usePetGame()
   if (state) {
     const name = state.name || 'Fico'
-    return <PixelPet piece={state.look} wear={state.wearing} spin={false} label={label ?? describe(name, state.look, state.wearing)} className={className} />
+    return <PixelPet piece={state.look} wear={state.drawn} spin={false} label={label ?? describe(name, state.look, state.wearing)} className={className} />
   }
   if (loading) return <div aria-hidden="true" className={className} />
   // No pet (the pets table isn't there): the pixel peacock, never the flat one, on the gamified branch.
@@ -37,7 +37,7 @@ export function MyPetAvatar({ className = 'h-8 w-8', label = '' }: { className?:
       className={cn('inline-flex shrink-0 items-end justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#D9FBF8] to-[#9ADFF2]', className)}
     >
       {/* Empty while the pet loads; without a pet, the pixel peacock. */}
-      {(state || !loading) && <PixelPet piece={state?.look ?? 'peacock'} wear={state?.wearing ?? []} spin={false} className="h-[88%] w-[88%]" />}
+      {(state || !loading) && <PixelPet piece={state?.look ?? 'peacock'} wear={state?.drawn ?? []} spin={false} className="h-[88%] w-[88%]" />}
     </span>
   )
 }

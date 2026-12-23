@@ -30,28 +30,35 @@ function Pad({ x, y, w, fill, rim }: { x: number; y: number; w: number; fill: st
 
 const when = (days: number) => (days < 0 ? `${-days} ${days === -1 ? 'day' : 'days'} late` : days === 0 ? 'due today' : days === 1 ? 'due tomorrow' : `in ${days} days`)
 
+/** Sky, hills, grass and the two grounds. Shared with the card battles. */
+export function FieldArt({ sky }: { sky: Sky }) {
+  const c = SKY[sky]
+  return (
+    <svg viewBox="0 0 180 120" preserveAspectRatio="xMidYMid meet" shapeRendering="crispEdges" aria-hidden="true" className="absolute inset-0 h-full w-full overflow-visible">
+      {c.bands.map((fill, i) => (
+        <rect key={i} x={-700} y={i ? i * 16 : -80} width={1600} height={i ? 17 : 97} fill={fill} />
+      ))}
+      {Array.from({ length: 110 }, (_, i) => {
+        const h = [4, 6, 8, 9, 8, 5, 3, 5][i % 8]
+        return <rect key={i} x={-570 + i * 12} y={48 - h} width={12} height={h + 1} fill={c.hill} />
+      })}
+      <rect x={-700} y={48} width={1600} height={160} fill={c.grass} />
+      {Array.from({ length: 220 }, (_, i) => (
+        <rect key={i} x={((i * 53) % 1300) - 560} y={52 + ((i * 29) % 66)} width={i % 3 ? 3 : 5} height={1} fill={c.blade} />
+      ))}
+      <Pad x={138} y={54} w={62} fill={c.pad} rim={c.rim} />
+      <Pad x={44} y={101} w={78} fill={c.pad} rim={c.rim} />
+    </svg>
+  )
+}
+
 export function HomeField({ scene }: { scene: HomeScene }) {
   const { state } = usePetGame()
   const c = SKY[scene.sky]
   const { hp, foe } = scene
   return (
     <div className="relative h-60 overflow-hidden border-2 border-(--ink)" style={{ backgroundColor: c.grass }}>
-      <svg viewBox="0 0 180 120" preserveAspectRatio="xMidYMid meet" shapeRendering="crispEdges" aria-hidden="true" className="absolute inset-0 h-full w-full overflow-visible">
-        {c.bands.map((fill, i) => (
-          <rect key={i} x={-700} y={i * 16} width={1600} height={17} fill={fill} />
-        ))}
-        {Array.from({ length: 110 }, (_, i) => {
-          const h = [4, 6, 8, 9, 8, 5, 3, 5][i % 8]
-          return <rect key={i} x={-570 + i * 12} y={48 - h} width={12} height={h + 1} fill={c.hill} />
-        })}
-        <rect x={-700} y={48} width={1600} height={80} fill={c.grass} />
-        {Array.from({ length: 220 }, (_, i) => (
-          <rect key={i} x={((i * 53) % 1300) - 560} y={52 + ((i * 29) % 66)} width={i % 3 ? 3 : 5} height={1} fill={c.blade} />
-        ))}
-        <Pad x={138} y={54} w={62} fill={c.pad} rim={c.rim} />
-        <Pad x={44} y={101} w={78} fill={c.pad} rim={c.rim} />
-      </svg>
-
+      <FieldArt sky={scene.sky} />
       {/* The actors keep phone proportions, centred, however wide the field gets. */}
       <div className="absolute inset-y-0 left-1/2 w-full max-w-[26rem] -translate-x-1/2">
       {/* Across the field: the next bill. Calm on purpose, it only says what and when. */}

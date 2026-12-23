@@ -33,16 +33,16 @@ const PAL: Record<string, string> = {
   L: '#7D8BA1', // slate
 }
 
-type Grid = string[][]
-const blank = (w: number, h: number): Grid => Array.from({ length: h }, () => Array(w).fill('.'))
-const put = (g: Grid, x: number, y: number, c: string) => {
+export type Grid = string[][]
+export const blank = (w: number, h: number): Grid => Array.from({ length: h }, () => Array(w).fill('.'))
+export const put = (g: Grid, x: number, y: number, c: string) => {
   x = Math.round(x)
   y = Math.round(y)
   if (y >= 0 && y < g.length && x >= 0 && x < g[0].length) g[y][x] = c
 }
 
 /** Draw the grid as runs of rects, with a 1px outline around everything filled. */
-function Sprite({ grid, className, style, label }: { grid: Grid; className?: string; style?: CSSProperties; label?: string }) {
+export function Sprite({ grid, pal = PAL, className, style, label }: { grid: Grid; pal?: Record<string, string>; className?: string; style?: CSSProperties; label?: string }) {
   const rects = useMemo(() => {
     const h = grid.length
     const w = grid[0].length
@@ -53,7 +53,7 @@ function Sprite({ grid, className, style, label }: { grid: Grid; className?: str
       for (let x = -1; x <= w + 1; x++) {
         let c = at(x, y)
         if (c === '.' && x <= w && (at(x - 1, y) !== '.' || at(x + 1, y) !== '.' || at(x, y - 1) !== '.' || at(x, y + 1) !== '.')) c = '#'
-        const col = c === '.' ? null : c === '#' ? OUTLINE : PAL[c]
+        const col = c === '.' ? null : c === '#' ? OUTLINE : pal[c]
         if (run && (!col || col !== run.c)) {
           out.push({ x: run.x, y, n: x - run.x, c: run.c })
           run = null
@@ -62,7 +62,7 @@ function Sprite({ grid, className, style, label }: { grid: Grid; className?: str
       }
     }
     return { out, w: w + 2, h: h + 2 }
-  }, [grid])
+  }, [grid, pal])
   return (
     <svg
       viewBox={`-1 -1 ${rects.w} ${rects.h}`}
