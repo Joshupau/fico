@@ -64,6 +64,8 @@ export interface Clothing {
   level?: number
   ach?: AchievementId
   trophy?: TrophyId
+  /** A season boss (utils/seasons.ts) gives it with its first win, and the month it is fought in. */
+  season?: { boss: string; month: string }
 }
 
 /** Every piece, and what unlocks it. Two pieces per level from 2 to 8. Ids match pixel-fico's dress(). */
@@ -98,6 +100,19 @@ export const CLOTHES: Clothing[] = [
   { id: 'wings', name: 'Angel wings', em: '😇', slot: 'back', trophy: 'shield' },
   { id: 'gown', name: 'Ball gown', em: '💃', slot: 'body', trophy: 'peacock' },
   { id: 'friendscarf', name: 'Friendship scarf', em: '🤝', slot: 'neck', ach: 'invite' },
+  // One per monthly season, from that season's boss.
+  { id: 'sparkles', name: 'Sparkle specs', em: '🎆', slot: 'face', season: { boss: 'wraith', month: 'January' } },
+  { id: 'locket', name: 'Heart locket', em: '💝', slot: 'neck', season: { boss: 'cupid', month: 'February' } },
+  { id: 'blossompin', name: 'Blossom pin', em: '💮', slot: 'head', season: { boss: 'bloom', month: 'March' } },
+  { id: 'strawhat', name: 'Straw hat', em: '👒', slot: 'head', season: { boss: 'gull', month: 'April' } },
+  { id: 'banderitas', name: 'Fiesta flags', em: '🎏', slot: 'neck', season: { boss: 'pinata', month: 'May' } },
+  { id: 'froghood', name: 'Frog hood', em: '🐸', slot: 'head', season: { boss: 'kraken', month: 'June' } },
+  { id: 'kite', name: 'Kite', em: '🪁', slot: 'back', season: { boss: 'gale', month: 'July' } },
+  { id: 'visor', name: 'Arcade visor', em: '🥽', slot: 'face', season: { boss: 'gremlin', month: 'August' } },
+  { id: 'parol', name: 'Star lantern', em: '⭐', slot: 'back', season: { boss: 'elf', month: 'September' } },
+  { id: 'batwings', name: 'Bat wings', em: '🦇', slot: 'back', season: { boss: 'ghost', month: 'October' } },
+  { id: 'leafcrown', name: 'Leaf crown', em: '🍂', slot: 'head', season: { boss: 'fox', month: 'November' } },
+  { id: 'antlers', name: 'Reindeer antlers', em: '🦌', slot: 'head', season: { boss: 'yeti', month: 'December' } },
 ]
 
 /** Pet colors, all free. A choice is kept in `wearing` as "color:rose"; blue is the default and is not stored. */
@@ -439,6 +454,8 @@ export function evaluate(pet: PetRow, facts: PetFacts, today: string): PetState 
   const { streak, best } = streaks([...facts.loggedDays, ...facts.activeDays], today, [...noSpend, ...shielded])
   const now = satisfied(pet, facts, best, today)
   const earned = new Set<string>([...Object.keys(pet.earned).filter((k) => TROPHY_IDS.has(k) || ACH_BY_ID.has(k)), ...now])
+  // Season outfits are owned through the season boss's first win.
+  const withBosses = new Set([...earned, ...Object.keys(pet.earned).filter((k) => k.startsWith('boss:'))])
   const fresh = [...now].filter((k) => !(k in pet.earned))
   const days = new Set(facts.loggedDays).size
   const real = new Set([...facts.loggedDays, ...noSpend])
@@ -472,7 +489,7 @@ export function evaluate(pet: PetRow, facts: PetFacts, today: string): PetState 
   const lo = LEVELS[level - 1]
   const hi = isMax ? lo : LEVELS[level]
   // Only pieces still owned (a removed piece id from an older version is dropped).
-  const wearing = pet.wearing.filter((id) => CLOTHES.some((c) => c.id === id && owns(c, level, earned)))
+  const wearing = pet.wearing.filter((id) => CLOTHES.some((c) => c.id === id && owns(c, level, withBosses)))
   const worn = colorOf(pet.wearing)
   const color = ownsColor(worn, pet.earned) ? worn : 'blue'
   const buddy = ownedBuddy(pet.wearing, pet.earned)
@@ -490,7 +507,7 @@ export function evaluate(pet: PetRow, facts: PetFacts, today: string): PetState 
     days,
     dayCounted: real.has(today),
     noSpend,
-    earned,
+    earned: withBosses,
     fresh,
     wearing,
     color,
@@ -525,10 +542,11 @@ export function feed(state: Pick<PetState, 'pct' | 'levelSpan' | 'isMax'>, logge
 }
 
 export const owns = (c: Clothing, level: number, earned: Set<string>) =>
-  !!(c.start || (c.level && level >= c.level) || (c.ach && earned.has(c.ach)) || (c.trophy && earned.has(c.trophy)))
+  !!(c.start || (c.level && level >= c.level) || (c.ach && earned.has(c.ach)) || (c.trophy && earned.has(c.trophy)) || (c.season && earned.has(`boss:${c.season.boss}`)))
 
 export function lockText(c: Clothing): string {
   if (c.level) return `Level ${c.level}`
+  if (c.season) return `${c.season.month} boss`
   if (c.ach) {
     const a = ACH_BY_ID.get(c.ach)!
     return a.short ?? a.name

@@ -5,20 +5,21 @@
 
 import { useEffect, useMemo, useRef } from 'react'
 import { Sprite, blank, put } from '@/components/pet/pixel-sprites'
-import type { Land } from '@/utils/page-scenes'
+import { seasonFor, type MapLand, type Season } from '@/utils/seasons'
 import { MAP_H, MAP_W, TILES, type PlaceId } from '@/utils/world'
 
 const T = 16
-interface Ground { base: string; blade: string; path: string; edge: string; tall: string; tallDark: string; leaf: [string, string, string] }
-const GROUND: Record<Land, Ground> = {
+type Ground = Season['ground']
+const GROUND: Record<Exclude<MapLand, 'season'>, Ground> = {
   meadow: { base: '#8FD69B', blade: '#73C284', path: '#F1DFB4', edge: '#D3B679', tall: '#4FA765', tallDark: '#2F7F49', leaf: ['#1F7A43', '#3DB56B', '#8FE0A3'] },
   grove: { base: '#77C27E', blade: '#5EAB67', path: '#EBD3A0', edge: '#C29B5C', tall: '#3D9150', tallDark: '#236B38', leaf: ['#1B6438', '#2F9A55', '#F0A630'] },
   lake: { base: '#A5D9A0', blade: '#86C284', path: '#F1E3BD', edge: '#CDB47C', tall: '#4FA765', tallDark: '#2F7F49', leaf: ['#16605A', '#2A9384', '#7FD8C4'] },
   summit: { base: '#D3DBE7', blade: '#B9C4D5', path: '#F4F7FB', edge: '#A3B0C4', tall: '#8FA6BE', tallDark: '#5F7892', leaf: ['#3B4C68', '#5B6E8C', '#8A99B0'] },
 }
 
-function drawGround(ctx: CanvasRenderingContext2D, land: Land) {
-  const g = GROUND[land]
+function drawGround(ctx: CanvasRenderingContext2D, land: MapLand) {
+  const season = seasonFor()
+  const g = land === 'season' ? season.ground : GROUND[land]
   const rows = TILES[land]
   const box = (x: number, y: number, w: number, h: number, c: string) => {
     ctx.fillStyle = c
@@ -33,7 +34,10 @@ function drawGround(ctx: CanvasRenderingContext2D, land: Land) {
       const py = y * T
       const s = (x * 7 + y * 13) % 5
       box(px, py, T, T, g.base)
-      if (c === '.' || c === '*' || c === 'T') {
+      if (g.snow && (c === '.' || c === '*' || c === 'T' || c === 'o')) {
+        box(px + 3 + s * 2, py + 5, 2, 1, g.blade)
+        box(px + 10 - s, py + 12, 2, 1, '#FFFFFF')
+      } else if (c === '.' || c === '*' || c === 'T' || c === 'o') {
         box(px + 2 + s * 2, py + 4, 2, 1, g.blade)
         box(px + 9 - s, py + 11, 3, 1, g.blade)
       }
@@ -73,6 +77,16 @@ function drawGround(ctx: CanvasRenderingContext2D, land: Land) {
         for (let i = 0; i < 4; i++) box(px, py + i * 4 + 3, T, 1, '#8A5423')
         box(px + 1, py, 1, T, '#8A5423')
         box(px + T - 2, py, 1, T, '#8A5423')
+      } else if (c === 'o') {
+        drawDeco(box, px, py, season.deco)
+      } else if (c === 'T' && g.pine) {
+        // A pine with snow on its tiers.
+        const [dark, mid, light] = g.leaf
+        box(px + 7, py + 12, 2, 4, '#6E3A12')
+        for (let yy = 0; yy < 13; yy++) {
+          const half = Math.min(7, Math.floor(((yy % 5) + 1 + Math.floor(yy / 5) * 1.6) * 0.95))
+          for (let xx = 8 - half; xx < 8 + half; xx++) box(px + xx, py + yy, 1, 1, xx === 8 - half || xx === 7 + half ? '#0E2A1C' : yy % 5 === 0 ? light : xx > 8 ? dark : mid)
+        }
       } else if (c === 'T') {
         const [dark, mid, light] = g.leaf
         box(px + 6, py + 11, 4, 5, '#6E3A12')
@@ -93,7 +107,29 @@ function drawGround(ctx: CanvasRenderingContext2D, land: Land) {
     }
 }
 
-export function GroundLayer({ land }: { land: Land }) {
+type Box = (x: number, y: number, w: number, h: number, c: string) => void
+/** What stands on an `o` tile of the season land, in a 16 px tile. */
+function drawDeco(box: Box, px: number, py: number, deco: Season['deco']) {
+  const rows = DECO[deco]
+  rows.forEach((row, y) => [...row].forEach((c, x) => c !== '.' && box(px + x, py + y, 1, 1, PAL[c])))
+}
+// 16 x 16 pictures; letters are PAL colors below.
+const DECO: Record<Season['deco'], string[]> = {
+  snowman: ['................', '......kkkk......', '......kkkk......', '.....kkkkkk.....', '......xxxx......', '.....xkxxkx.....', '.....xxooxx.....', '......xxxx......', '....rrrrrrrr....', '.....xxxxxx.....', '....xxxkxxxx....', '...xxxxxxxxxx...', '...xxxxkxxxxx...', '...xxxxxxxxxx...', '....xxxxxxxx....', '................'],
+  firework: ['.......y........', '...y...y...y....', '....y..y..y.....', '.....y.y.y......', '..yyyyyxyyyyy...', '.....y.y.y......', '....y..y..y.....', '...y...y...y....', '.......y........', '.......o........', '.......o........', '.......o........', '......ooo.......', '......PPP.......', '......PPP.......', '................'],
+  heart: ['................', '...RRR....RRR...', '..RrrrR..RrrrR..', '.RrxrrrRRrrrrrR.', '.RrxrrrrrrrrrrR.', '.RrrrrrrrrrrrrR.', '..RrrrrrrrrrrR..', '...RrrrrrrrrR...', '....RrrrrrrR....', '.....RrrrrR.....', '......RrrR......', '.......RR.......', '.......dd.......', '.......dd.......', '......dddd......', '................'],
+  blossom: ['....IIII..III...', '..IIxIIIIIxIII..', '.IIIIIIxIIIIIII.', '.IIxIIIIIIIIxII.', '..IIIIIIxIIIII..', '...IIIIIIIII....', '......dd........', '......dd...d....', '......ddddd.....', '......dd........', '......dd........', '......dd........', '......dd........', '.....dddd.......', '....dddddd......', '................'],
+  palm: ['...vvv....vvv...', '..v...vvvv...v..', '.v...vvVVvv...v.', '....v..VV..v....', '...v...pp...v...', '.......pp.......', '......pp.yy.....', '......pp.yy.....', '.......pp.......', '.......pp.......', '.......pp.......', '......pp........', '......pp........', '......pp........', '.....pppp.......', '................'],
+  lantern: ['.......k........', '.......k........', '......kkk.......', '.....rrrrr......', '....rryyyrr.....', '....ryyyyyr.....', '....ryyxyyr.....', '....ryyyyyr.....', '....rryyyrr.....', '.....rrrrr......', '......kkk.......', '.......o........', '......o.o.......', '.......o........', '................', '................'],
+  puddle: ['................', '................', '...vv...........', '..vVVv..........', '..vvvv..........', '...vv...........', '................', '.....gggggg.....', '...gggbbggggg...', '..ggbbggggbbgg..', '..gggggggggggg..', '...gggbbbgggg...', '.....gggggg.....', '................', '................', '................'],
+  pinwheel: ['................', '.....rr...bb....', '.....rrr.bbb....', '......rrbbb.....', '...yyyyykvvvv...', '....yyykkvvv....', '.....yyb.rr.....', '....yyy..rrr....', '....yy....rr....', '.......dd.......', '.......dd.......', '.......dd.......', '.......dd.......', '.......dd.......', '......dddd......', '................'],
+  arcade: ['...BBBBBBBBBB...', '...BbbbbbbbbB...', '...BkkkkkkkkB...', '...BkgggvgkkB...', '...BkgkkkgkkB...', '...BkkvkkkkkB...', '...BkkkkkkkkB...', '...BBBBBBBBBB...', '...BbbbbbbbbB...', '...BbkbbbrbbB...', '...BbkkbbrrbB...', '...BbbbbbbbbB...', '...BBBBBBBBBB...', '...BBBBBBBBBB...', '...BB......BB...', '................'],
+  parol: ['.......y........', '......yry.......', '......yry.......', '..yyyyyryyyyy...', '...yrrrxrrry....', '....yrrxrry.....', '.....yrrrry.....', '....yrryyrry....', '...yry....yry...', '...yy......yy...', '.......o........', '.......o........', '.......o........', '.......o........', '......ooo.......', '................'],
+  pumpkin: ['................', '.......vv.......', '.......v........', '....ooooooo.....', '...oyoooooyo....', '..ooyoooooyoo...', '..okkoooookko...', '..ookoooookoo...', '..ooooooooooo...', '..ookkkkkkkoo...', '..oookkkkkooo...', '...ooooooooo....', '....ooooooo.....', '................', '................', '................'],
+  stall: ['..rrxxrrxxrrxx..', '.rrxxrrxxrrxxrr.', '.RRWWRRWWRRWWRR.', '..p..........p..', '..p..........p..', '..p..........p..', '..p.yy.oo.gg.p..', '..pwwwwwwwwwwp..', '..pWWWWWWWWWWp..', '..pwwwwwwwwwwp..', '..pwwwwwwwwwwp..', '..pwwwwwwwwwwp..', '..pWWWWWWWWWWp..', '..pp........pp..', '................', '................'],
+}
+
+export function GroundLayer({ land }: { land: MapLand }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const ctx = ref.current?.getContext('2d')
@@ -107,6 +143,7 @@ export function GroundLayer({ land }: { land: Land }) {
 const PAL: Record<string, string> = {
   w: '#F1E8D6', W: '#D8C7A3', g: '#8CE8E4', d: '#6E3A12', D: '#4A2A0C', k: '#1B2A41', y: '#FFD064', o: '#F0A630', x: '#FFFFFF',
   b: '#2F7FE0', B: '#004C99', r: '#DB3A4E', R: '#94182E', v: '#3DB56B', V: '#1F7A43', p: '#B5682A', P: '#7E4315',
+  I: '#FFB3CB',
 }
 type House = 'bank' | 'shop' | 'post' | 'barn'
 const ROOF: Record<House, [string, string]> = { bank: ['b', 'B'], shop: ['v', 'V'], post: ['r', 'R'], barn: ['p', 'P'] }
@@ -197,4 +234,23 @@ export function DenSprite({ className }: { className?: string }) {
     return g
   }, [])
   return <Sprite grid={grid} pal={PAL} className={className} />
+}
+
+/** The Season Gate in Nest Meadow: a stone arch hung with this month's colors, and a star on top. 20 x 24. */
+export function GateSprite({ className }: { className?: string }) {
+  const grid = useMemo(() => {
+    const g = blank(20, 24)
+    const [dark, mid, light] = seasonFor().ground.leaf
+    const pal = { ...PAL, '1': dark, '2': mid, '3': light }
+    // Star.
+    for (const [x, y] of [[9, 0], [10, 0], [8, 1], [9, 1], [10, 1], [11, 1], [9, 2], [10, 2]] as const) put(g, x, y, 'y')
+    // Posts.
+    for (let y = 6; y < 24; y++) for (const x0 of [1, 15]) for (let x = x0; x < x0 + 4; x++) put(g, x, y, x === x0 || x === x0 + 3 ? 'k' : y % 4 === 0 ? 'W' : 'w')
+    // Lintel across the posts.
+    for (let y = 3; y < 8; y++) for (let x = y === 3 ? 2 : 0; x < (y === 3 ? 18 : 20); x++) put(g, x, y, y === 3 || y === 7 || x === 0 || x === 19 ? 'k' : y === 4 ? '3' : '2')
+    // Garland with lights.
+    for (let x = 4; x < 16; x++) put(g, x, 9 + Math.round(Math.sin(((x - 4) / 11) * Math.PI) * 2), x % 3 === 0 ? 'r' : x % 3 === 1 ? 'y' : '1')
+    return { g, pal }
+  }, [])
+  return <Sprite grid={grid.g} pal={grid.pal} className={className} />
 }

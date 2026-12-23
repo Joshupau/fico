@@ -105,7 +105,7 @@ const chest = evaluate({ ...pet, earned: { [`quest:${today}`]: today, 'quest:bad
 check('the chest pays once a day', chest.xp === XP_PER_CHEST && chest.chestToday && chest.fresh.length === 0, chest)
 
 // Clothes.
-check('30 clothes in five slots', CLOTHES.length === 30 && new Set(CLOTHES.map((c) => c.slot)).size === 5)
+check('30 clothes plus 12 season outfits, in five slots', CLOTHES.length === 42 && CLOTHES.filter((c) => c.season).length === 12 && new Set(CLOTHES.map((c) => c.slot)).size === 5)
 check('two pieces per level 2-8', [2, 3, 4, 5, 6, 7, 8].every((l) => CLOTHES.filter((c) => c.level === l).length === 2))
 check('one item per slot', toggleWear(['beanie', 'scarf'], 'cap').join() === 'scarf,cap')
 check('tap again takes it off', toggleWear(['beanie'], 'beanie').length === 0)

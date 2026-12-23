@@ -261,7 +261,205 @@ const DRAW: Record<string, (g: Grid) => void> = {
     line(g, 4, 11, 1, 20, 'Q', 3)
     for (const y of [12, 16, 20]) line(g, 11, y, 22, y, 'P')
   },
-}
+
+  // --- season bosses (utils/seasons.ts), one for each month ---
+  // January: a pale ghost holding a long list of plans that trails off.
+  wraith(g) {
+    ball(g, 15, 11, 9, 9, FOG)
+    box(g, 6, 12, 24, 22, 'Q')
+    for (let x = 6; x <= 24; x += 3) box(g, x, 23, x + 1, 25 - (x % 2), 'Q')
+    box(g, 6, 12, 7, 22, 'P')
+    eye(g, 10, 8)
+    eye(g, 16, 8)
+    line(g, 11, 14, 17, 14, 'k')
+    box(g, 23, 6, 30, 20, 'w')
+    for (const y of [8, 11, 14]) line(g, 24, y, 29, y, 'P')
+    line(g, 24, 17, 26, 17, 'P')
+    for (const [x, y] of [[2, 4], [27, 2], [4, 22]] as const) { put(g, x, y, 'U'); put(g, x + 1, y + 1, 'T') }
+  },
+  // February: a round pink cupid with tiny wings and a bow loaded with a gift card.
+  cupid(g) {
+    ball(g, 23, 11, 5, 4, ['P', 'R', 'w'])
+    ball(g, 16, 15, 9, 9, PINK)
+    eye(g, 11, 11)
+    eye(g, 17, 11)
+    line(g, 13, 18, 18, 18, 'k')
+    put(g, 12, 17, 'k'); put(g, 19, 17, 'k')
+    ball(g, 16, 5, 4, 2, GOLD)
+    line(g, 4, 6, 1, 14, 'D', 1)
+    line(g, 1, 14, 4, 22, 'D', 1)
+    line(g, 4, 6, 4, 22, 'w')
+    line(g, 1, 14, 10, 14, 'E')
+    box(g, 0, 12, 2, 16, 'T')
+    box(g, 12, 24, 14, 27, 'B')
+    box(g, 18, 24, 20, 27, 'B')
+  },
+  // March: a big flower whose petals are price tags, on a thick stem.
+  bloom(g) {
+    line(g, 16, 14, 16, 27, 'J', 3)
+    ball(g, 9, 22, 5, 2.5, GREEN)
+    ball(g, 24, 20, 5, 2.5, GREEN)
+    for (let i = 0; i < 6; i++) {
+      const q = (i / 6) * Math.PI * 2
+      ball(g, 17 + Math.cos(q) * 7.5, 10 + Math.sin(q) * 6.5, 4, 3.5, PINK)
+    }
+    ball(g, 17, 10, 5.5, 5, GOLD)
+    eye(g, 13, 8)
+    eye(g, 18, 8)
+    line(g, 15, 13, 19, 13, 'k')
+    box(g, 25, 1, 30, 4, 'H')
+    put(g, 26, 2, 'w')
+  },
+  // April: a gull with a sun hat and a plane ticket in its beak.
+  gull(g) {
+    ball(g, 18, 16, 10, 7, ['P', 'R', 'w'])
+    ball(g, 24, 12, 7, 4, ['P', 'Q', 'R'])
+    ball(g, 10, 9, 6, 5.5, ['P', 'R', 'w'])
+    box(g, 1, 9, 5, 11, 'T')
+    box(g, 1, 11, 4, 12, 'S')
+    eye(g, 8, 6)
+    box(g, 3, 1, 16, 2, 'U')
+    box(g, 6, 0, 13, 2, 'T')
+    box(g, 0, 13, 6, 17, 'w')
+    line(g, 1, 15, 5, 15, 'X')
+    line(g, 14, 23, 13, 27, 'T')
+    line(g, 21, 23, 22, 27, 'T')
+  },
+  // May: a striped donkey pinata with paper fringe, dropping candy.
+  pinata(g) {
+    box(g, 9, 10, 27, 20, 'H')
+    for (let y = 10; y <= 20; y += 2) line(g, 9, y, 27, y, y % 4 === 0 ? 'T' : 'K')
+    box(g, 4, 3, 11, 12, 'N')
+    for (let y = 3; y <= 12; y += 2) line(g, 4, y, 11, y, 'U')
+    box(g, 5, 0, 6, 3, 'N')
+    box(g, 9, 0, 10, 3, 'N')
+    eye(g, 5, 5)
+    box(g, 1, 8, 4, 11, 'N')
+    for (const x of [10, 14, 22, 26]) box(g, x, 21, x + 1, 26, 'H')
+    line(g, 27, 11, 31, 8, 'T', 1)
+    for (const [x, y, c] of [[16, 25, 'C'], [19, 23, 'X'], [13, 27, 'U']] as const) box(g, x, y, x + 1, y + 1, c)
+  },
+  // June: a teal kraken holding a delivery bag and a phone.
+  kraken(g) {
+    ball(g, 17, 9, 9, 8, TEAL)
+    eye(g, 12, 7)
+    eye(g, 18, 7)
+    line(g, 13, 13, 20, 13, 'k')
+    for (let i = 0; i < 5; i++) {
+      const x = 9 + i * 4
+      line(g, x, 16, x - 2 + (i % 2) * 4, 26, 'W', 2)
+      put(g, x - 2 + (i % 2) * 4, 27, 'X')
+    }
+    box(g, 0, 14, 7, 22, 'T')
+    box(g, 0, 14, 7, 15, 'S')
+    box(g, 2, 17, 5, 19, 'w')
+    box(g, 26, 14, 30, 22, 'k')
+    box(g, 27, 15, 29, 20, 'X')
+    for (const [x, y] of [[3, 2], [8, 0], [27, 3]] as const) line(g, x, y, x - 1, y + 2, 'X')
+  },
+  // July: a swirling wind spirit with a capsule toy machine for a belly.
+  gale(g) {
+    for (let i = 0; i < 3; i++) ball(g, 16, 14 - i, 11 - i * 3, 9 - i * 2.5, i % 2 ? ['V', 'X', 'w'] : ['P', 'R', 'w'])
+    eye(g, 10, 5)
+    eye(g, 16, 5)
+    ball(g, 16, 17, 6, 6, ['V', 'W', 'X'])
+    for (const [x, y, c] of [[13, 15, 'H'], [17, 14, 'T'], [15, 19, 'N'], [19, 18, 'K']] as const) box(g, x, y, x + 1, y + 1, c)
+    box(g, 12, 23, 20, 26, 'H')
+    box(g, 15, 24, 17, 25, 'k')
+    line(g, 2, 10, 6, 8, 'R')
+    line(g, 26, 22, 31, 20, 'R')
+    line(g, 1, 20, 5, 19, 'R')
+  },
+  // August: a small green gremlin hugging a giant shiny phone.
+  gremlin(g) {
+    ball(g, 12, 15, 8, 8, GREEN)
+    line(g, 5, 9, 1, 4, 'K', 2)
+    line(g, 19, 9, 23, 4, 'K', 2)
+    eye(g, 7, 12, 4)
+    eye(g, 13, 12, 4)
+    line(g, 8, 19, 15, 19, 'k')
+    put(g, 10, 20, 'w')
+    box(g, 20, 5, 30, 26, 'k')
+    box(g, 21, 7, 29, 23, 'W')
+    box(g, 21, 7, 29, 9, 'X')
+    box(g, 24, 24, 26, 25, 'Q')
+    line(g, 22, 11, 26, 11, 'w')
+    for (const [x, y] of [[30, 2], [18, 2]] as const) { put(g, x, y, 'U'); put(g, x, y + 1, 'U') }
+  },
+  // September: an elf in red and green with a calendar and a shopping bag, already in September.
+  elf(g) {
+    line(g, 14, 0, 19, 6, 'J', 2)
+    ball(g, 13, 0, 1.5, 1.5, ['w', 'w', 'w'])
+    box(g, 10, 6, 22, 8, 'K')
+    ball(g, 16, 12, 6, 5, ['E', 'F', 'U'])
+    eye(g, 12, 10)
+    eye(g, 17, 10)
+    line(g, 14, 15, 18, 15, 'k')
+    box(g, 9, 17, 23, 25, 'H')
+    box(g, 9, 21, 23, 22, 'T')
+    box(g, 12, 26, 14, 27, 'J')
+    box(g, 18, 26, 20, 27, 'J')
+    box(g, 0, 12, 7, 21, 'w')
+    box(g, 0, 12, 7, 14, 'H')
+    for (const [x, y] of [[2, 16], [5, 16], [2, 19], [5, 19]] as const) put(g, x, y, 'P')
+    box(g, 25, 16, 31, 25, 'T')
+    line(g, 26, 16, 28, 12, 'S')
+    line(g, 30, 16, 28, 12, 'S')
+  },
+  // October: a ghostly shopping cart with glowing eyes and floating boxes.
+  ghost(g) {
+    line(g, 2, 3, 6, 3, 'P', 1)
+    line(g, 6, 3, 9, 18, 'P', 1)
+    box(g, 8, 8, 28, 18, 'R')
+    for (let x = 10; x <= 26; x += 4) line(g, x, 9, x, 17, 'Q')
+    line(g, 9, 13, 27, 13, 'Q')
+    box(g, 8, 8, 28, 8, 'P')
+    box(g, 13, 11, 15, 13, 'T')
+    box(g, 20, 11, 22, 13, 'T')
+    put(g, 14, 12, 'k'); put(g, 21, 12, 'k')
+    line(g, 15, 16, 20, 16, 'k')
+    for (const x of [10, 24]) { ball(g, x + 0.5, 23, 2.5, 2.5, FOG); put(g, x, 23, 'k') }
+    for (const [x, y] of [[12, 1], [21, 3]] as const) { box(g, x, y, x + 4, y + 3, 'E'); line(g, x + 2, y, x + 2, y + 3, 'D') }
+  },
+  // November: a sly orange fox with a stack of vouchers and a countdown clock.
+  fox(g) {
+    ball(g, 18, 17, 9, 7, ['D', 'E', 'F'])
+    ball(g, 28, 13, 3.5, 7, ['D', 'E', 'w'])
+    ball(g, 11, 9, 7, 6, ['D', 'E', 'F'])
+    line(g, 6, 4, 6, 0, 'D', 2)
+    line(g, 14, 4, 15, 0, 'D', 2)
+    box(g, 2, 10, 7, 14, 'w')
+    put(g, 2, 10, 'k')
+    eye(g, 8, 7)
+    eye(g, 13, 7)
+    box(g, 13, 23, 15, 27, 'D')
+    box(g, 21, 23, 23, 27, 'D')
+    for (let i = 0; i < 3; i++) box(g, 0 + i, 18 + i * 2, 8 + i, 19 + i * 2, i % 2 ? 'U' : 'T')
+    ball(g, 24, 4, 3.5, 3.5, ['P', 'R', 'w'])
+    line(g, 24, 4, 24, 2, 'k')
+    line(g, 24, 4, 26, 4, 'k')
+  },
+  // December: a big white yeti carrying a stack of wrapped presents.
+  yeti(g) {
+    ball(g, 16, 15, 11, 10, ['Q', 'R', 'w'])
+    ball(g, 12, 10, 6, 5, ['P', 'Q', 'R'])
+    eye(g, 9, 8)
+    eye(g, 14, 8)
+    line(g, 10, 13, 15, 13, 'k')
+    put(g, 11, 14, 'w'); put(g, 14, 14, 'w')
+    box(g, 9, 24, 13, 27, 'Q')
+    box(g, 19, 24, 23, 27, 'Q')
+    for (const [x0, y0, x1, y1, c, r] of [[20, 14, 30, 22, 'H', 'U'], [21, 7, 29, 13, 'K', 'H'], [23, 2, 28, 6, 'N', 'U']] as const) {
+      box(g, x0, y0, x1, y1, c)
+      line(g, Math.floor((x0 + x1) / 2), y0, Math.floor((x0 + x1) / 2), y1, r)
+      line(g, x0, Math.floor((y0 + y1) / 2), x1, Math.floor((y0 + y1) / 2), r)
+    }
+    // Santa hat on its head, tipping left.
+    ball(g, 12, 4, 6, 1.5, ['P', 'R', 'w'])
+    ball(g, 11, 2, 4.5, 1.6, ['G', 'H', 'I'])
+    ball(g, 6, 1, 2.5, 1.2, ['G', 'H', 'I'])
+    ball(g, 3, 2, 1.5, 1.5, ['w', 'w', 'w'])
+  },}
 
 export function MonsterSprite({ id, hidden, label, className }: { id: string; /** Not met yet: only its shape. */ hidden?: boolean; label?: string; className?: string }) {
   const grid = useMemo(() => {

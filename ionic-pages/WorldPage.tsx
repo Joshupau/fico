@@ -16,7 +16,7 @@ import { BridgeSprite, EnvelopeSprite, NestSprite } from '@/components/pet/pixel
 import { SayBubble, WorldPlayers } from '@/components/pet/world-players'
 import { SoundButtons } from '@/components/pet/sound-buttons'
 import { TextBox } from '@/components/pet/text-box'
-import { CampSprite, DenSprite, GroundLayer, HouseSprite, SignSprite, isHouse } from '@/components/pet/world-art'
+import { CampSprite, DenSprite, GateSprite, GroundLayer, HouseSprite, SignSprite, isHouse } from '@/components/pet/world-art'
 import { usePetGame } from '@/hooks/use-pet-game'
 import { useLiveWorld, type Other } from '@/hooks/use-live-world'
 import { useOneMapDevice } from '@/hooks/use-one-map-device'
@@ -33,7 +33,8 @@ import { dailyFoe, dailyState, dailyTalk, type DailyState } from '@/utils/daily-
 import { LANDS } from '@/utils/page-scenes'
 import { nestStage } from '@/utils/pet-scene'
 import type { PetState } from '@/utils/pet'
-import { MAP_H, MAP_W, PLACES, THINGS, facing, isOpen, landInfo, pathTo, step, talk, tileAt, validSpot, wildFoe, type Dir, type PlaceId, type Spot, type Thing, type WorldFacts } from '@/utils/world'
+import { seasonFor } from '@/utils/seasons'
+import { MAP_H, MAP_W, PLACES, SEASON_START, THINGS, facing, isOpen, landInfo, pathTo, step, talk, tileAt, validSpot, wildFoe, type Dir, type PlaceId, type Spot, type Thing, type WorldFacts } from '@/utils/world'
 import { Follower } from '@/components/pet/sub-pet-art'
 
 /** Size of a tile on screen, and how long one step takes. */
@@ -88,7 +89,8 @@ function World({ state }: { state: PetState }) {
   const setOnline = useWorldStore((s) => s.setOnline)
   const [asking, setAsking] = useState(online === null)
   const [saying, setSaying] = useState(false)
-  const live = useLiveWorld({ on: here && online === true, spot, stepMs: STEP_MS, handedOff: taken })
+  // The season land is walked alone for now: the shared Map only has rooms for the four lands.
+  const live = useLiveWorld({ on: here && online === true && spot.land !== 'season', spot, stepMs: STEP_MS, handedOff: taken })
   const savedHand = useBattleHand((s) => s.hand)
   const [joining, setJoining] = useState(false)
 
@@ -185,10 +187,19 @@ function World({ state }: { state: PetState }) {
   const says = thing?.kind === 'daily' ? dailyTalk(daily, dailyNow) : thing ? talk(thing, facts, state.beaten, state.earned, state.bosses) : null
   const act = () => {
     if (!says?.action || taken) return
+    if (says.action.travel) {
+      held.current = null
+      route.current = []
+      at.current = SEASON_START
+      setSpot(SEASON_START)
+      setNotice(null)
+      playSound('travel')
+      return
+    }
     playSound('open')
     history.push(says.action.href ?? (says.action.boss ? `/pet/battle?boss=${says.action.boss}` : `/pet/battle?fight=${says.action.fight}`))
   }
-  const together = online && live.status === 'on' && thing?.kind === 'boss' ? thing.id : null
+  const together = online && live.status === 'on' && thing?.kind === 'boss' && thing.land !== 'season' ? thing.id : null
   const waiting = live.parties.find((p) => p.boss === together)?.count ?? 0
   const fightTogether = () => {
     if (!together || joining) return
@@ -398,6 +409,10 @@ function World({ state }: { state: PetState }) {
                 <span className="text-xs text-muted-foreground">{l.id === spot.land ? `${name} is here` : isOpen(l.id, state.level) ? 'Open' : `Opens at level ${l.from}`}</span>
               </li>
             ))}
+            <li className="border border-border bg-card px-3 py-2 text-sm text-foreground rounded-2xl">
+              <span className="block font-semibold">{seasonFor().name}</span>
+              <span className="text-xs text-muted-foreground">{spot.land === 'season' ? `${name} is here` : 'This month, through the Season Gate'}</span>
+            </li>
           </ul>
         </section>
       )}
@@ -495,6 +510,7 @@ function ThingArt({ t, facts, beaten, earned, bosses, daily }: { t: Thing; facts
     )
   }
   if (t.kind === 'sign') return <SignSprite className="h-11 w-auto" />
+  if (t.kind === 'gate') return <GateSprite className="-mb-1 h-16 w-auto max-w-none" />
   if (t.kind === 'trophy')
     return (
       <span className="flex flex-col items-center">
