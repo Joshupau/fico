@@ -47,9 +47,11 @@ export const authRedirectError: string | null = (() => {
   return params.get("error_description") || "That sign-in link didn't work. Please try again.";
 })();
 
+// A Vercel preview without the Supabase settings runs in demo mode (NEXT_PUBLIC_DEMO_FALLBACK, see
+// next.config.js), so a placeholder address stands in here and is never called.
 const client = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+  process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://demo.invalid',
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'demo',
   {
     auth: {
       storage: Capacitor.isNativePlatform() ? capacitorPreferencesStorage : webStorage,

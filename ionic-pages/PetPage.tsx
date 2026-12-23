@@ -10,6 +10,7 @@ import { format, subDays } from 'date-fns'
 import { ChevronRight, Map as MapIcon, Shirt } from 'lucide-react'
 import { EmptyState } from '@/components/peacock-mascot'
 import { PixelPet } from '@/components/pet/pixel-pet'
+import { FlagSprite } from '@/components/pet/pixel-sprites'
 import { LevelBar, NameDialog, NameTag, StreakChip } from '@/components/pet/pet-parts'
 import { Skeleton } from '@/components/ui/skeleton'
 import { usePetGame, type PetGame } from '@/hooks/use-pet-game'
@@ -23,7 +24,6 @@ import {
   LOOK_NAME,
   SLOTS,
   TROPHIES,
-  XP_PER_DAY,
   lockText,
   owns,
   toggleWear,
@@ -102,7 +102,7 @@ export default function PetPage() {
                 </Link>
                 <Link to="/pet/milestones" className={cn(linkButton, 'border border-border bg-secondary text-foreground')}>
                   <MapIcon className="h-4 w-4" />
-                  Milestones
+                  Trail
                 </Link>
               </div>
             </section>
@@ -236,13 +236,22 @@ export function PetDressPage() {
 
 // --- milestones ------------------------------------------------------------------------------------
 
-const ROW = 76
-const nodeX = (i: number) => 34 + 60 * (0.5 + 0.5 * Math.sin(i * 1.1))
+const ROW = 84
+const nodeX = (i: number) => 28 + 56 * (0.5 + 0.5 * Math.sin(i * 1.1))
+/** Trail points from stop `from` to stop `to` (the flag's foot), smoothed with a midpoint between stops. */
+const trailPoints = (from: number, to: number) => {
+  const pts: string[] = []
+  for (let i = from; i <= to; i++) {
+    pts.push(`${nodeX(i)},${i * ROW + 8 + 44}`)
+    if (i < to) pts.push(`${(nodeX(i) + nodeX(i + 1)) / 2 + 10},${i * ROW + 8 + 44 + ROW / 2}`)
+  }
+  return pts.join(' ')
+}
 
 export function PetMilestonesPage() {
   const game = usePetGame({ drive: true })
   return (
-    <Shell eyebrow="Your pet" title="Milestones">
+    <Shell eyebrow="Your pet" title="Trail">
       <Gate game={game}>
         {(state) => {
           const logged = new Set(game.facts.loggedDays)
@@ -252,10 +261,65 @@ export function PetMilestonesPage() {
             <>
               <section className={cn(card, 'p-4 sm:p-5')}>
                 <LevelBar state={state} />
-                <p className="mt-2 text-xs text-muted-foreground">Trophy +100 XP · achievements +20 to +200 · each day you log +{XP_PER_DAY}</p>
               </section>
 
-              <section className={cn(card, 'mt-3 p-4 sm:p-5')} aria-label="Logging streak">
+
+
+              <div className="mt-6 flex items-baseline justify-between gap-3 px-1">
+                <h2 className="font-heading text-lg font-semibold text-foreground">The trail</h2>
+                <span className="text-sm text-muted-foreground">{state.isMax ? 'All levels done' : `${state.levelSpan - state.intoLevel} XP to level ${state.level + 1}`}</span>
+              </div>
+              <p className="mt-0.5 px-1 text-sm text-muted-foreground">
+                {state.name || 'Your pet'} walks one stop per level. Clothes wait at the stop where they&apos;re won; trophies stand beside the path.
+              </p>
+              {/* One trail instead of a level list and a trophy shelf: stops are levels (a flag each, green once
+                  passed), the pet stands at the stop it has reached, and each trophy is a landmark by a stop. */}
+              <ol className={cn(card, 'relative mt-3 overflow-hidden')} aria-label="Levels, what each one unlocks, and trophies" style={{ height: LEVELS.length * ROW + 16 }}>
+                <svg aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full">
+                  <polyline fill="none" className="stroke-secondary" strokeWidth="14" strokeLinejoin="round" strokeLinecap="round" points={trailPoints(0, LEVELS.length - 1)} />
+                  <polyline fill="none" stroke="#E3AA45" strokeWidth="14" strokeLinejoin="round" strokeLinecap="round" points={trailPoints(0, state.level - 1)} />
+                  <polyline fill="none" stroke="#C2841B" strokeWidth="2" strokeDasharray="1 7" strokeLinecap="round" points={trailPoints(0, state.level - 1)} />
+                </svg>
+                {LEVELS.map((xp, i) => {
+                  const n = i + 1
+                  const done = n < state.level
+                  const now = n === state.level
+                  const rewards = [...(GROW[n] ? [GROW[n][1]] : []), ...CLOTHES.filter((c) => c.level === n || (n === 1 && c.start)).map((c) => `${c.em} ${c.name}`)]
+                  const trophy = TROPHIES[i - 2]
+                  const got = trophy && state.earned.has(trophy.id)
+                  return (
+                    <li key={n} className="absolute inset-x-0" style={{ top: i * ROW + 8, height: ROW }} aria-current={now ? 'step' : undefined}>
+                      <FlagSprite state={done ? 'done' : now ? 'now' : 'ahead'} className="absolute top-2 h-9 w-auto" style={{ left: nodeX(i) - 6 }} />
+                      {now && (
+                        <PixelPet
+                          piece={state.look}
+                          wear={state.wearing}
+                          spin={false}
+                          label={`${state.name || 'Your pet'} is here`}
+                          className="absolute -top-3 h-16 w-14"
+                          style={{ left: nodeX(i) + 14 }}
+                        />
+                      )}
+                      <div className="absolute top-3 text-xs leading-snug text-muted-foreground" style={{ left: nodeX(i) + (now ? 74 : 36), right: trophy ? 76 : 12 }}>
+                        <span className={cn('block text-[13.5px] font-semibold', done || now ? 'text-foreground' : 'text-muted-foreground')}>
+                          Level {n}
+                          {now ? " · you're here" : ''}
+                        </span>
+                        <span className="line-clamp-2">{rewards.join(' · ')}</span>
+                        <span className="block opacity-70">{xp} XP</span>
+                      </div>
+                      {trophy && (
+                        <div className="absolute right-2 top-0 w-16 text-center" aria-label={`Trophy, ${trophy.name}: ${got ? 'earned' : `locked, ${trophy.how}`}`} role="img">
+                          <PixelPet piece={trophy.id} locked={!got} spin={false} className={cn('h-12 w-full', !got && 'opacity-40')} />
+                          <span className={cn('block truncate text-[10.5px] font-medium', got ? 'text-foreground' : 'text-muted-foreground')}>{trophy.name}</span>
+                        </div>
+                      )}
+                    </li>
+                  )
+                })}
+              </ol>
+
+              <section className={cn(card, 'mt-6 p-4 sm:p-5')} aria-label="Logging streak">
                 <div className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-1.5">
                   <div className="row-span-2 min-w-16 text-center font-heading text-[34px] font-bold leading-none text-warning">
                     {state.streak}
@@ -295,43 +359,6 @@ export function PetMilestonesPage() {
                 </div>
                 <p className="mt-3 text-xs text-muted-foreground">Missing a day only resets the streak. Levels, clothes and trophies are never taken away.</p>
               </section>
-
-              <div className="mt-6 flex items-baseline justify-between gap-3 px-1">
-                <h2 className="font-heading text-lg font-semibold text-foreground">Level map</h2>
-                <span className="text-sm text-muted-foreground">{state.isMax ? 'All levels done' : `${state.levelSpan - state.intoLevel} XP to level ${state.level + 1}`}</span>
-              </div>
-              <ol className="relative mt-1" aria-label="Levels and what each one unlocks" style={{ height: LEVELS.length * ROW }}>
-                <svg aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full">
-                  <polyline fill="none" className="stroke-border" strokeWidth="4" strokeDasharray="2 8" strokeLinecap="round" points={LEVELS.map((_, i) => `${nodeX(i)},${i * ROW + 38}`).join(' ')} />
-                </svg>
-                {LEVELS.map((xp, i) => {
-                  const n = i + 1
-                  const done = n < state.level
-                  const now = n === state.level
-                  const rewards = [...(GROW[n] ? [GROW[n].join(' ')] : []), ...CLOTHES.filter((c) => c.level === n || (n === 1 && c.start)).map((c) => `${c.em} ${c.name}`)]
-                  return (
-                    <li key={n} className="absolute inset-x-0" style={{ top: i * ROW, height: ROW }} aria-current={now ? 'step' : undefined}>
-                      <span
-                        className={cn(
-                          'absolute top-3.5 grid size-12 -translate-x-1/2 place-items-center rounded-full border-[3px] font-heading text-base font-bold',
-                          done ? 'border-gold bg-gold text-background' : now ? 'border-accent bg-background text-foreground shadow-[0_0_0_6px_color-mix(in_srgb,var(--accent)_15%,transparent)]' : 'border-border bg-secondary text-muted-foreground'
-                        )}
-                        style={{ left: nodeX(i) }}
-                      >
-                        {done ? '✓' : n}
-                      </span>
-                      <div className="absolute right-0 top-4 text-xs leading-snug text-muted-foreground" style={{ left: nodeX(i) + 36 }}>
-                        <span className={cn('block text-[13.5px] font-semibold', done || now ? 'text-foreground' : 'text-muted-foreground')}>
-                          Level {n}
-                          {now ? " · you're here" : ''}
-                        </span>
-                        {rewards.join(' · ')}
-                        <span className="block opacity-70">{xp} XP</span>
-                      </div>
-                    </li>
-                  )
-                })}
-              </ol>
 
               <div className="mt-6 flex items-baseline justify-between gap-3 px-1">
                 <h2 className="font-heading text-lg font-semibold text-foreground">Achievements</h2>

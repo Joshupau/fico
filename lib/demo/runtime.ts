@@ -7,7 +7,16 @@ import type { SyncEngine } from '../local/sync'
  */
 export async function startDemoRuntime(userId: string, email: string | undefined, username: string | undefined, release: () => void): Promise<Runtime> {
   const [{ LocalDatabase }, { seedDemo }] = await Promise.all([import('../local/database'), import('./seed')])
-  const local = await LocalDatabase.open({ userId, email, username })
+  // In memory, not IndexedDB: the made-up data is seeded again on each load anyway, and this avoids the
+  // browser storage that some phone browsers block or evict (Brave and Safari on iPhone).
+  const { PGlite } = await import('@electric-sql/pglite')
+  const local = await LocalDatabase.open({
+    userId,
+    email,
+    username,
+    factory: () => PGlite.create('memory://'),
+    legacy: { list: async () => [], remove: async () => {} },
+  })
   try {
     if ((await local.meta('last_pull_at')) === null) {
       await seedDemo(local.engine)

@@ -840,7 +840,7 @@ export function FloatingAgent() {
             if (justDragged.current) return
             // Online, the launcher opens the full Fico chat page. Offline (or in demo) it opens this
             // on-device panel, which logs entries without the AI model.
-            const demo = process.env.NODE_ENV !== 'production' && process.env.NEXT_PUBLIC_DEMO === 'on'
+            const demo = ((process.env.NODE_ENV !== 'production' && process.env.NEXT_PUBLIC_DEMO === 'on') || process.env.NEXT_PUBLIC_DEMO_FALLBACK === 'on')
             if (!isOpen && navigator.onLine && !demo) history.push('/chat')
             else setIsOpen(!isOpen)
           }}

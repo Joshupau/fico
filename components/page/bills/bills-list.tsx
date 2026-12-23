@@ -28,6 +28,8 @@ import {
 } from 'lucide-react'
 import { formatDate, formatDueDateLabel, getDaysFromToday, formatMoney } from '@/utils/formatter'
 import { useSettingsStore } from '@/store/settings-store'
+import { EnvelopeSprite } from '@/components/pet/pixel-sprites'
+import { envelopeState } from '@/utils/pet-scene'
 
 interface BillsListProps {
   bills: Bill[]
@@ -142,6 +144,7 @@ export function BillsList({
             : 'border-destructive/20 bg-gradient-to-br from-destructive/8 via-destructive/4 to-transparent'
         const statusTone = isOverdue ? 'text-warning' : isIncome ? 'text-success' : 'text-destructive'
         const walletName = bill.wallet?.name || bill.walletId
+        const envelope = envelopeState({ type: bill.type, settled: isSettled, dueDays: typeof dueDays === 'number' ? dueDays : null })
         const categoryName = bill.category?.name || bill.categoryId
 
         return (
@@ -151,6 +154,13 @@ export function BillsList({
           >
             <CardContent className="p-4 sm:p-5">
               <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                <div className="flex min-w-0 items-start gap-3">
+                {/* Each bill is an envelope: sealed while due, tilted forward when due within 3 days,
+                    an amber tab when late, opened and stamped once paid; income carries a coin. */}
+                <EnvelopeSprite
+                  state={envelope}
+                  className={`mt-0.5 h-10 w-auto shrink-0 ${envelope === 'soon' ? '-rotate-6 -translate-y-0.5' : ''} ${isSettled ? 'opacity-80' : ''}`}
+                />
                 <div className="space-y-3 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <p className="text-base font-semibold text-foreground truncate">{bill.name}</p>
@@ -210,6 +220,7 @@ export function BillsList({
                       </div>
                     )}
                   </div>
+                </div>
                 </div>
 
                 <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5">

@@ -1,9 +1,10 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type CSSProperties } from 'react'
 import { buildPiece, renderStack, silhouette } from '@/lib/pixel-fico/engine'
 import { cn } from '@/lib/utils'
 
+export type Fan = 'open' | 'half' | 'folded'
 export type PixelPiece = 'egg' | 'chick' | 'young' | 'peacock' | 'coin' | 'wallet' | 'chest' | 'piggy' | 'card' | 'growth' | 'shield'
 
 interface PixelPetProps {
@@ -15,8 +16,13 @@ interface PixelPetProps {
   spin?: boolean
   /** Drag or use the arrow keys to turn it. */
   turnable?: boolean
+  /** How far the tail is spread (young and adult peacock only). */
+  fan?: Fan
+  /** The turn it rests at, in radians (0 faces you; the default is a three-quarter view). */
+  facing?: number
   /** Sets the size: the art fills the box's height, centred. */
   className?: string
+  style?: CSSProperties
   label?: string
 }
 
@@ -49,7 +55,7 @@ const START = 0.45
  * Sprite-stacked pixel Fico (or a trophy piece), drawn on a canvas that turns. It only redraws
  * when the turn reaches a new step, and stops while off screen (Ionic keeps old pages mounted).
  */
-export function PixelPet({ piece, wear = [], locked, spin = true, turnable, className, label }: PixelPetProps) {
+export function PixelPet({ piece, wear = [], locked, spin = true, turnable, fan = 'open', facing = START, className, style, label }: PixelPetProps) {
   const boxRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const wearKey = wear.join(',')
@@ -59,13 +65,14 @@ export function PixelPet({ piece, wear = [], locked, spin = true, turnable, clas
     const canvas = canvasRef.current
     if (!box || !canvas) return
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const vol = buildPiece(piece, wearKey ? wearKey.split(',') : [])
+    const vol = buildPiece(piece, wearKey ? wearKey.split(',') : [], fan)
     const S = Math.ceil(Math.hypot(vol.W, vol.D)) + 2
     const BW = S + 4
     const BH = Math.ceil(S) + Math.ceil(vol.H * 2.6) + 12
     // Frame the piece tightly, whatever its turn: the widest voxel from the centre, the tallest slice
     // and the ground shadow. Pieces of every size then fill their box the same way.
-    const b = bounds(vol)
+    // A folded tail is framed like the open one, so the bird keeps its size when the fan changes.
+    const b = bounds(fan === 'open' ? vol : buildPiece(piece, wearKey ? wearKey.split(',') : [], 'open'))
     const cx = (BW - 1) / 2
     const cy0 = BH - 6 - (S * SQUASH) / 2
     const shadowR = Math.max(vol.W, vol.D) * 0.42
@@ -97,7 +104,7 @@ export function PixelPet({ piece, wear = [], locked, spin = true, turnable, clas
       lastStep = -1
     }
 
-    let angle = START
+    let angle = facing
     let vel = 0
     let lastStep = -1
     let raf = 0
@@ -200,10 +207,10 @@ export function PixelPet({ piece, wear = [], locked, spin = true, turnable, clas
       canvas.removeEventListener('pointercancel', up)
       canvas.removeEventListener('keydown', key)
     }
-  }, [piece, wearKey, locked, spin, turnable])
+  }, [piece, wearKey, locked, spin, turnable, fan, facing])
 
   return (
-    <div ref={boxRef} className={cn('flex items-end justify-center', className)}>
+    <div ref={boxRef} className={cn('flex items-end justify-center', className)} style={style}>
       <canvas
         ref={canvasRef}
         className={cn('block [image-rendering:pixelated]', turnable && 'cursor-grab touch-pan-y focus-visible:rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:cursor-grabbing')}

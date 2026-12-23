@@ -3,7 +3,9 @@
 //
 // It only switches on in a local dev server started with NEXT_PUBLIC_DEMO=on (checked inline in
 // lib/local/client.ts and session.ts, so the bundler can drop it). A production build
-// (NODE_ENV=production) never runs it, whatever the env says.
+// (NODE_ENV=production) never runs it, whatever the env says, with one exception: a Vercel preview built
+// without the Supabase settings sets NEXT_PUBLIC_DEMO_FALLBACK=on (next.config.js) so its link opens on
+// made-up data. The live site (VERCEL_ENV=production) and any build with the settings never get it.
 
 export const DEMO_USER_ID = 'de300000-0000-4000-8000-000000000001'
 

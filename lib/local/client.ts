@@ -89,7 +89,8 @@ async function guardHeavyWork<T>(work: () => Promise<T>): Promise<T> {
 
 export const offlineEnabled = () =>
   typeof window !== 'undefined' &&
-  typeof indexedDB !== 'undefined' &&
+  // Demo mode keeps its database in memory, so it doesn't need IndexedDB.
+  (typeof indexedDB !== 'undefined' || (process.env.NODE_ENV !== 'production' && process.env.NEXT_PUBLIC_DEMO === 'on') || process.env.NEXT_PUBLIC_DEMO_FALLBACK === 'on') &&
   process.env.NEXT_PUBLIC_BACKEND === 'supabase' &&
   process.env.NEXT_PUBLIC_OFFLINE !== 'off'
 
@@ -219,6 +220,13 @@ function acquireDbLock(): Promise<(() => void) | null> {
 
 async function startRuntime(entry: Starting, email?: string, username?: string): Promise<Runtime | null> {
   const { userId } = entry
+  // Written out (not isDemo()) so production builds drop demo mode and its made-up data entirely.
+  // Demo mode runs before the tab lock: its database is in memory, so every tab can have its own, and
+  // there is no server to fall back to.
+  if (((process.env.NODE_ENV !== 'production' && process.env.NEXT_PUBLIC_DEMO === 'on') || process.env.NEXT_PUBLIC_DEMO_FALLBACK === 'on')) {
+    const { startDemoRuntime } = await import('../demo/runtime')
+    return startDemoRuntime(userId, email, username, () => {})
+  }
   const release = await acquireDbLock()
   if (!release) return null
 
@@ -226,11 +234,6 @@ async function startRuntime(entry: Starting, email?: string, username?: string):
   void navigator.storage?.persist?.().catch(() => false)
 
   let local: LocalDatabase | null = null
-  // Written out (not isDemo()) so production builds drop demo mode and its made-up data entirely.
-  if (process.env.NODE_ENV !== 'production' && process.env.NEXT_PUBLIC_DEMO === 'on') {
-    const { startDemoRuntime } = await import('../demo/runtime')
-    return startDemoRuntime(userId, email, username, release)
-  }
   try {
     const [{ LocalDatabase }, { SyncEngine }] = await Promise.all([import('./database'), import('./sync')]).catch((e) => {
       reloadIfStale(e)
