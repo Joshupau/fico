@@ -369,7 +369,7 @@ function Duel({ f, state, loggedToday, onLeave }: { f: Friend; state: PetState; 
   const saved = useBattleHand((s) => s.hand)
   const [hand] = useState(() => validHand(saved, state))
   const [foe] = useState(() => rivalFoe({ id: f.id, petName: f.petName, level: f.level, hand: f.hand }))
-  const [prizeXp] = useState(() => (state.wonToday ? 0 : XP_PER_WIN_DAY))
+  const [prizeXp] = useState(() => (state.wonToday || !state.dayCounted ? 0 : XP_PER_WIN_DAY))
   const [fight, setFight] = useState(1)
   const name = state.name || 'Fico'
   const keep = (won: boolean) =>

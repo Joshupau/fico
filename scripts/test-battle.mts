@@ -78,6 +78,12 @@ MONSTERS.forEach((m, i) => {
   if (i >= 4) check(`${m.name} is hard three levels early`, early.win < at.win && early.win < 0.75, early)
 })
 
+// Strength comes from the level, never from money.
+const rich = player(1, [], ['coin', 'wallet', 'piggy', 'shield', 'card', 'growth', 'chest', 'peacock'])
+check('money trophies give no cards', CARDS.filter((c) => ownsCard(c, rich)).length === STARTER_HAND.length)
+const hit = (level: number) => { const b = startBattle(MONSTERS[7], STARTER_HAND, level, false); return b.foeHp - playTurn(b, 'coin', 'Pip', half).battle.foeHp }
+check('every level adds HP and never lowers a hit', Array.from({ length: 11 }, (_, i) => i + 1).every((l) => startBattle(imp, STARTER_HAND, l + 1, false).maxHp > startBattle(imp, STARTER_HAND, l, false).maxHp && hit(l + 1) >= hit(l)) && hit(12) > hit(1) * 1.7)
+
 if (failures) {
   console.error(`\n${failures} failed`)
   process.exit(1)

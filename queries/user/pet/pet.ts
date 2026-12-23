@@ -9,7 +9,7 @@ import { supabase } from '@/utils/supabase-client'
 import { goalProgress } from '@/components/page/goals/goal-progress'
 import type { Goal } from '@/types/goal'
 import { loadSocialFacts } from '@/queries/user/friends/friends'
-import { NO_FACTS, type PetFacts, type PetRow } from '@/utils/pet'
+import { NO_FACTS, logDays, type PetFacts, type PetRow } from '@/utils/pet'
 
 export const PET_KEY = ['pet']
 export const PET_FACTS_KEY = ['pet', 'facts']
@@ -116,12 +116,14 @@ async function loadFacts(since: string): Promise<PetFacts> {
     within(1500, loadSocialFacts(), { friendCount: 0, referred: false }),
   ])
 
-  // XP days: entered after the pet arrived. Streak days: entered or dated that day, any time, so the
-  // streak shows the logging the user already does (it read 0 when only post-pet days counted).
+  // XP days: entered after the pet arrived. Streak days: from all history, so the
+  // streak shows the logging the user already does. logDays says how late an entry can be.
   const sinceMs = new Date(since).getTime()
   const localDay = (v: unknown) => (v ? format(new Date(String(v)), 'yyyy-MM-dd') : null)
-  const loggedDays = [...new Set(logged.filter((t) => new Date(t.created_at).getTime() >= sinceMs).map((t) => localDay(t.created_at)!))]
-  const activeDays = [...new Set(logged.flatMap((t) => [localDay(t.created_at), localDay(t.date)]).filter((d): d is string => !!d))]
+  const entries = logged.map((t) => ({ made: localDay(t.created_at)!, dated: localDay(t.date), at: new Date(t.created_at).getTime() }))
+  const sinceDay = localDay(since)!
+  const loggedDays = logDays(entries.filter((t) => t.at >= sinceMs)).filter((d) => d >= sinceDay)
+  const activeDays = logDays(entries)
 
   const activeWallets = wallets.filter((w) => w.status !== 'archived')
   const goalWallets = activeWallets.filter((w) => w.type !== 'credit_card').map((w) => ({ id: String(w.id), name: w.name, type: w.type, balance: Number(w.balance) || 0 }))

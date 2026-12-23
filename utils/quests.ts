@@ -4,7 +4,7 @@
 
 export type QuestId = 'log' | 'bills' | 'battle'
 /** Things only this device knows about today. The rest comes from saved data. */
-export type QuestMark = 'none-spent' | 'saw-bills'
+export type QuestMark = 'saw-bills'
 
 export interface Quest {
   id: QuestId
@@ -13,10 +13,10 @@ export interface Quest {
   href?: string
 }
 
-export function dailyQuests(input: { loggedToday: boolean; wonToday: boolean; marks: QuestMark[] }): { quests: Quest[]; allDone: boolean } {
-  const { loggedToday, wonToday, marks } = input
+export function dailyQuests(input: { loggedToday: boolean; noSpendToday: boolean; wonToday: boolean; marks: QuestMark[] }): { quests: Quest[]; allDone: boolean } {
+  const { loggedToday, noSpendToday, wonToday, marks } = input
   const quests: Quest[] = [
-    { id: 'log', text: marks.includes('none-spent') && !loggedToday ? 'Nothing spent today' : 'Log something today', done: loggedToday || marks.includes('none-spent'), href: '/dashboard?add=expense' },
+    { id: 'log', text: noSpendToday && !loggedToday ? 'Nothing spent today' : 'Log something today', done: loggedToday || noSpendToday, href: '/dashboard?add=expense' },
     { id: 'bills', text: 'Look at your next bill', done: marks.includes('saw-bills'), href: '/bills' },
     { id: 'battle', text: 'Beat a monster', done: wonToday, href: '/pet/battle' },
   ]
