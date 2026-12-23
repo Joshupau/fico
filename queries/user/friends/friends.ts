@@ -37,6 +37,11 @@ export interface Friend {
   best: number
   cardUpdatedAt: string | null
   since: string
+  /** The four cards their pet fights with (empty: the starters). */
+  hand: string[]
+  /** Friend battles between you two: won by you, won by them. */
+  myWins: number
+  theirWins: number
 }
 
 export interface PetCard {
@@ -46,9 +51,10 @@ export interface PetCard {
   level: number
   streak: number
   best: number
+  hand: string[]
 }
 
-export const PET_CARD_FIELDS: (keyof PetCard)[] = ['petName', 'look', 'wearing', 'level', 'streak', 'best']
+export const PET_CARD_FIELDS: (keyof PetCard)[] = ['petName', 'look', 'wearing', 'level', 'streak', 'best', 'hand']
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const toFriend = (r: any): Friend => ({
@@ -63,12 +69,30 @@ const toFriend = (r: any): Friend => ({
   best: Number(r.best_streak) || 0,
   cardUpdatedAt: r.card_updated_at ?? null,
   since: String(r.since ?? ''),
+  hand: Array.isArray(r.hand) ? r.hand.map(String) : [],
+  myWins: Number(r.my_wins) || 0,
+  theirWins: Number(r.their_wins) || 0,
 })
 
 // --- sample friends for demo mode ----------------------------------------------------------------
 
 let demoFriends: Friend[] = [
-  { id: 'd1', kind: 'incoming', username: 'bea', petName: 'Kiko', look: 'egg', wearing: [], level: 1, streak: 0, best: 0, cardUpdatedAt: null, since: '2026-12-22' },
+  {
+    id: 'd1',
+    kind: 'incoming',
+    username: 'bea',
+    petName: 'Kiko',
+    look: 'egg',
+    wearing: [],
+    level: 1,
+    streak: 0,
+    best: 0,
+    cardUpdatedAt: null,
+    since: '2026-12-22',
+    hand: [],
+    myWins: 0,
+    theirWins: 0,
+  },
   {
     id: 'd2',
     kind: 'friend',
@@ -81,6 +105,9 @@ let demoFriends: Friend[] = [
     best: 30,
     cardUpdatedAt: '2026-12-23',
     since: '2026-12-01',
+    hand: ['fullfan', 'm-toad', 'flame', 'merienda'],
+    myWins: 1,
+    theirWins: 3,
   },
   {
     id: 'd3',
@@ -88,14 +115,32 @@ let demoFriends: Friend[] = [
     username: 'ana',
     petName: 'Piso',
     look: 'young',
-    wearing: ['flowers', 'scarf'],
+    wearing: ['flowers', 'scarf', 'color:rose'],
     level: 6,
     streak: 4,
     best: 12,
     cardUpdatedAt: '2026-12-23',
     since: '2026-12-10',
+    hand: ['gust', 'piggy', 'list', 'merienda'],
+    myWins: 2,
+    theirWins: 2,
   },
-  { id: 'd4', kind: 'friend', username: 'jr', petName: 'Pip', look: 'chick', wearing: ['cap'], level: 3, streak: 0, best: 5, cardUpdatedAt: '2026-12-20', since: '2026-12-18' },
+  {
+    id: 'd4',
+    kind: 'friend',
+    username: 'jr',
+    petName: 'Pip',
+    look: 'chick',
+    wearing: ['cap'],
+    level: 3,
+    streak: 0,
+    best: 5,
+    cardUpdatedAt: '2026-12-20',
+    since: '2026-12-18',
+    hand: [],
+    myWins: 0,
+    theirWins: 0,
+  },
 ]
 const DEMO_ME: SocialMe = { code: 'K7QX4M2P', invited: 1, wasInvited: false }
 
@@ -162,18 +207,32 @@ export async function saveMyCard(card: PetCard) {
   if (demo() || !enabledBackend()) return
   const { data: auth } = await supabaseServer.auth.getUser()
   if (!auth.user) return
-  const { error } = await supabaseServer.from('pet_cards').upsert(
-    {
-      owner_id: auth.user.id,
-      pet_name: card.petName,
-      look: card.look,
-      wearing: card.wearing.slice(0, 12),
-      level: card.level,
-      streak: card.streak,
-      best_streak: card.best,
-    },
-    { onConflict: 'owner_id' },
-  )
+  const row = {
+    owner_id: auth.user.id,
+    pet_name: card.petName,
+    look: card.look,
+    wearing: card.wearing.slice(0, 12),
+    level: card.level,
+    streak: card.streak,
+    best_streak: card.best,
+    hand: card.hand.slice(0, 4),
+  }
+  let { error } = await supabaseServer.from('pet_cards').upsert(row, { onConflict: 'owner_id' })
+  // Friend battles (0081) not on the server yet: save the rest of the card.
+  if (error && /hand/.test(error.message)) {
+    const { hand: _hand, ...rest } = row
+    ;({ error } = await supabaseServer.from('pet_cards').upsert(rest, { onConflict: 'owner_id' }))
+  }
+  if (error) throw error
+}
+
+/** Record a finished friend battle, for the score between you two. */
+export async function recordDuel(friendshipId: string, won: boolean) {
+  if (demo()) {
+    demoFriends = demoFriends.map((f) => (f.id === friendshipId ? { ...f, myWins: f.myWins + (won ? 1 : 0), theirWins: f.theirWins + (won ? 0 : 1) } : f))
+    return
+  }
+  const { error } = await supabaseServer.rpc('social_record_duel', { friendship: friendshipId, won })
   if (error) throw error
 }
 
