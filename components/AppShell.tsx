@@ -45,6 +45,7 @@ import WorldPage from '@/ionic-pages/WorldPage';
 import PetPage, { PetDressPage, PetMilestonesPage } from '@/ionic-pages/PetPage';
 import FriendsPage from '@/ionic-pages/FriendsPage';
 import LiveBattlePage from '@/ionic-pages/LiveBattlePage';
+import FriendChatPage from '@/ionic-pages/FriendChatPage';
 import RanksPage from '@/ionic-pages/RanksPage';
 import { ChallengeListener } from '@/components/pet/challenge-listener';
 import { rememberReferral } from '@/utils/referral';
@@ -104,6 +105,7 @@ const GuardedPetDress = withAuth(PetDressPage);
 const GuardedPetMilestones = withAuth(PetMilestonesPage);
 const GuardedFriends = withAuth(FriendsPage);
 const GuardedLiveBattle = withAuth(LiveBattlePage);
+const GuardedFriendChat = withAuth(FriendChatPage);
 const GuardedRanks = withAuth(RanksPage);
 
 setupIonicReact({
@@ -114,7 +116,7 @@ function AppShellInner() {
   const location = useLocation();
   const hideNav = ['/', '/signin', '/signup', '/onboarding', '/auth/callback', '/privacy'].includes(location.pathname);
   // The chat page is full screen, like other AI chat apps: no bottom nav and no Fico button.
-  const fullScreen = hideNav || location.pathname === '/chat';
+  const fullScreen = hideNav || location.pathname === '/chat' || location.pathname === '/pet/chat';
   const isAuthenticated = useIsAuthenticated();
   const isAuthLoading = useAuthLoading();
   const userId = useUser()?._id;
@@ -188,6 +190,7 @@ function AppShellInner() {
           <Route exact path="/pet/milestones" component={GuardedPetMilestones} />
           <Route exact path="/pet/friends" component={GuardedFriends} />
           <Route exact path="/pet/live" component={GuardedLiveBattle} />
+          <Route exact path="/pet/chat" component={GuardedFriendChat} />
           <Route exact path="/pet/ranks" component={GuardedRanks} />
           <Route exact path="/">
             {!isAuthLoading && <Redirect to={isAuthenticated ? '/dashboard' : '/signin'} />}

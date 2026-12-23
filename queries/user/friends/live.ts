@@ -209,7 +209,7 @@ export function useLiveMatch(matchId: string | null) {
 const DEMO_ME = 'demo-me'
 const DEMO_FRIEND = 'demo-friend'
 const demoMatches = new Map<string, { match: LiveMatch; moves: (LiveMove & { at: string })[] }>()
-const DEMO_RIVAL: Side = { username: 'bea', name: 'Pip', look: 'young', wearing: ['hairbow', 'color:mint'], level: 4, hand: ['coin', 'peck', 'list', 'merienda'] }
+const DEMO_RIVAL: Side = { username: 'ana', name: 'Piso', look: 'young', wearing: ['flowers', 'scarf', 'color:rose'], level: 6, hand: ['gust', 'piggy', 'list', 'merienda'] }
 
 function demoChallenge(mine: Side) {
   const id = `demo-${Date.now()}`

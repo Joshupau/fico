@@ -19,7 +19,7 @@ if (!existsSync(MIGRATIONS)) {
 // Server-only pieces: admin/staff tables, row level security, Supabase Storage, push subscriptions (and their check-in hour),
 // account reset/delete and the admin dashboard and its drop-off numbers (these touch auth.users and stay online-only),
 // Fico chat (0078), friends, referrals and friend battles (0080, 0081), live battles (0082) and
-// unique pet names (0083) and the most active days board (0085), which read other accounts.
+// unique pet names (0083), friend chat (0084) and the most active days board (0085), which read other accounts.
 const SKIP = [/^0010_/, /^0011_/, /^0024_/, /^0034_/, /^0039_/, /^0048_/, /^0069_/, /^0071_/, /^0078_/, /^0080_/, /^0081_/, /^0082_/, /^0083_/, /^0084_/, /^0085_/]
 // Statements the browser database can't or shouldn't run.
 // is_maintenance_mode and the AI cache are server-only (maintenance table, finance_agent_cache).

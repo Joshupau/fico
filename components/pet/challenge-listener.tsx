@@ -1,13 +1,17 @@
 'use client'
 
-// A friend challenged me to a live battle: show it on any page with the Siren sound, and Accept or Not
-// now. Listens over Supabase Realtime, and checks again when the app comes back to the front.
+// Friends reaching out, on any page: a live battle challenge (Siren sound, Accept or Not now) and new
+// chat messages (a pop-up that opens the chat). Muted friends stay quiet. Listens over Supabase
+// Realtime, and checks challenges again when the app comes back to the front.
 
 import { useCallback, useEffect, useState } from 'react'
 import { useHistory } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
 import { PixelPet } from '@/components/pet/pixel-pet'
 import { CHALLENGE_SECONDS, incomingChallenges, myId, onChallenge, respond, type LiveMatch } from '@/queries/user/friends/live'
+import { CHAT_SUMMARY_KEY, useChatLive, useChatSummary, type ChatMessage, type ChatSummary } from '@/queries/user/friends/chat'
+import { FRIENDS_KEY, type Friend } from '@/queries/user/friends/friends'
 import { playSound } from '@/lib/sound'
 
 const answered = new Set<string>()
@@ -17,6 +21,39 @@ export function ChallengeListener() {
   const [offer, setOffer] = useState<LiveMatch | null>(null)
   const [busy, setBusy] = useState(false)
   const [now, setNow] = useState(() => Date.now())
+  const queryClient = useQueryClient()
+  const { data: summary } = useChatSummary()
+  const mutedIds = new Set((summary ?? []).filter((c) => c.muted).map((c) => c.otherId))
+
+  // A message from a friend: a pop-up that opens the chat, unless that chat is open or they're muted.
+  const onMessage = useCallback(
+    (msg: ChatMessage) => {
+      const chats = queryClient.getQueryData<ChatSummary[]>(CHAT_SUMMARY_KEY) ?? []
+      if (chats.find((c) => c.friendshipId === msg.friendshipId)?.muted) return
+      const here = window.location.pathname
+      if (here === '/pet/chat' && new URLSearchParams(window.location.search).get('f') === msg.friendshipId) return
+      if (here === '/pet/live' && msg.matchId) return
+      const friend = (queryClient.getQueryData<Friend[] | null>(FRIENDS_KEY) ?? []).find((f) => f.id === msg.friendshipId)
+      playSound('open')
+      toast(
+        (t) => (
+          <button
+            type="button"
+            onClick={() => {
+              toast.dismiss(t.id)
+              history.push(`/pet/chat?f=${msg.friendshipId}`)
+            }}
+            className="max-w-[18rem] text-left text-sm text-foreground"
+          >
+            <strong>{friend ? `@${friend.username}` : 'A friend'}</strong>: {msg.body.length > 80 ? `${msg.body.slice(0, 80)}\u2026` : msg.body}
+          </button>
+        ),
+        { id: `chat-${msg.friendshipId}`, duration: 5000 }
+      )
+    },
+    [history, queryClient]
+  )
+  useChatLive(onMessage)
 
   const check = useCallback(() => {
     incomingChallenges().then((list) => {
@@ -51,7 +88,7 @@ export function ChallengeListener() {
     return () => clearInterval(t)
   }, [offer])
 
-  if (!offer) return null
+  if (!offer || mutedIds.has(offer.challengerId)) return null
   const left = Math.max(0, Math.ceil((Date.parse(offer.createdAt) + CHALLENGE_SECONDS * 1000 - now) / 1000))
   if (left === 0) return null
   const rival = offer.sides[0]
