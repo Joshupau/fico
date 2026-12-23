@@ -131,11 +131,15 @@ export const colorLock = (id: string): string | null => {
 }
 
 export const colorOf = (wearing: string[]): PetColor => PET_COLORS.find((c) => wearing.includes(`color:${c.id}`))?.id ?? 'blue'
-/** The `wearing` list to save for these clothes in this color. */
-export const outfit = (clothes: string[], color: PetColor): string[] => [
-  ...clothes.filter((id) => !id.startsWith('color:')),
+/** The `wearing` list to save for these clothes in this color, keeping the sub pet that follows (utils/sub-pets.ts). */
+export const outfit = (clothes: string[], color: PetColor, buddy: string | null = null): string[] => [
+  ...clothes.filter((id) => !id.startsWith('color:') && !id.startsWith('buddy:')),
   ...(color === 'blue' ? [] : [`color:${color}`]),
+  ...(buddy ? [buddy] : []),
 ]
+/** The `buddy:` entry in `wearing` when that sub pet is still owned (`sub:<id>` in earned), else null. */
+const ownedBuddy = (wearing: string[], earned: Record<string, string>) =>
+  wearing.find((w) => w.startsWith('buddy:') && `sub:${w.slice(6)}` in earned) ?? null
 
 export type AchievementId = 'named' | 'dressed' | 'firstlog' | 'budget' | 'bill' | 'ask' | 'under' | 's3' | 's7' | 's14' | 's30' | 'd10' | 'd25' | 'd50' | 'd100' | 'friend' | 'invite'
 
@@ -347,7 +351,7 @@ export const levelFor = (xp: number) => LEVELS.filter((t) => xp >= t).length
 export function satisfied(pet: Pick<PetRow, 'name' | 'wearing'>, facts: PetFacts, best: number, today: string): Set<string> {
   const out = new Set<string>()
   if (pet.name.trim()) out.add('named')
-  if (pet.wearing.some((id) => !id.startsWith('color:'))) out.add('dressed')
+  if (pet.wearing.some((id) => !id.startsWith('color:') && !id.startsWith('buddy:'))) out.add('dressed')
   if (facts.loggedDays.length > 0) out.add('firstlog')
   if (facts.hasBudget) out.add('budget')
   if (facts.hasBillReminder) out.add('bill')
@@ -392,7 +396,9 @@ export interface PetState {
   /** Clothes only. */
   wearing: string[]
   color: PetColor
-  /** What to draw: the clothes and the color. Pass this to PixelPet's `wear`. */
+  /** The sub pet that follows, as its `buddy:` entry (utils/sub-pets.ts buddyOf reads it), or null. */
+  buddy: string | null
+  /** What to draw: the clothes, the color and the follower. Pass this to PixelPet's `wear`. */
   drawn: string[]
   /** Ids of the monsters beaten so far (utils/battle.ts). */
   beaten: string[]
@@ -460,6 +466,7 @@ export function evaluate(pet: PetRow, facts: PetFacts, today: string): PetState 
   const wearing = pet.wearing.filter((id) => CLOTHES.some((c) => c.id === id && owns(c, level, earned)))
   const worn = colorOf(pet.wearing)
   const color = ownsColor(worn, pet.earned) ? worn : 'blue'
+  const buddy = ownedBuddy(pet.wearing, pet.earned)
   return {
     name: pet.name.trim(),
     xp,
@@ -478,7 +485,8 @@ export function evaluate(pet: PetRow, facts: PetFacts, today: string): PetState 
     fresh,
     wearing,
     color,
-    drawn: outfit(wearing, color),
+    buddy,
+    drawn: outfit(wearing, color, buddy),
     beaten,
     bosses,
     colors: PET_COLORS.filter((c) => ownsColor(c.id, pet.earned)).map((c) => c.id),

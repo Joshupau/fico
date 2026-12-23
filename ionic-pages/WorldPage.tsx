@@ -15,7 +15,7 @@ import { BridgeSprite, EnvelopeSprite, NestSprite } from '@/components/pet/pixel
 import { SayBubble, WorldPlayers } from '@/components/pet/world-players'
 import { SoundButtons } from '@/components/pet/sound-buttons'
 import { TextBox } from '@/components/pet/text-box'
-import { CampSprite, GroundLayer, HouseSprite, SignSprite, isHouse } from '@/components/pet/world-art'
+import { CampSprite, DenSprite, GroundLayer, HouseSprite, SignSprite, isHouse } from '@/components/pet/world-art'
 import { usePetGame } from '@/hooks/use-pet-game'
 import { useLiveWorld, type Other } from '@/hooks/use-live-world'
 import { useOneMapDevice } from '@/hooks/use-one-map-device'
@@ -32,6 +32,7 @@ import { LANDS } from '@/utils/page-scenes'
 import { nestStage } from '@/utils/pet-scene'
 import type { PetState } from '@/utils/pet'
 import { MAP_H, MAP_W, PLACES, THINGS, facing, isOpen, landInfo, pathTo, step, talk, tileAt, validSpot, wildFoe, type Dir, type PlaceId, type Spot, type Thing, type WorldFacts } from '@/utils/world'
+import { Follower } from '@/components/pet/sub-pet-art'
 
 /** Size of a tile on screen, and how long one step takes. */
 const TILE = 48
@@ -416,6 +417,7 @@ function Scene({ spot, state, facts, onTile, others, parties, mySay }: { spot: S
           <div className={slide} style={{ position: 'absolute', zIndex: spot.y * 2 + 3, width: TILE, height: TILE, transform: `translate(${spot.x * TILE}px, ${spot.y * TILE}px)`, transitionDuration: `${STEP_MS}ms` }}>
             <div key={`${spot.x},${spot.y}`} className="world-hop absolute -left-2 bottom-0 h-20 w-16">
               <PixelPet piece={state.look} wear={state.drawn} spin={false} facing={TURN[spot.dir]} className="h-full w-full" />
+              <Follower wear={state.drawn} />
             </div>
             {mySay && (
               <span className="absolute bottom-16 left-1/2">
@@ -474,6 +476,7 @@ function ThingArt({ t, facts, beaten, earned, bosses }: { t: Thing; facts: World
   }
   const id = t.id as PlaceId
   if (id === 'camp') return <CampSprite className="h-24 w-auto" />
+  if (id === 'den') return <DenSprite className="h-24 w-auto" />
   if (isHouse(id))
     return (
       <span className="relative">

@@ -165,3 +165,36 @@ export function CampSprite({ className }: { className?: string }) {
   }, [])
   return <Sprite grid={grid} pal={PAL} className={className} />
 }
+
+/** The Den: a round burrow in a little hill with a paw on the sign, where sub pets rest. 32 x 30. */
+export function DenSprite({ className }: { className?: string }) {
+  const grid = useMemo(() => {
+    const g = blank(32, 30)
+    // The hill: a half dome of grass with a dark edge.
+    for (let y = 8; y < 30; y++)
+      for (let x = 0; x < 32; x++) {
+        const nx = (x - 15.5) / 15.5
+        const ny = (y - 29) / 21
+        const d = nx * nx + ny * ny
+        if (d > 1) continue
+        put(g, x, y, d > 0.86 ? 'V' : x + y < 30 ? 'v' : 'V')
+      }
+    // The burrow door: a dark arch with a plank step.
+    for (let y = 17; y < 29; y++)
+      for (let x = 9; x < 23; x++) {
+        const nx = (x - 15.5) / 6.5
+        const ny = (y - 28) / 11
+        if (nx * nx + ny * ny <= 1) put(g, x, y, nx * nx + ny * ny > 0.75 ? 'P' : 'k')
+      }
+    for (let x = 8; x < 24; x++) put(g, x, 29, 'p')
+    // Sign with a paw print.
+    for (let y = 2; y < 11; y++) for (let x = 22; x < 31; x++) put(g, x, y, y === 2 || y === 10 || x === 22 || x === 30 ? 'D' : 'w')
+    for (let y = 11; y < 16; y++) put(g, 26, y, 'D')
+    const paw = ['.o.o.', 'o...o', '..o..', '.ooo.', '.ooo.']
+    paw.forEach((row, y) => [...row].forEach((c, x) => c !== '.' && put(g, 24 + x, 4 + y, 'P')))
+    // A little star over the door, for the rare ones.
+    for (const [x, y] of [[15, 12], [16, 12], [15, 11], [16, 13], [14, 12], [17, 12]] as const) put(g, x, y, 'y')
+    return g
+  }, [])
+  return <Sprite grid={grid} pal={PAL} className={className} />
+}
