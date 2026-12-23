@@ -8,6 +8,7 @@ export async function generateStaticParams() {
     { all: ['signup'] },
     { all: ['dashboard'] },
     { all: ['statistics'] },
+    { all: ['forecast'] },
     { all: ['wallets'] },
     { all: ['transactions'] },
     { all: ['budgets'] },

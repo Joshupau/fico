@@ -35,9 +35,13 @@
   --chart-3: #FF6B35;
   --chart-4: #00D9CC;
   --chart-5: #7C3AED;
-  --radius: 1rem;
-  --shadow-ios: 0 8px 30px -6px rgb(15 20 25 / 0.10), 0 2px 8px -2px rgb(15 20 25 / 0.06);
-  --shadow-ios-lg: 0 20px 50px -12px rgb(15 20 25 / 0.18), 0 8px 20px -6px rgb(15 20 25 / 0.10);
+  /* Game frame: small corners, and an outline drawn as four hard shadows, which leaves the corner
+     pixel out so every card gets a stepped pixel corner (see `.shadow-ios` below). */
+  --radius: 0.25rem;
+  --ink: #1B2A41;
+  --drop: #B4C2D6;
+  --shadow-ios: 0 -2px 0 var(--ink), 0 2px 0 var(--ink), -2px 0 0 var(--ink), 2px 0 0 var(--ink), 0 6px 0 var(--drop);
+  --shadow-ios-lg: 0 -2px 0 var(--ink), 0 2px 0 var(--ink), -2px 0 0 var(--ink), 2px 0 0 var(--ink), 0 8px 0 var(--drop);
   --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
 
   /* Motion tokens (joshua-design §7). Components use these instead of bare durations and curves.
@@ -86,13 +90,18 @@
   --chart-3: #F97316;
   --chart-4: #06B6D4;
   --chart-5: #A78BFA;
-  --shadow-ios: 0 8px 30px -6px rgb(0 0 0 / 0.35), 0 2px 8px -2px rgb(0 0 0 / 0.25);
-  --shadow-ios-lg: 0 20px 50px -12px rgb(0 0 0 / 0.5), 0 8px 20px -6px rgb(0 0 0 / 0.3);
+  /* Near-black disappears on dark cards, so the outline turns lighter than the card. */
+  --ink: #53668A;
+  --drop: #05080C;
+  --shadow-ios: 0 -2px 0 var(--ink), 0 2px 0 var(--ink), -2px 0 0 var(--ink), 2px 0 0 var(--ink), 0 6px 0 var(--drop);
+  --shadow-ios-lg: 0 -2px 0 var(--ink), 0 2px 0 var(--ink), -2px 0 0 var(--ink), 2px 0 0 var(--ink), 0 8px 0 var(--drop);
 }
 
 @theme inline {
   --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
-  --font-heading: 'Poppins', 'Inter', sans-serif;
+  --font-heading: 'Jersey 15', 'Poppins', 'Inter', sans-serif;
+  /* Amounts stay in the clean face, so money is always easy to read. */
+  --font-amount: 'Poppins', 'Inter', sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, 'Roboto Mono', 'Courier New', monospace;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -123,11 +132,13 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-md: calc(var(--radius) - 1px);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-  --radius-2xl: calc(var(--radius) + 12px);
+  --radius-xl: var(--radius);
+  --radius-2xl: var(--radius);
+  --radius-3xl: var(--radius);
+  --radius-4xl: var(--radius);
   --shadow-ios: var(--shadow-ios);
   --shadow-ios-lg: var(--shadow-ios-lg);
   --ease-spring: var(--ease-spring);
@@ -199,6 +210,44 @@
 
 h1, h2, h3, h4, h5, h6 {
   font-family: var(--font-heading);
+}
+.font-heading.tabular-nums {
+  font-family: var(--font-amount);
+}
+/* The pixel face has one weight and small letters: no fake bold, and scaled up to match Poppins. */
+h1, h2, h3, h4, h5, h6,
+.font-heading:not(.tabular-nums) {
+  font-synthesis: none;
+  font-size-adjust: 0.56;
+  letter-spacing: 0.01em;
+}
+
+/* The game frame. The outline only steps at the corners when the box itself is square. */
+.shadow-ios,
+.shadow-ios-lg {
+  border-radius: 0;
+}
+/* No round shapes in a pixel world: pills, chips, switches and portraits are square too. */
+.rounded-full:not(.animate-spin) {
+  border-radius: 1px;
+}
+.rounded-2xl.border:not(.shadow-ios, .shadow-ios-lg),
+.rounded-3xl.border:not(.shadow-ios, .shadow-ios-lg) {
+  border-radius: 0;
+  box-shadow: 0 -2px 0 var(--ink), 0 2px 0 var(--ink), -2px 0 0 var(--ink), 2px 0 0 var(--ink);
+}
+/* Filled buttons are game buttons: outlined, with an edge below that goes down when pressed. */
+.game-btn,
+button.bg-primary:not(.shadow-ios-lg),
+a.bg-primary {
+  border-radius: 0;
+  box-shadow: 0 -2px 0 var(--ink), 0 2px 0 var(--ink), -2px 0 0 var(--ink), 2px 0 0 var(--ink), inset 0 -3px 0 rgb(0 0 0 / 0.25), inset 0 2px 0 rgb(255 255 255 / 0.25);
+}
+.game-btn:active:not(:disabled),
+button.bg-primary:active:not(:disabled),
+a.bg-primary:active {
+  transform: translateY(2px);
+  box-shadow: 0 -2px 0 var(--ink), 0 2px 0 var(--ink), -2px 0 0 var(--ink), 2px 0 0 var(--ink), inset 0 3px 0 rgb(0 0 0 / 0.25);
 }
 html {
   scroll-behavior: smooth;

@@ -1,8 +1,8 @@
 'use client'
 
 import { Link, useLocation } from 'react-router-dom'
-import { Plus } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { PixelIcon } from '@/components/pet/pixel-icons'
 import { NAV_ITEMS, isNavItemActive, type NavItem } from '@/components/nav/nav-items'
 
 interface BottomTabBarProps {
@@ -11,7 +11,6 @@ interface BottomTabBarProps {
 
 function Tab({ item, pathname }: { item: NavItem; pathname: string }) {
   const active = isNavItemActive(item, pathname)
-  const Icon = item.icon
   return (
     <Link
       to={item.href}
@@ -24,12 +23,12 @@ function Tab({ item, pathname }: { item: NavItem; pathname: string }) {
       <span
         aria-hidden="true"
         className={cn(
-          'absolute top-0 h-0.5 w-8 rounded-full bg-primary',
+          'absolute top-0 h-1 w-8 bg-primary',
           active ? 'opacity-100' : 'opacity-0'
         )}
       />
       {/* Tabs switch many times a session, so the new tab shows at once; only the press is animated. */}
-      <Icon className="h-5 w-5 transition-transform duration-(--dur-press) ease-[ease] group-active:scale-[0.95]" strokeWidth={active ? 2.4 : 2} />
+      <PixelIcon name={item.icon} className="h-6 w-6 transition-transform duration-(--dur-press) ease-[ease] group-active:scale-[0.95]" />
       <span>{item.label}</span>
     </Link>
   )
@@ -45,7 +44,7 @@ export function BottomTabBar({ onAdd }: BottomTabBarProps) {
 
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-40 rounded-t-3xl border-t border-border bg-card pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-ios-lg lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-(--ink) bg-card pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:hidden"
       aria-label="Primary"
     >
       <div className="mx-auto flex h-16 max-w-md items-stretch px-2">
@@ -58,7 +57,7 @@ export function BottomTabBar({ onAdd }: BottomTabBarProps) {
             aria-label="Add transaction"
             className="absolute -top-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-ios-lg transition-transform duration-(--dur-press) ease-[ease] active:scale-[0.96]"
           >
-            <Plus className="h-6 w-6" strokeWidth={2.5} />
+            <PixelIcon name="plus" className="h-7 w-7" />
           </button>
         </div>
         <Tab item={third} pathname={pathname} />

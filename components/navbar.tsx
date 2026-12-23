@@ -20,6 +20,8 @@ import { AccountSheet } from '@/components/nav/account-sheet'
 import { NAV_ITEMS, backTarget, getPageTitle, isNavItemActive, isManageSubRoute } from '@/components/nav/nav-items'
 import { QuickAddSheet } from '@/components/page/transaction/quick-add-sheet'
 import type { TransactionType } from '@/types/transaction'
+import { PetHud } from '@/components/pet/pet-hud'
+import { PixelIcon } from '@/components/pet/pixel-icons'
 import { UserAvatar } from '@/components/ui/user-avatar'
 
 
@@ -70,7 +72,7 @@ export default function DNavbar() {
   return (
     <>
       {/* Mobile: minimal title bar (nav lives in the bottom tab bar) */}
-      <header className="ios-blur safe-top sticky top-0 z-40 border-b border-border/70 lg:hidden">
+      <header className="ios-blur safe-top sticky top-0 z-40 border-b-2 border-(--ink) lg:hidden">
         <div className="flex h-14 items-center justify-between gap-3 px-4">
           <div className="flex items-center gap-2.5 min-w-0">
             {showBack ? (
@@ -81,14 +83,12 @@ export default function DNavbar() {
               >
                 <ArrowLeft className="w-5 h-5" />
               </button>
-            ) : (
-              <div className="w-8 h-8 rounded-[10px] overflow-hidden flex items-center justify-center shrink-0">
-                <img src="/icon-512.png" alt="Fico logo" className="w-full h-full object-cover" />
-              </div>
-            )}
-            <span className="text-base font-bold text-foreground truncate">{pageTitle}</span>
+            ) : null}
+            <span className={showBack ? "truncate font-heading text-lg font-bold text-foreground" : "sr-only"}>{pageTitle}</span>
+            {!showBack && <PetHud />}
           </div>
           <div className="flex items-center gap-1 shrink-0">
+            {showBack && <PetHud compact />}
             <button
               onClick={toggleDarkMode}
               className="hit p-2 rounded-full hover:bg-secondary text-muted-foreground hover:text-foreground"
@@ -110,15 +110,12 @@ export default function DNavbar() {
       <AccountSheet open={accountOpen} onOpenChange={setAccountOpen} />
 
       {/* Desktop: full horizontal nav */}
-      <header className="ios-blur sticky top-0 z-40 border-b border-border/70 hidden lg:block">
+      <header className="ios-blur sticky top-0 z-40 border-b-2 border-(--ink) hidden lg:block">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16 gap-3">
             {/* Logo / brand */}
             <div className="flex items-center gap-2.5 flex-shrink-0">
-              <div className="w-10 h-10 rounded-xl overflow-hidden flex items-center justify-center">
-                <img src="/icon-512.png" alt="Fico logo" className="w-full h-full object-cover" />
-              </div>
-              <span className="text-lg font-bold text-foreground">Fico</span>
+              <PetHud />
             </div>
 
             <div className="h-8 w-px bg-border/70" aria-hidden="true" />
@@ -127,7 +124,6 @@ export default function DNavbar() {
             <nav className="flex items-center gap-1 absolute left-1/2 -translate-x-1/2">
               {NAV_ITEMS.map((item) => {
                 const active = isNavItemActive(item, location.pathname)
-                const Icon = item.icon
                 return (
                   <Link
                     key={item.href}
@@ -140,7 +136,7 @@ export default function DNavbar() {
                         : 'text-muted-foreground hover:text-foreground hover:bg-secondary'
                     }`}
                   >
-                    <Icon className="w-4 h-4" />
+                    <PixelIcon name={item.icon} className="h-4 w-4" />
                     <span>{item.label}</span>
                   </Link>
                 )

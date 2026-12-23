@@ -54,7 +54,8 @@ export function usePetGame({ drive = false }: { drive?: boolean } = {}): PetGame
   const { data: pet, isLoading: petLoading } = usePetRow()
   const { data: facts, isLoading: factsLoading } = usePetFacts(pet?.createdAt)
   const day = today()
-  const state = useMemo(() => (pet ? evaluate(pet, facts ?? NO_FACTS, day) : null), [pet, facts, day])
+  // Wait for the facts: without them any pet works out as a level 1 egg, which would flash on every page.
+  const state = useMemo(() => (pet && facts ? evaluate(pet, facts, day) : null), [pet, facts, day])
 
   useEffect(() => {
     if (!drive || !pet || !state || !facts || busy || Date.now() - failedAt < 60_000) return

@@ -85,6 +85,10 @@ const quiet = async <T,>(fn: () => Promise<T>, fallback: T): Promise<T> => {
   }
 }
 
+/** Give up on a slow lookup. Chat history lives only on the server, and offline its retries would hold the whole pet back for ~10 s. */
+const within = <T,>(ms: number, work: Promise<T>, fallback: T): Promise<T> =>
+  Promise.race([work, new Promise<T>((resolve) => setTimeout(() => resolve(fallback), ms))])
+
 const rows = async (query: PromiseLike<{ data: any[] | null; error: any }>) => {
   const { data, error } = await query
   if (error) throw error
@@ -101,7 +105,8 @@ async function loadFacts(since: string): Promise<PetFacts> {
     quiet(() => rows(supabase.from('wallets').select('id,name,type,balance,status')), []),
     quiet(() => rows(supabase.from('budgets').select('id,status,created_at')), []),
     quiet(() => rows(supabase.from('bills').select('id').eq('reminder', true).neq('status', 'archived').limit(1)), []),
-    quiet(() => rows(supabase.from('chat_threads').select('id').limit(1)), []),
+    // Missing this only delays the "asked Fico" achievement; earned ones are kept on the pet.
+    within(1500, quiet(() => rows(supabase.from('chat_threads').select('id').limit(1)), []), []),
     quiet(() => rows(supabase.from('goals').select('id,name,target_amount,linked_wallet_ids,status')), []),
     quiet(() => rows(supabase.from('milestones').select('kind,subject_id,level').in('level', ['100', 'cleared'])), []),
     quiet(() => rows(supabase.from('obligations').select('id').eq('direction', 'debt').eq('status', 'settled').limit(1)), []),
