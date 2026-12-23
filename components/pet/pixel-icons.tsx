@@ -102,6 +102,7 @@ const ICONS = {
   undo: ['............','...xx.......','..xx........','.xxxxxxxx...','..xx....xx..','...xx....xx.','..........x.','..........x.','.........xx.','...xxxxxxx..','............','............'],
   flame: ['......x.....','.....xx.....','.....xxx....','....xxxx....','..x.xxxxx...','..xxxx.xxx..','.xxxx..xxxx.','.xxx....xxx.','.xxx....xxx.','..xxx..xxx..','...xxxxxx...','............'],
   shield: ['.xxxxxxxxxx.','.x........x.','.x......x.x.','.x.....x..x.','.x.x..x...x.','.x..xx....x.','..x......x..','...x....x...','....x..x....','.....xx.....','............','............'],
+  crown: ['............','x....xx....x','xx..xxxx..xx','xx..x..x..xx','xxx.x..x.xxx','xxxxx..xxxxx','xxxxxxxxxxxx','x..........x','xxxxxxxxxxxx','.xxxxxxxxxx.','............','............'],
 } as const
 
 export type PixelIconName = keyof typeof ICONS

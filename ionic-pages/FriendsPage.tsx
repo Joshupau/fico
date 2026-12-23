@@ -5,7 +5,7 @@
 // streak), never money. Data: queries/user/friends/friends.ts (migration 0080).
 
 import { Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { useHistory, useLocation } from 'react-router-dom'
+import { Link, useHistory, useLocation } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
 import { IonContent, IonPage } from '@ionic/react'
@@ -14,6 +14,7 @@ import { Copy, MessageCircle, Share2, Swords, UserPlus, Zap } from '@/components
 import { PixelEmoji } from '@/components/ui/pixel-emoji'
 import { EmptyState } from '@/components/peacock-mascot'
 import { PixelPet } from '@/components/pet/pixel-pet'
+import { PixelIcon } from '@/components/pet/pixel-icons'
 import { FlameSprite } from '@/components/pet/pixel-sprites'
 import { BattleView } from '@/components/pet/battle-view'
 import { KindTag } from '@/components/pet/battle-card'
@@ -536,6 +537,11 @@ export default function FriendsPage() {
         <>
           <Requests friends={friends} />
           <FriendList friends={friends} me={me} onOpen={setOpen} />
+          <Link to="/pet/ranks" className={cn(card, 'flex min-h-14 items-center gap-3 px-4 text-sm font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-primary sm:px-5')}>
+            <PixelIcon name="crown" className="size-5 shrink-0 text-gold" />
+            <span className="flex-1">Most active days: see who logs the most</span>
+            <span aria-hidden="true" className="text-[10px]">▶</span>
+          </Link>
         </>
       ) : null}
       <BlockedList />
