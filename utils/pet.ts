@@ -20,6 +20,8 @@ export const XP_PER_TROPHY = 100
 export const NAME_MAX = 14
 
 export const lookFor = (level: number): Look => (level >= 9 ? 'peacock' : level >= 6 ? 'young' : level >= 3 ? 'chick' : 'egg')
+/** The shape before this one, or null for the egg. */
+export const lookBefore = (look: Look): Look | null => ({ egg: null, chick: 'egg', young: 'chick', peacock: 'young' } as const)[look]
 export const LOOK_NAME: Record<Look, string> = { egg: 'Egg', chick: 'Chick', young: 'Young peacock', peacock: 'Peacock' }
 
 export const SLOTS: Record<Slot, string> = { head: 'Head', face: 'Face', neck: 'Neck', body: 'Body', back: 'Back' }
@@ -297,6 +299,13 @@ export function evaluate(pet: PetRow, facts: PetFacts, today: string): PetState 
     trophyCount,
     achievementCount,
   }
+}
+
+/** What saving a transaction does to the EXP bar: only the day's first log earns XP. A bar that fills stops at 100. */
+export function feed(state: Pick<PetState, 'pct' | 'levelSpan' | 'isMax'>, loggedToday: boolean): { gain: number; from: number; to: number } {
+  if (loggedToday) return { gain: 0, from: state.pct, to: state.pct }
+  const to = state.isMax ? 100 : Math.min(100, state.pct + Math.round((XP_PER_DAY / state.levelSpan) * 100))
+  return { gain: XP_PER_DAY, from: state.pct, to }
 }
 
 export const owns = (c: Clothing, level: number, earned: Set<string>) =>

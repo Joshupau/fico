@@ -1,5 +1,5 @@
 // Gamified pet rules. Run: npx tsx scripts/test-pet.mts
-import { CLOTHES, NO_FACTS, evaluate, levelFor, lockText, cleanName, streaks, toggleWear, clothesBetween, owns, type PetRow } from '../utils/pet'
+import { feed, lookBefore, CLOTHES, NO_FACTS, evaluate, levelFor, lockText, cleanName, streaks, toggleWear, clothesBetween, owns, type PetRow } from '../utils/pet'
 
 let failures = 0
 const check = (label: string, ok: boolean, extra?: unknown) => {
@@ -55,6 +55,13 @@ check('pet days and history join into one run', mixed.streak === 3, mixed)
 check('levels', levelFor(0) === 1 && levelFor(49) === 1 && levelFor(50) === 2 && levelFor(1650) === 12 && levelFor(99999) === 12)
 const maxed = evaluate({ ...pet, earned: Object.fromEntries(['coin', 'wallet', 'piggy', 'shield', 'card', 'growth', 'chest', 'peacock', 's30', 's14', 's7', 's3', 'under', 'budget', 'bill', 'ask', 'named', 'dressed', 'firstlog'].map((k) => [k, today])) }, { ...NO_FACTS, loggedDays: Array.from({ length: 30 }, (_, i) => `2026-11-${String(i + 1).padStart(2, '0')}`) }, today)
 check('max level shows 100%', maxed.isMax && maxed.pct === 100, maxed)
+
+// Feeding: the first log of a day fills the bar, later ones leave it.
+check('first log fills by its share of the level', JSON.stringify(feed({ pct: 40, levelSpan: 50, isMax: false }, false)) === '{"gain":10,"from":40,"to":60}')
+check('second log of the day earns nothing', JSON.stringify(feed({ pct: 40, levelSpan: 50, isMax: false }, true)) === '{"gain":0,"from":40,"to":40}')
+check('the bar stops at full', feed({ pct: 95, levelSpan: 50, isMax: false }, false).to === 100)
+check('max level keeps a full bar', feed({ pct: 100, levelSpan: 0, isMax: true }, false).to === 100)
+check('shape before', lookBefore('egg') === null && lookBefore('young') === 'chick' && lookBefore('peacock') === 'young')
 
 // Clothes.
 check('29 clothes in five slots', CLOTHES.length === 29 && new Set(CLOTHES.map((c) => c.slot)).size === 5)

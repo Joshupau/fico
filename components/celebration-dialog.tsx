@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { Dialog as DialogPrimitive } from 'radix-ui'
+import { EvolutionScene } from '@/components/pet/evolution-scene'
 import { MyPet } from '@/components/pet/my-pet'
 import { titleOf, useCelebrationStore, type Celebration, type CelebrationKind } from '@/store/celebration-store'
 
@@ -140,7 +141,12 @@ export function CelebrationHost() {
         />
         <div className="pointer-events-none fixed inset-x-0 top-0 z-[71] flex items-center justify-center p-4" style={{ height: 'var(--app-h, 100dvh)' }}>
           <DialogPrimitive.Content className="outline-none" onOpenAutoFocus={(e) => e.preventDefault()}>
-            {shown && <Content key={celebrationKey(shown)} celebration={shown} onClose={dismiss} />}
+            {shown &&
+              (shown.evolution ? (
+                <EvolutionScene key={celebrationKey(shown)} celebration={shown} evolution={shown.evolution} onClose={dismiss} />
+              ) : (
+                <Content key={celebrationKey(shown)} celebration={shown} onClose={dismiss} />
+              ))}
           </DialogPrimitive.Content>
         </div>
       </DialogPrimitive.Portal>

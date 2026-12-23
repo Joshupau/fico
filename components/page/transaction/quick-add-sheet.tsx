@@ -11,7 +11,7 @@ import { useTransactionUndo } from '@/queries/user/transaction/undo'
 import { useGoalMilestones } from '@/hooks/use-milestones'
 import { useSafeToSpendInputs } from '@/hooks/use-safe-to-spend'
 import { usePetGame } from '@/hooks/use-pet-game'
-import { XP_PER_DAY } from '@/utils/pet'
+import { showFed } from '@/components/pet/fed-toast'
 import { applyTransaction, instantAnswer, safeToSpend, walletCounts } from '@/utils/safe-to-spend'
 import { useCreateWallet, useListWallets } from '@/queries/user/wallet/wallets'
 import { useListCategories } from '@/queries/user/category/categories'
@@ -332,13 +332,13 @@ export function QuickAddSheet({
       return instantAnswer(safeToSpend(after), (n) => formatMoney(n, currency))
     })()
     // The first thing logged today earns the pet its day of XP: say so, so logging feels like feeding it.
-    const petLine =
-      pet.state && !pet.facts.loggedDays.includes(new Date().toLocaleDateString('en-CA'))
-        ? `${pet.state.name || 'Your pet'} gained ${XP_PER_DAY} XP for today!`
-        : null
+    const petState = pet.state
+    const loggedToday = pet.facts.loggedDays.includes(new Date().toLocaleDateString('en-CA'))
     createTransaction(payload, {
       onSuccess: () => {
-        finish([answer ? `Saved! ${answer}` : 'Saved!', petLine].filter(Boolean).join(' '))
+        const saved = answer ? `Saved! ${answer}` : 'Saved!'
+        if (petState) showFed(petState, loggedToday, saved)
+        finish(petState ? null : saved)
         // A rule picked one category and the user chose another.
         maybeOfferRule(description, ruleCategoryId)
         // Money into a goal's wallets can cross a milestone (first deposit, 25/50/75/100%).

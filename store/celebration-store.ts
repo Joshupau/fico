@@ -1,10 +1,20 @@
 import type { ReactNode } from 'react'
 import { create } from 'zustand'
+import type { Look } from '@/utils/pet'
 
 /**
  * confetti: a milestone (debt cleared, welcome). coins: money events. check: a serious confirmation.
  */
 export type CelebrationKind = 'confetti' | 'coins' | 'check'
+
+/** The pet growing from one shape into the next. */
+export interface Evolution {
+  from: Look
+  to: Look
+  wear: string[]
+  /** Read when the scene opens, like the title. */
+  name: () => string
+}
 
 export interface Celebration {
   kind: CelebrationKind
@@ -17,6 +27,8 @@ export interface Celebration {
   extra?: string
   /** Drawn instead of the mascot, e.g. the pixel pet or a trophy. */
   art?: ReactNode
+  /** Plays the full-screen evolution scene instead of the pop-up. */
+  evolution?: Evolution
   actionLabel?: string
   onAction?: () => void
 }
