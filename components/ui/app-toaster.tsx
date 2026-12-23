@@ -2,7 +2,7 @@
 
 import { useRef } from 'react'
 import { Toaster, toast, resolveValue, type Toast } from 'react-hot-toast'
-import { CheckCircle2, Info, Loader2, XCircle } from 'lucide-react'
+import { CheckCircle2, Info, Loader2, XCircle } from '@/components/ui/icons'
 import { cn } from '@/lib/utils'
 
 const TONES: Record<string, string> = {

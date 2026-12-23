@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { format, formatDistanceToNowStrict } from 'date-fns'
 import toast from 'react-hot-toast'
-import { Bell, CalendarDays, Check, ChevronRight, Clock, Coins, Download, EyeOff, House, LayoutList, LogOut, Moon, Music, RefreshCw, RotateCcw, Trash2, UserRound, Volume2 } from 'lucide-react'
+import { Bell, CalendarDays, Check, ChevronRight, Clock, Coins, Download, EyeOff, House, LayoutList, LogOut, Moon, Music, RefreshCw, RotateCcw, Trash2, UserRound, Volume2 } from '@/components/ui/icons'
 import { ConfirmSheet } from '@/components/ui/confirm-sheet'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { DEFAULT_SETTINGS, useSettingsStore } from '@/store/settings-store'
@@ -219,11 +219,11 @@ function Picker<T extends string>({
 function EyeSpots() {
   return (
     <svg viewBox="0 0 200 200" className="pointer-events-none absolute -bottom-10 -right-10 h-52 w-52 opacity-25" aria-hidden="true">
-      <g transform="translate(120 110)">
-        <circle r="70" fill="#00D9CC" />
-        <circle r="48" fill="#0066CC" />
-        <circle r="28" fill="#00D9CC" />
-        <circle r="11" fill="#2ECC71" />
+      <g transform="translate(120 110)" shapeRendering="crispEdges">
+        <path d="M-40-70H40V-55H55V-40H70V40H55V55H40V70H-40V55H-55V40H-70V-40H-55V-55H-40Z" fill="#00D9CC" />
+        <path d="M-28-48H28V-38H38V-28H48V28H38V38H28V48H-28V38H-38V28H-48V-28H-38V-38H-28Z" fill="#0066CC" />
+        <path d="M-16-28H16V-16H28V16H16V28H-16V16H-28V-16H-16Z" fill="#00D9CC" />
+        <path d="M-11-11H11V11H-11Z" fill="#2ECC71" />
       </g>
     </svg>
   )
@@ -426,7 +426,7 @@ export function SettingsPageContent() {
       </div>
 
       {/* Live preview of the money settings */}
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary to-[#004C99] p-5 text-white shadow-ios-lg">
+      <section className="relative overflow-hidden rounded-3xl bg-primary p-5 text-white shadow-ios-lg">
         <EyeSpots />
         <div className="relative">
           <p className="text-sm font-medium text-white/75">Preview</p>

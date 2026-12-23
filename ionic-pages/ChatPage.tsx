@@ -7,7 +7,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { IonContent, IonPage } from '@ionic/react'
 import { useHistory, useLocation } from 'react-router-dom'
-import { ArrowDownLeft, ArrowUp, ArrowUpRight, Check, Menu, Plus, ScanLine, RotateCw, Shuffle, SquarePen, Trash2, WifiOff, X } from 'lucide-react'
+import { ArrowDownLeft, ArrowUp, ArrowUpRight, Check, Menu, Plus, ScanLine, RotateCw, Shuffle, SquarePen, Trash2, WifiOff, X } from '@/components/ui/icons'
 import toast from 'react-hot-toast'
 import { useQueryClient } from '@tanstack/react-query'
 import { MyPet, MyPetAvatar } from '@/components/pet/my-pet'

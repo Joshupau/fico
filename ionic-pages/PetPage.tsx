@@ -3,11 +3,12 @@
 // Gamified Fico: the pet (name, level, streak) with its trophy shelf, the Dress up page and the
 // Trail map. Design source: Joshupau/Skills-Mods showcase/fico-gamified.html.
 
+import { PixelEmoji } from '@/components/ui/pixel-emoji'
 import { useState, type ReactNode } from 'react'
 import { IonContent, IonPage } from '@ionic/react'
 import { Link } from 'react-router-dom'
 import { format, subDays } from 'date-fns'
-import { ChevronRight, Map as MapIcon, Shirt } from 'lucide-react'
+import { ChevronRight, Map as MapIcon, Shirt } from '@/components/ui/icons'
 import { EmptyState } from '@/components/peacock-mascot'
 import { BadgeCase } from '@/components/pet/badge-case'
 import { PixelIcon } from '@/components/pet/pixel-icons'
@@ -244,11 +245,10 @@ export function PetDressPage() {
                       )}
                     >
                       <span aria-hidden="true" className={cn('text-2xl leading-tight', !has && 'opacity-40 grayscale')}>
-                        {c.em}
+                        <PixelEmoji emoji={c.em} className="size-9" />
                       </span>
                       <span className={cn('text-xs font-semibold leading-tight', has ? 'text-foreground' : 'text-muted-foreground')}>{c.name}</span>
                       <span className={cn('text-[10.5px] leading-tight', on ? 'text-gold' : 'text-muted-foreground')}>
-                        {!has && <span aria-hidden="true">🔒 </span>}
                         {status}
                       </span>
                     </button>
@@ -452,7 +452,7 @@ export function PetMilestonesPage() {
                       <span key={a.id} className={cn('flex-1 rounded-xl px-1 py-1.5 text-center text-[11.5px]', got ? 'bg-gold/15 text-gold' : 'bg-secondary text-muted-foreground')}>
                         {a.streak} days
                         <br />
-                        {c.em} {c.name}
+                        <PixelEmoji emoji={c.em} /> {c.name}
                       </span>
                     )
                   })}
@@ -474,14 +474,14 @@ export function PetMilestonesPage() {
                   const body = (
                     <>
                       <span aria-hidden="true" className={cn('grid size-[38px] shrink-0 place-items-center rounded-xl text-lg', got ? 'bg-gold/15' : 'bg-secondary opacity-60 grayscale')}>
-                        {a.em}
+                        <PixelEmoji emoji={a.em} className="size-8" />
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block text-sm font-semibold text-foreground">{a.name}</span>
                         <span className="block text-xs leading-snug text-muted-foreground">
                           {a.how}
                           {prog}
-                          {c ? ` · unlocks ${c.em} ${c.name}` : ''}
+                          {c ? ` · unlocks ${c.name}` : ''}
                         </span>
                       </span>
                       <span className={cn('shrink-0 text-right text-[12.5px] font-semibold', got ? 'text-gold' : 'text-muted-foreground')}>

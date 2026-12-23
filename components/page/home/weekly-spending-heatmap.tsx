@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from 'react'
 import { addDays, format, isAfter, isSameDay, startOfDay, startOfWeek, subWeeks } from 'date-fns'
-import { Share2 } from 'lucide-react'
+import { Share2 } from '@/components/ui/icons'
+import { CoinTile } from '@/components/pet/game-ui'
 import { Skeleton } from '@/components/ui/skeleton'
 import { WeeklyRecapSheet } from '@/components/page/home/weekly-recap-sheet'
 import { weeklyRecap, type RecapSpend } from '@/utils/retention'
@@ -13,14 +14,12 @@ import { walletCounts } from '@/utils/safe-to-spend'
 
 const WEEKS = 5
 const DAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
-// Empty day, then four shades of the primary colour from light to full.
-const SHADES = ['bg-secondary', 'bg-primary/20', 'bg-primary/45', 'bg-primary/70', 'bg-primary']
 
 const asList = (data: any): any[] => (Array.isArray(data) ? data : Array.isArray(data?.items) ? data.items : [])
 const dayKey = (d: Date) => format(d, 'yyyy-MM-dd')
 
 /**
- * The last few weeks of spending, one square per day, darker on bigger days. Counts the same money as
+ * The last few weeks of spending as a field, one patch per day, with more coins on bigger days. Counts the same money as
  * Spent today: expenses only, no lending or repayments, and nothing from wallets turned off in
  * Spending wallets (cards and wallets no longer listed still count).
  */
@@ -61,8 +60,8 @@ export function WeeklySpendingHeatmap({ money }: { money: (n: number) => string 
     [firstDay]
   )
   const max = Math.max(0, ...totals.values())
-  // Square-root scale so one big day doesn't wash every other day out to the lightest shade.
-  const shadeFor = (amount: number) => (amount <= 0 || max <= 0 ? 0 : Math.max(1, Math.ceil(Math.sqrt(amount / max) * 4)))
+  // Square-root scale so one big day doesn't leave a single coin on every other day.
+  const levelFor = (amount: number) => (amount <= 0 || max <= 0 ? 0 : Math.max(1, Math.ceil(Math.sqrt(amount / max) * 4)))
   const weekTotal = (week: Date[]) => week.reduce((sum, d) => sum + (totals.get(dayKey(d)) ?? 0), 0)
   const thisWeek = weekTotal(weeks[WEEKS - 1])
   // Last full week (Monday to Sunday), for the shareable recap.
@@ -79,13 +78,13 @@ export function WeeklySpendingHeatmap({ money }: { money: (n: number) => string 
       <div className="mb-4 min-h-[2.75rem]">
         {selectedDate ? (
           <>
-            <p className="font-heading text-xl font-semibold tabular-nums text-foreground">{money(totals.get(selected!) ?? 0)}</p>
-            <p className="text-xs text-muted-foreground">Spent on {format(selectedDate, 'EEEE, MMM d')}</p>
+            <p className="text-3xl leading-none tabular-nums text-foreground">{money(totals.get(selected!) ?? 0)}</p>
+            <p className="mt-1 text-xs text-muted-foreground">Spent on {format(selectedDate, 'EEEE, MMM d')}</p>
           </>
         ) : (
           <>
-            <p className="font-heading text-xl font-semibold tabular-nums text-foreground">{money(thisWeek)}</p>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-3xl leading-none tabular-nums text-foreground">{money(thisWeek)}</p>
+            <p className="mt-1 text-xs text-muted-foreground">
               Spent this week
               {lastWeek > 0 && Math.round(diff) !== 0 && (
                 <>
@@ -101,9 +100,9 @@ export function WeeklySpendingHeatmap({ money }: { money: (n: number) => string 
         )}
       </div>
 
-      <div className="mx-auto grid max-w-md grid-cols-7 gap-1.5" role="grid" aria-label="Daily spending, last five weeks">
+      <div className="mx-auto grid max-w-md grid-cols-7 border-2 border-(--ink)" role="grid" aria-label="Daily spending, last five weeks">
         {DAY_LETTERS.map((letter, i) => (
-          <span key={i} className="pb-0.5 text-center text-[11px] font-semibold text-muted-foreground">
+          <span key={i} className="game-plate border-b-2 py-0.5 text-center text-xs">
             {letter}
           </span>
         ))}
@@ -113,7 +112,7 @@ export function WeeklySpendingHeatmap({ money }: { money: (n: number) => string 
           const amount = totals.get(key) ?? 0
           const isToday = isSameDay(day, today)
           const isSelected = selected === key
-          if (future) return <span key={key} className="aspect-square rounded-lg border border-dashed border-border/60" />
+          if (future) return <span key={key} className="aspect-square bg-secondary" />
           return (
             <button
               key={key}
@@ -121,10 +120,12 @@ export function WeeklySpendingHeatmap({ money }: { money: (n: number) => string 
               onClick={() => setSelected(isSelected ? null : key)}
               aria-label={`${format(day, 'EEEE, MMM d')}: ${money(amount)}`}
               aria-pressed={isSelected}
-              className={`aspect-square rounded-lg transition-transform duration-(--dur-press) ease-[ease] active:scale-[0.96] ${SHADES[shadeFor(amount)]} ${
-                isSelected ? 'ring-2 ring-foreground ring-offset-2 ring-offset-card' : isToday ? 'ring-2 ring-primary ring-offset-2 ring-offset-card' : ''
+              className={`relative aspect-square focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-primary ${
+                isSelected ? 'z-10 outline-3 outline-foreground' : isToday ? 'z-10 outline-3 outline-[#FFD064]' : ''
               }`}
-            />
+            >
+              <CoinTile level={levelFor(amount)} className="h-full w-full" />
+            </button>
           )
         })}
       </div>
@@ -133,8 +134,8 @@ export function WeeklySpendingHeatmap({ money }: { money: (n: number) => string 
         <span>{format(firstDay, 'MMM d')} to today</span>
         <span className="flex items-center gap-1">
           Less
-          {SHADES.map((shade) => (
-            <span key={shade} className={`h-2.5 w-2.5 rounded-[3px] ${shade}`} />
+          {[0, 1, 2, 3, 4].map((level) => (
+            <CoinTile key={level} level={level} className="size-5" />
           ))}
           More
         </span>
@@ -143,7 +144,7 @@ export function WeeklySpendingHeatmap({ money }: { money: (n: number) => string 
       <button
         type="button"
         onClick={() => setRecapOpen(true)}
-        className="mt-3 flex w-full items-center justify-center gap-2 rounded-full border border-border py-2 text-sm font-semibold text-foreground transition-colors hover:border-primary/50"
+        className="mt-3 flex w-full items-center justify-center gap-2 border-2 border-(--ink) py-2.5 text-sm text-foreground transition-colors hover:border-primary/50"
       >
         <Share2 className="h-4 w-4 text-primary" />
         Share last week’s recap

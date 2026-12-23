@@ -2,7 +2,7 @@
 
 import Image from 'next/image'
 import { useEffect, useState } from 'react'
-import { Eye, EyeOff, X } from 'lucide-react'
+import { Eye, EyeOff, X } from '@/components/ui/icons'
 import { Link } from 'react-router-dom'
 import { usePassportLogin, useOAuthLogin } from '@/queries/auth/auth'
 import { GoogleButton } from '@/components/page/auth/google-button'

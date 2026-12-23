@@ -7,7 +7,7 @@ import {
   EventProps,
   View,
 } from 'react-big-calendar'
-import { ChevronLeft, ChevronRight, CreditCard, CheckCircle2, AlertCircle } from 'lucide-react'
+import { ChevronLeft, ChevronRight, CreditCard, CheckCircle2, AlertCircle } from '@/components/ui/icons'
 import { useBillCalendar } from '@/queries/user/bill/bills'
 import {
   endOfMonth,

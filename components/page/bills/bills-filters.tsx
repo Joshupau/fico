@@ -9,7 +9,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { ChevronDown, Search, X } from 'lucide-react'
+import { ChevronDown, Search, X } from '@/components/ui/icons'
 import { BillStatus, BillType, PaymentStatus } from '@/types/bill'
 
 export interface BillsFilterState {

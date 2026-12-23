@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { BarChart3, Eye, EyeOff } from 'lucide-react'
+import { BarChart3, Eye, EyeOff } from '@/components/ui/icons'
 import { useSettingsStore } from '@/store/settings-store'
 import { formatMoney } from '@/utils/formatter'
 import { Skeleton } from '@/components/ui/skeleton'

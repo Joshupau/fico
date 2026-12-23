@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
-import { Check, Plus, Trash2 } from 'lucide-react'
+import { Check, Plus, Trash2 } from '@/components/ui/icons'
 import { chipClass, Field, FormSheet, fieldClass, labelClass, MoneyField, scrollRowClass } from '@/components/ui/form-sheet'
 import { newId, useSavePlan } from '@/queries/user/budget-plan/budget-plans'
 import { useListCategories } from '@/queries/user/category/categories'

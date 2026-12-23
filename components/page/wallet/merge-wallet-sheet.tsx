@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
 import { format } from 'date-fns'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight } from '@/components/ui/icons'
 import { FormSheet } from '@/components/ui/form-sheet'
 import { useDeleteWallet, useMergeWallets, useWalletMergePreview } from '@/queries/user/wallet/wallets'
 import { formatMoney } from '@/utils/formatter'

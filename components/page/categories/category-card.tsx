@@ -1,6 +1,7 @@
 'use client'
 
-import { MoreVertical, Trash2, Edit2, Archive, ArchiveRestore, Hash, ArrowUpRight, ArrowDownLeft } from 'lucide-react'
+import { PixelEmoji } from '@/components/ui/pixel-emoji'
+import { MoreVertical, Trash2, Edit2, Archive, ArchiveRestore, Hash, ArrowUpRight, ArrowDownLeft } from '@/components/ui/icons'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -131,7 +132,7 @@ export function CategoryCard({
         style={{ backgroundColor: filled ? color : 'var(--secondary)' }}
       >
         {icon ? (
-          <span className={cn('text-4xl leading-none', !filled && 'opacity-30 brightness-0 dark:invert')}>{icon}</span>
+          <PixelEmoji emoji={icon} className={cn('size-13', !filled && 'opacity-30 brightness-0 dark:invert')} />
         ) : (
           <Hash className={cn('h-8 w-8', !filled && 'text-muted-foreground opacity-50')} />
         )}

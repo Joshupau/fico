@@ -1,9 +1,10 @@
 'use client'
+import { PixelEmoji } from '@/components/ui/pixel-emoji'
 import { EmptyState } from '@/components/peacock-mascot'
 import React, { useState, useMemo } from 'react'
 import toast from 'react-hot-toast'
 import { Button } from '@/components/ui/button'
-import { Plus, Hash, LayoutGrid, List } from 'lucide-react'
+import { Plus, Hash, LayoutGrid, List } from '@/components/ui/icons'
 import CategoryModal from './category-modal'
 import {
   useListCategories,
@@ -166,7 +167,7 @@ export default function CategoryList({ searchQuery = '' }: { searchQuery?: strin
             className="w-10 h-10 shrink-0 rounded-xl flex items-center justify-center text-white"
             style={{ backgroundColor: c.color }}
           >
-            {c.icon || <Hash className="w-5 h-5" />}
+            {c.icon ? <PixelEmoji emoji={c.icon} className="size-8" /> : <Hash className="w-5 h-5" />}
           </div>
           <div className="min-w-0">
             <div className="font-semibold text-foreground truncate">{c.name}</div>
@@ -297,7 +298,7 @@ export default function CategoryList({ searchQuery = '' }: { searchQuery?: strin
           {groups.map((g) => (
             <section key={g.main?.id ?? 'unplaced'} aria-label={g.main ? g.main.name : 'Not placed yet'}>
               <h2 className="mb-3 text-sm font-semibold text-muted-foreground">
-                {g.main ? `${g.main.icon ? `${g.main.icon} ` : ''}${g.main.name}` : 'Not placed yet'}
+                {g.main ? <>{g.main.icon && <PixelEmoji emoji={g.main.icon} />} {g.main.name}</> : 'Not placed yet'}
                 {g.main && <span className="ml-2 text-xs font-normal capitalize">{g.main.type}</span>}
               </h2>
               <div className={listClass}>

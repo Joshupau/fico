@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useHiddenOnOpen } from '@/hooks/use-amount-reveal'
-import { CalendarDays, Delete, Plus, TriangleAlert, X } from 'lucide-react'
+import { CalendarDays, Delete, Plus, TriangleAlert, X } from '@/components/ui/icons'
 import toast from 'react-hot-toast'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { useCreateTransaction, useListTransactions } from '@/queries/user/transaction/transaction'

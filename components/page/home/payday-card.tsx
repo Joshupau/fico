@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { format, parseISO, startOfDay } from 'date-fns'
-import { PartyPopper, X } from 'lucide-react'
+import { PartyPopper, X } from '@/components/ui/icons'
 import { useListTransactions } from '@/queries/user/transaction/transaction'
 import { paydayToday } from '@/utils/retention'
 import type { SafeToSpend } from '@/utils/safe-to-spend'

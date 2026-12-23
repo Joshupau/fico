@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { IonContent, IonPage } from '@ionic/react'
-import { Plus } from 'lucide-react'
+import { Plus } from '@/components/ui/icons'
 import toast from 'react-hot-toast'
 import { EmptyState } from '@/components/peacock-mascot'
 import { InvestmentActionSheet, type InvestmentAction } from '@/components/page/investments/investment-action-sheet'

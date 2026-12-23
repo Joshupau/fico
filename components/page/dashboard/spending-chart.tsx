@@ -2,10 +2,10 @@
 
 import { useMemo, useState } from 'react'
 import { addDays, addHours, addMonths, format } from 'date-fns'
-import { TrendingUp, TrendingDown, ArrowLeftRight } from 'lucide-react'
+import { TrendingUp, TrendingDown, ArrowLeftRight } from '@/components/ui/icons'
 import {
-  AreaChart,
-  Area,
+  BarChart,
+  Bar,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -14,10 +14,12 @@ import {
   TooltipProps,
 } from 'recharts'
 import { useTransactionChartData } from '@/queries/user/transaction/transaction'
+import { useHiddenOnOpen } from '@/hooks/use-amount-reveal'
 import { useSettingsStore } from '@/store/settings-store'
 import { formatMoney } from '@/utils/formatter'
 import { describePeriod, getPeriodRange, isShiftablePeriod } from '@/queries/user/transaction/period-range'
 import { SliceTransactionsSheet, type Slice } from '@/components/page/statistics/slice-transactions-sheet'
+import { Plate } from '@/components/pet/game-ui'
 import { fillStyle } from '@/lib/motion'
 
 type PeriodType = 'today' | 'week' | 'month' | 'year' | 'all'
@@ -55,9 +57,25 @@ function slotWindow(period: PeriodType, offset: number, index: number): { start:
   return { start: addDays(start, index), end: addDays(start, index + 1) }
 }
 
+/** A chart bar stacked from blocks, like the app's other bars. */
+function BlockColumn({ x = 0, y = 0, width = 0, height = 0, fill }: { x?: number; y?: number; width?: number; height?: number; fill?: string }) {
+  if (height <= 0 || width <= 0) return null
+  const w = Math.max(3, Math.round(width))
+  const rows = Math.max(1, Math.round(height / 7))
+  return (
+    <g shapeRendering="crispEdges">
+      {w > 6 && <rect x={Math.round(x)} y={y + height - rows * 7} width={w} height={rows * 7} fill="var(--ink)" />}
+      {Array.from({ length: rows }, (_, i) => (
+        <rect key={i} x={Math.round(x) + (w > 6 ? 1 : 0)} y={y + height - (i + 1) * 7 + 1} width={w > 6 ? w - 2 : w} height={5} fill={fill} />
+      ))}
+    </g>
+  )
+}
+
 export function SpendingChart({ period, walletId, offset = 0 }: ChartProps) {
   const { data: chartDataResponse, isLoading } = useTransactionChartData({ period, walletId, offset })
   const { currency } = useSettingsStore()
+  const hidden = useHiddenOnOpen()
   const [slice, setSlice] = useState<Slice | null>(null)
 
   const openPoint = (index: number | undefined) => {
@@ -85,15 +103,10 @@ export function SpendingChart({ period, walletId, offset = 0 }: ChartProps) {
   }, [chartDataResponse, period])
 
   return (
-    <div className="bg-card border border-border rounded-2xl p-5 shadow-ios flex flex-col h-full">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-5">
-        <div>
-          <h3 className="font-semibold text-foreground">Spending Overview</h3>
-          <p className="text-xs text-muted-foreground mt-0.5 capitalize">
-            {describePeriod(period, offset)}
-          </p>
-        </div>
+    <div className="bg-card border border-border p-4 shadow-ios sm:p-5 flex flex-col h-full">
+      <Plate title="Income and spending" icon="chart" />
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <p className="min-w-0 truncate text-sm capitalize text-muted-foreground">{describePeriod(period, offset)}</p>
         <div className="flex items-center gap-3 text-xs">
           <span className="flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-full bg-success" />
@@ -115,60 +128,37 @@ export function SpendingChart({ period, walletId, offset = 0 }: ChartProps) {
         // chart rendered at 0px and showed as an empty card.
         <div className="relative h-[220px] w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart
+            <BarChart
               data={chartData}
-              margin={{ top: 4, right: 4, left: -24, bottom: 0 }}
+              barGap={0}
+              barCategoryGap={1}
+              margin={{ top: 4, right: 4, left: 0, bottom: 0 }}
               onClick={(state: any) => openPoint(state?.activeTooltipIndex)}
               style={{ cursor: isShiftablePeriod(period) ? 'pointer' : undefined }}
             >
-              <defs>
-                <linearGradient id="gradIncome" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#22c55e" stopOpacity={0.35} />
-                  <stop offset="95%" stopColor="#22c55e" stopOpacity={0.02} />
-                </linearGradient>
-                <linearGradient id="gradExpenses" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#ef4444" stopOpacity={0.35} />
-                  <stop offset="95%" stopColor="#ef4444" stopOpacity={0.02} />
-                </linearGradient>
-              </defs>
               <CartesianGrid strokeDasharray="3 3" stroke="rgba(128,128,128,0.15)" vertical={false} />
               <XAxis
                 dataKey="label"
-                tick={{ fontSize: 10, fill: 'currentColor', opacity: 0.5 }}
+                tick={{ fontSize: 13, fill: 'currentColor', opacity: 0.5 }}
                 axisLine={false}
                 tickLine={false}
                 interval="preserveStartEnd"
               />
               <YAxis
-                tick={{ fontSize: 10, fill: 'currentColor', opacity: 0.5 }}
+                tick={{ fontSize: 13, fill: 'currentColor', opacity: 0.5 }}
                 axisLine={false}
                 tickLine={false}
-                tickFormatter={(v) => formatMoney(Number(v) || 0, currency, false)}
+                width={40}
+                tickFormatter={(v) => hidden ? '••' : new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(Number(v) || 0)}
               />
               <Tooltip content={<CustomTooltip />} />
-              <Area
-                type="monotone"
-                dataKey="Income"
-                stroke="#22c55e"
-                strokeWidth={2}
-                fill="url(#gradIncome)"
-                dot={false}
-                activeDot={{ r: 4, strokeWidth: 0, fill: '#22c55e' }}
-              />
-              <Area
-                type="monotone"
-                dataKey="Expenses"
-                stroke="#ef4444"
-                strokeWidth={2}
-                fill="url(#gradExpenses)"
-                dot={false}
-                activeDot={{ r: 4, strokeWidth: 0, fill: '#ef4444' }}
-              />
-            </AreaChart>
+              <Bar dataKey="Income" fill="var(--hp-high)" stroke="var(--ink)" strokeWidth={1} shape={<BlockColumn />} isAnimationActive={false} />
+              <Bar dataKey="Expenses" fill="var(--hp-low)" stroke="var(--ink)" strokeWidth={1} shape={<BlockColumn />} isAnimationActive={false} />
+            </BarChart>
           </ResponsiveContainer>
         </div>
       )}
-      {isShiftablePeriod(period) && !isLoading && <p className="mt-2 text-[11px] text-muted-foreground">Tap a point to see its transactions.</p>}
+      {isShiftablePeriod(period) && !isLoading && <p className="mt-2 text-[11px] text-muted-foreground">Tap a bar to see its transactions.</p>}
       <SliceTransactionsSheet slice={slice} onClose={() => setSlice(null)} />
     </div>
   )
@@ -177,6 +167,7 @@ export function SpendingChart({ period, walletId, offset = 0 }: ChartProps) {
 export function PeriodSummaryCard({ period, walletId, offset = 0 }: ChartProps) {
   const { data: chartDataResponse, isLoading } = useTransactionChartData({ period, walletId, offset })
   const { currency } = useSettingsStore()
+  const hidden = useHiddenOnOpen()
 
   const totals = useMemo(() => {
     const raw = chartDataResponse?.data
@@ -190,13 +181,9 @@ export function PeriodSummaryCard({ period, walletId, offset = 0 }: ChartProps) 
   const incomeRatio = total > 0 ? Math.round((totals.income / total) * 100) : 50
 
   return (
-    <div className="bg-card border border-border rounded-2xl p-5 shadow-ios flex flex-col h-full">
-      <div className="mb-4">
-        <h3 className="font-semibold text-foreground">Period Summary</h3>
-        <p className="text-xs text-muted-foreground mt-0.5 capitalize">
-          {describePeriod(period, offset)}
-        </p>
-      </div>
+    <div className="bg-card border border-border p-4 shadow-ios sm:p-5 flex flex-col h-full">
+      <Plate title="Period summary" icon="scroll" />
+      <p className="mb-3 text-sm capitalize text-muted-foreground">{describePeriod(period, offset)}</p>
 
       {isLoading ? (
         <div className="space-y-3 flex-1">
@@ -211,20 +198,20 @@ export function PeriodSummaryCard({ period, walletId, offset = 0 }: ChartProps) 
             <p className="text-xs text-muted-foreground mb-2">Net Flow</p>
             <div className={`flex items-center gap-2 ${isPositive ? 'text-success' : 'text-destructive'}`}>
               {isPositive ? <TrendingUp className="w-5 h-5" /> : <TrendingDown className="w-5 h-5" />}
-              <span className="text-xl font-bold truncate">
-                {`${isPositive ? '+' : ''}${formatMoney(Math.abs(net), currency, false)}`}
+              <span className="truncate text-3xl leading-none tabular-nums">
+                {`${isPositive ? '+' : ''}${formatMoney(Math.abs(net), currency, hidden)}`}
               </span>
             </div>
           </div>
 
           {/* Income row */}
           <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs">
+            <div className="flex items-center justify-between text-sm">
               <span className="flex items-center gap-1.5 text-muted-foreground font-medium">
                 <TrendingUp className="w-3.5 h-3.5 text-success" />
                 Income
               </span>
-              <span className="font-semibold text-success">{formatMoney(totals.income, currency, false)}</span>
+              <span className="font-semibold text-success">{formatMoney(totals.income, currency, hidden)}</span>
             </div>
             <div className="h-1.5 bg-secondary rounded-full overflow-hidden">
               <div
@@ -236,12 +223,12 @@ export function PeriodSummaryCard({ period, walletId, offset = 0 }: ChartProps) 
 
           {/* Expenses row */}
           <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs">
+            <div className="flex items-center justify-between text-sm">
               <span className="flex items-center gap-1.5 text-muted-foreground font-medium">
                 <TrendingDown className="w-3.5 h-3.5 text-destructive" />
                 Expenses
               </span>
-              <span className="font-semibold text-destructive">{formatMoney(totals.expenses, currency, false)}</span>
+              <span className="font-semibold text-destructive">{formatMoney(totals.expenses, currency, hidden)}</span>
             </div>
             <div className="h-1.5 bg-secondary rounded-full overflow-hidden">
               <div
@@ -251,27 +238,6 @@ export function PeriodSummaryCard({ period, walletId, offset = 0 }: ChartProps) 
             </div>
           </div>
 
-          {/* Income vs Expenses ratio bar */}
-          {total > 0 && (
-            <div className="space-y-1.5 pb-3 border-b border-border">
-              <p className="text-xs text-muted-foreground">Income / Expense ratio</p>
-              <div className="flex h-2 rounded-full overflow-hidden gap-0.5">
-                <div
-                  className="bg-success rounded-l-full"
-                  style={{ width: `${incomeRatio}%` }}
-                />
-                <div
-                  className="bg-destructive rounded-r-full"
-                  style={{ width: `${100 - incomeRatio}%` }}
-                />
-              </div>
-              <div className="flex justify-between text-[10px] text-muted-foreground">
-                <span>{incomeRatio}% income</span>
-                <span>{100 - incomeRatio}% expenses</span>
-              </div>
-            </div>
-          )}
-
           {/* Transfers */}
           {totals.transfers > 0 && (
             <div className="pt-3">
@@ -280,7 +246,7 @@ export function PeriodSummaryCard({ period, walletId, offset = 0 }: ChartProps) 
                   <ArrowLeftRight className="w-3.5 h-3.5 text-accent" />
                   Transfers
                 </span>
-                <span className="font-semibold text-accent">{formatMoney(totals.transfers, currency, false)}</span>
+                <span className="font-semibold text-accent">{formatMoney(totals.transfers, currency, hidden)}</span>
               </div>
             </div>
           )}

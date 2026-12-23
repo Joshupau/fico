@@ -8,6 +8,7 @@ import { format } from 'date-fns'
 import { supabase } from '@/utils/supabase-client'
 import { goalProgress } from '@/components/page/goals/goal-progress'
 import type { Goal } from '@/types/goal'
+import { loadSocialFacts } from '@/queries/user/friends/friends'
 import { NO_FACTS, type PetFacts, type PetRow } from '@/utils/pet'
 
 export const PET_KEY = ['pet']
@@ -99,7 +100,7 @@ const SAFETY_NET = /emergency|safety|rainy/i
 
 async function loadFacts(since: string): Promise<PetFacts> {
   if (!enabledBackend()) return NO_FACTS
-  const [logged, income, wallets, budgets, bills, chats, goals, milestones, debts, worth] = await Promise.all([
+  const [logged, income, wallets, budgets, bills, chats, goals, milestones, debts, worth, social] = await Promise.all([
     quiet(() => rows(supabase.from('transactions').select('created_at,date').order('created_at', { ascending: false }).limit(5000)), []),
     quiet(() => rows(supabase.from('transactions').select('id').eq('type', 'income').limit(1)), []),
     quiet(() => rows(supabase.from('wallets').select('id,name,type,balance,status')), []),
@@ -111,6 +112,8 @@ async function loadFacts(since: string): Promise<PetFacts> {
     quiet(() => rows(supabase.from('milestones').select('kind,subject_id,level').in('level', ['100', 'cleared'])), []),
     quiet(() => rows(supabase.from('obligations').select('id').eq('direction', 'debt').eq('status', 'settled').limit(1)), []),
     quiet(() => rows(supabase.from('net_worth_snapshots').select('snapshot_date,net_worth').order('snapshot_date', { ascending: true }).limit(1000)), []),
+    // Friends live on the server only; offline this just waits for the next look.
+    within(1500, loadSocialFacts(), { friendCount: 0, referred: false }),
   ])
 
   // XP days: entered after the pet arrived. Streak days: entered or dated that day, any time, so the
@@ -158,6 +161,8 @@ async function loadFacts(since: string): Promise<PetFacts> {
     netWorthHigh,
     savedTotal,
     allGoalsDone: progress.length > 0 && progress.every((x) => x.reached),
+    friendCount: social.friendCount,
+    referred: social.referred,
   }
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */

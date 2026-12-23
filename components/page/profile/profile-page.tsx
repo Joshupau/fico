@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react'
 import { useRootNavigate } from '@/utils/use-root-navigate'
 import toast from 'react-hot-toast'
-import { Camera, IdCard, KeyRound, LogOut, Mail, Shield, Trash2, Upload, User as UserIcon } from 'lucide-react'
+import { Camera, IdCard, KeyRound, LogOut, Mail, Shield, Trash2, Upload, User as UserIcon } from '@/components/ui/icons'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -177,7 +177,7 @@ export function ProfilePageContent() {
         </div>
       </section>
 
-      <Card className="border-border/70 bg-card/90 shadow-ios backdrop-blur-sm">
+      <Card className="rounded-3xl border-border bg-card shadow-ios">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-lg">
             <IdCard className="size-4" />
@@ -196,7 +196,7 @@ export function ProfilePageContent() {
         </CardContent>
       </Card>
 
-      <Card className="border-border/70 bg-card/90 shadow-ios backdrop-blur-sm">
+      <Card className="rounded-3xl border-border bg-card shadow-ios">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-lg">
             <UserIcon className="size-4" />
@@ -214,7 +214,7 @@ export function ProfilePageContent() {
         </CardContent>
       </Card>
 
-      <Card className="border-border/70 bg-card/90 shadow-ios backdrop-blur-sm">
+      <Card className="rounded-3xl border-border bg-card shadow-ios">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-lg">
             <Mail className="size-4" />
@@ -229,7 +229,7 @@ export function ProfilePageContent() {
         </CardContent>
       </Card>
 
-      <Card className="border-border/70 bg-card/90 shadow-ios backdrop-blur-sm">
+      <Card className="rounded-3xl border-border bg-card shadow-ios">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-lg">
             <KeyRound className="size-4" />
@@ -264,7 +264,7 @@ export function ProfilePageContent() {
         </CardContent>
       </Card>
 
-      <Card className="border-border/70 bg-card/90 shadow-ios backdrop-blur-sm">
+      <Card className="rounded-3xl border-border bg-card shadow-ios">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-lg">
             <Shield className="size-4" />
