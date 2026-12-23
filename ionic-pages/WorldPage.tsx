@@ -184,7 +184,7 @@ function World({ state }: { state: PetState }) {
   const thing = facing(spot)
   const daily = dailyFoe(format(new Date(), 'yyyy-MM-dd'), state.level)
   const dailyNow = dailyState(state.dayCounted, state.dailyToday)
-  const says = thing?.kind === 'daily' ? dailyTalk(daily, dailyNow) : thing ? talk(thing, facts, state.beaten, state.earned, state.bosses) : null
+  const says: ReturnType<typeof talk> | null = thing?.kind === 'daily' ? dailyTalk(daily, dailyNow) : thing ? talk(thing, facts, state.beaten, state.earned, state.bosses) : null
   const act = () => {
     if (!says?.action || taken) return
     if (says.action.travel) {
