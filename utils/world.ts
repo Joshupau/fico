@@ -277,7 +277,7 @@ export function talk(t: Thing, facts: WorldFacts, beaten: string[], earned: Set<
     const b = bossById(t.id)!
     const s = bossState(b, beaten, new Set(bosses.map((id) => `boss:${id}`)))
     if (s === 'asleep') return { title: '???', line: `Something huge is asleep here. Beat ${monsterById(b.after)!.name} to wake it.` }
-    if (s === 'beaten') return { title: b.name, line: `${b.friendLine} Fight it again for loot, or bring friends from the Camp.`, action: { label: 'Fight for loot', boss: b.id } }
+    if (s === 'beaten') return { title: b.name, line: `${b.friendLine} Fight it again for loot, or bring others along.`, action: { label: 'Fight for loot', boss: b.id } }
     return { title: b.name, line: `${b.about} The boss of ${landInfo(b.land).name} is awake!`, action: { label: 'Fight the boss', boss: b.id } }
   }
   if (t.kind === 'place') {
