@@ -336,7 +336,7 @@ function Bag({ state }: { state: PetState }) {
               <LootArt loot={l} hidden={!has} className="size-10" />
               <span className={cn('text-[11px] font-semibold leading-tight', has ? 'text-foreground' : 'text-muted-foreground')}>{has ? l.name : '???'}</span>
               <span className="text-[10px] leading-tight" style={{ color: has ? RARITY[l.rarity].fill : undefined }}>
-                {has ? RARITY[l.rarity].name : l.from === 'raid' ? 'From raids' : (bossById(l.from) ?? monsterById(l.from))?.name}
+                {has ? RARITY[l.rarity].name : l.from === 'raid' ? 'From raids' : l.from === 'world' ? 'World boss' : (bossById(l.from) ?? monsterById(l.from))?.name}
               </span>
             </li>
           )

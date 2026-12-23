@@ -10,14 +10,14 @@ import { BOSSES } from './bosses'
 import { SEASONS } from './seasons'
 
 export type LootKind = 'keepsake' | 'color'
-export type Rarity = 'common' | 'rare' | 'boss' | 'raid'
+export type Rarity = 'common' | 'rare' | 'boss' | 'raid' | 'world'
 
 export interface Loot {
   id: string
   name: string
   kind: LootKind
   rarity: Rarity
-  /** Where it comes from: a monster or boss id, or 'raid'. */
+  /** Where it comes from: a monster or boss id, 'raid', or 'world' (the weekly world boss). */
   from: string
   /** One line for the Bag. */
   about: string
@@ -56,6 +56,11 @@ export const LOOT: Loot[] = [
   ...SEASONS.map((s): Loot => ({ id: `season-${s.boss.id}`, name: SEASON_KEEPSAKE[s.boss.id], kind: 'keepsake', rarity: 'boss', from: s.boss.id, about: `From ${s.name}. ${s.boss.friendLine}` })),
   { id: 'aurora', name: 'Aurora color', kind: 'color', rarity: 'raid', from: 'raid', about: 'A pet color only raids give.' },
   { id: 'sunset', name: 'Sunset color', kind: 'color', rarity: 'raid', from: 'raid', about: 'A pet color only raids give.' },
+  // The weekly world boss (utils/world-boss.ts): for everyone who helped in a week it fell, on Sunday.
+  { id: 'gear', name: 'Titan Gear', kind: 'keepsake', rarity: 'world', from: 'world', about: 'Every little price rise, caught by everyone at once.' },
+  { id: 'hydra-tooth', name: 'Hydra Tooth', kind: 'keepsake', rarity: 'world', from: 'world', about: 'One head left. It only says "maybe tomorrow".' },
+  { id: 'ink', name: 'Kraken Ink', kind: 'keepsake', rarity: 'world', from: 'world', about: 'It wrote "minimum" once. Now it writes "paid".' },
+  { id: 'starlight', name: 'Starlight color', kind: 'color', rarity: 'world', from: 'world', about: 'A pet color only the world boss gives.' },
 ]
 export const lootById = (id: string) => LOOT.find((l) => l.id === id)
 export const RAID_COLORS = ['aurora', 'sunset'] as const

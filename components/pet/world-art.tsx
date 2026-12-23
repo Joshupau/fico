@@ -254,3 +254,40 @@ export function GateSprite({ className }: { className?: string }) {
   }, [])
   return <Sprite grid={grid.g} pal={grid.pal} className={className} />
 }
+
+/** The Lair: a stone cave with two red eyes in the dark and a war banner, where the world boss waits. 32 x 30. */
+const LAIR_PAL: Record<string, string> = { ...PAL, s: '#93A4BD', S: '#56657E', l: '#DCE5F0', n: '#0B1020', e: '#FF5A4E', E: '#B3261E' }
+
+export function LairSprite({ className }: { className?: string }) {
+  const grid = useMemo(() => {
+    const g = blank(32, 30)
+    const STONE = 's'
+    const SHADE = 'S'
+    const LIGHT = 'l'
+    // A rounded heap of rock with a dark mouth.
+    for (let y = 4; y < 30; y++)
+      for (let x = 0; x < 32; x++) {
+        const nx = (x - 15.5) / 15.5
+        const ny = (y - 29) / 25
+        if (nx * nx + ny * ny > 1) continue
+        put(g, x, y, (x * 5 + y * 3) % 11 === 0 ? SHADE : nx < -0.3 && ny < -0.5 ? LIGHT : nx > 0.5 ? SHADE : STONE)
+      }
+    for (let y = 13; y < 30; y++) {
+      const half = Math.floor(Math.sqrt(Math.max(0, 1 - ((y - 29) / 16) ** 2)) * 8)
+      for (let x = 16 - half; x < 16 + half; x++) put(g, x, y, 'n')
+    }
+    // Eyes in the dark.
+    for (const x of [12, 18]) {
+      put(g, x, 19, 'e')
+      put(g, x + 1, 19, 'e')
+      put(g, x, 20, 'E')
+      put(g, x + 1, 20, 'E')
+    }
+    // Banner on a pole at the top.
+    for (let y = 0; y < 10; y++) put(g, 25, y, 'D')
+    for (let y = 0; y < 6; y++) for (let x = 26; x < 31; x++) put(g, x, y, y === 5 && x % 2 ? '.' : x === 26 ? 'R' : 'r')
+    put(g, 28, 2, 'y')
+    return g
+  }, [])
+  return <Sprite grid={grid} pal={LAIR_PAL} className={className} />
+}

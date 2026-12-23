@@ -46,6 +46,9 @@ export const XP_PER_CHEST = 15
 export const XP_PER_BOSS = 40
 /** First win over the monster of the day (utils/daily-foe.ts), once a day, on a counted day only. */
 export const XP_PER_DAILY = 20
+/** The weekly world boss (utils/world-boss.ts): a week helped, and more when it fell. Paid on its Sunday. */
+export const XP_PER_WORLD_WEEK = 20
+export const XP_PER_WORLD_WIN = 20
 export const NAME_MAX = 14
 
 export const lookFor = (level: number): Look => (level >= 9 ? 'peacock' : level >= 6 ? 'young' : level >= 3 ? 'chick' : 'egg')
@@ -132,6 +135,7 @@ export const PET_COLORS = [
   { id: 'onyx', name: 'Onyx', body: '#2A2533', accent: '#E04B5A', from: 'boss:colossus' },
   { id: 'aurora', name: 'Aurora', body: '#2BB3A0', accent: '#C78BFF', from: 'loot:aurora' },
   { id: 'sunset', name: 'Sunset', body: '#F0703C', accent: '#FFD36B', from: 'loot:sunset' },
+  { id: 'starlight', name: 'Starlight', body: '#22205C', accent: '#FFE27A', from: 'loot:starlight' },
 ] as const
 export type PetColor = (typeof PET_COLORS)[number]['id']
 
@@ -144,7 +148,7 @@ export const ownsColor = (id: string, earned: Record<string, string>) => {
 export const colorLock = (id: string): string | null => {
   const c = PET_COLORS.find((x) => x.id === id)
   if (!c || !('from' in c)) return null
-  return c.from.startsWith('boss:') ? 'Beat a boss' : 'Win a raid'
+  return c.from.startsWith('boss:') ? 'Beat a boss' : c.id === 'starlight' ? 'Beat a world boss' : 'Win a raid'
 }
 
 export const colorOf = (wearing: string[]): PetColor => PET_COLORS.find((c) => wearing.includes(`color:${c.id}`))?.id ?? 'blue'
@@ -465,6 +469,8 @@ export function evaluate(pet: PetRow, facts: PetFacts, today: string): PetState 
   xp += beaten.length * XP_PER_MONSTER
   const bosses = Object.keys(pet.earned).filter((k) => k.startsWith('boss:')).map((k) => k.slice(5))
   xp += bosses.length * XP_PER_BOSS
+  for (const k of Object.keys(pet.earned)) if (/^world:\d{4}-\d\d-\d\d$/.test(k)) xp += XP_PER_WORLD_WEEK
+  for (const k of Object.keys(pet.earned)) if (/^worldwin:\d{4}-\d\d-\d\d$/.test(k)) xp += XP_PER_WORLD_WIN
   for (const k of Object.keys(pet.earned)) {
     const [, what, day] = /^(win|quest):(\d{4}-\d\d-\d\d)$/.exec(k) ?? []
     // Won first and logged later the same day still counts, because this looks again every time.

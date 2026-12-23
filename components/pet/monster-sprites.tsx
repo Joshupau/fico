@@ -459,7 +459,61 @@ const DRAW: Record<string, (g: Grid) => void> = {
     ball(g, 11, 2, 4.5, 1.6, ['G', 'H', 'I'])
     ball(g, 6, 1, 2.5, 1.2, ['G', 'H', 'I'])
     ball(g, 3, 2, 1.5, 1.5, ['w', 'w', 'w'])
-  },}
+  },
+
+  // --- world bosses (utils/world-boss.ts): one a week, fought by everyone ---
+  // A huge stone-and-gold giant with an up arrow carved on its chest.
+  titan(g) {
+    box(g, 8, 22, 13, 27, 'P')
+    box(g, 19, 22, 24, 27, 'P')
+    ball(g, 16, 15, 11, 8.5, FOG)
+    ball(g, 16, 5, 6.5, 5, FOG)
+    for (const [x, y] of [[3, 9], [27, 9]] as const) ball(g, x, y + 4, 3, 6, FOG)
+    // Gold up arrow on the chest.
+    for (let y = 0; y < 5; y++) line(g, 16 - y, 10 + y, 16 + y, 10 + y, 'T')
+    box(g, 15, 15, 17, 21, 'T')
+    box(g, 15, 15, 15, 21, 'U')
+    // Crown of price tags.
+    for (const x of [10, 15, 20] as const) {
+      box(g, x, 0, x + 2, 1, 'H')
+      put(g, x + 1, 0, 'I')
+    }
+    eye(g, 12, 3)
+    eye(g, 17, 3)
+    line(g, 13, 8, 19, 8, 'k')
+  },
+  // Three heads on long necks over one body; each head shouts a sale.
+  hydra(g) {
+    ball(g, 18, 22, 11, 6, RED)
+    for (const [hx, hy, bx] of [[6, 6, 14], [16, 3, 18], [26, 7, 22]] as const) {
+      line(g, bx, 18, hx, hy + 3, 'G', 3)
+      ball(g, hx, hy, 4.2, 3.6, RED)
+      eye(g, hx - 3, hy - 2, 2)
+      line(g, hx - 4, hy + 2, hx - 1, hy + 2, 'k')
+    }
+    // A "%" tag hanging from the middle neck.
+    box(g, 9, 13, 13, 17, 'U')
+    put(g, 10, 14, 'k')
+    put(g, 12, 16, 'k')
+    line(g, 12, 14, 10, 16, 'k')
+    for (const x of [10, 15, 21, 26] as const) put(g, x, 27, 'G')
+  },
+  // A round teal head over curling arms, one arm wrapped around a gold coin.
+  minkraken(g) {
+    for (let i = 0; i < 6; i++) {
+      const x0 = 5 + i * 4.5
+      for (let t = 0; t < 10; t++) put(g, Math.round(x0 + Math.sin(t / 2 + i) * 1.6), 17 + t, t > 7 ? 'X' : 'W')
+      for (let t = 0; t < 10; t++) put(g, Math.round(x0 + 1 + Math.sin(t / 2 + i) * 1.6), 17 + t, 'V')
+    }
+    ball(g, 16, 10, 11, 9, TEAL)
+    for (const [x, y] of [[9, 5], [22, 4], [14, 2]] as const) put(g, x, y, 'X')
+    eye(g, 9, 8, 4)
+    eye(g, 17, 8, 4)
+    line(g, 11, 15, 19, 15, 'k')
+    ball(g, 2, 23, 2.5, 2.5, GOLD)
+    line(g, 4, 20, 2, 25, 'W', 2)
+  },
+}
 
 export function MonsterSprite({ id, hidden, label, className }: { id: string; /** Not met yet: only its shape. */ hidden?: boolean; label?: string; className?: string }) {
   const grid = useMemo(() => {
