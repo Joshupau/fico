@@ -14,7 +14,7 @@ import { Link, useHistory, useLocation } from 'react-router-dom'
 import { format, parseISO } from 'date-fns'
 import { IonContent, IonPage } from '@ionic/react'
 import toast from 'react-hot-toast'
-import { ArrowRight, Check, ChevronLeft, PiggyBank, Plus, Receipt, Settings, Trash2, UserPlus, Users, X } from '@/components/ui/icons'
+import { ArrowRight, Check, ChevronLeft, MessageCircle, PiggyBank, Plus, Receipt, Settings, Trash2, UserPlus, Users, X } from '@/components/ui/icons'
 import { EmptyState } from '@/components/peacock-mascot'
 import { PixelPet } from '@/components/pet/pixel-pet'
 import { BlockBar, Plate, StatBox, StatLine } from '@/components/pet/game-ui'
@@ -44,6 +44,8 @@ import {
   type PlanMember,
   type PlanSummary,
 } from '@/queries/user/friends/shared-plans'
+import { usePlanUnread } from '@/queries/user/friends/plan-chat'
+import { PlanChat } from '@/components/together/plan-chat'
 import { useCreateTransaction } from '@/queries/user/transaction/transaction'
 import { useCreateObligation, useListObligations, useRecordObligationPayment } from '@/queries/user/obligation/obligations'
 import { useListCategories } from '@/queries/user/category/categories'
@@ -144,13 +146,24 @@ function Invites({ plans }: { plans: PlanSummary[] }) {
   )
 }
 
+function UnreadBadge({ n, className }: { n: number; className?: string }) {
+  if (!n) return null
+  return (
+    <span className={cn('inline-flex h-6 min-w-6 shrink-0 items-center justify-center bg-destructive px-1.5 text-xs font-bold text-white tabular-nums', className)} aria-label={`${n} unread ${n === 1 ? 'message' : 'messages'}`}>
+      {n > 99 ? '99+' : n}
+    </span>
+  )
+}
+
 function PlanCard({ p }: { p: PlanSummary }) {
   const money = useMoney()
+  const { data: unread } = usePlanUnread()
   const prog = planProgress(p.kind, p.target, p.saved, p.spent)
   return (
     <li>
       <Link to={`/together?plan=${p.id}`} className={cn(card, 'block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary')}>
         <Plate title={p.name} icon={p.kind === 'save' ? 'nest' : 'calendar'}>
+          <UnreadBadge n={unread?.[p.id] ?? 0} />
           {p.emoji && <PixelEmoji emoji={p.emoji} className="size-6 shrink-0" />}
         </Plate>
         <p className="text-sm text-muted-foreground">
@@ -805,6 +818,7 @@ function InviteSheet({ detail, open, onClose }: { detail: PlanDetail; open: bool
 function PlanView({ id }: { id: string }) {
   const history = useHistory()
   const { data: detail, isLoading } = usePlan(id)
+  const { data: unread } = usePlanUnread()
   const money = useMoney()
   const update = useUpdatePlan()
   const leave = useLeavePlan()
@@ -835,6 +849,7 @@ function PlanView({ id }: { id: string }) {
   const spent = detail.entries.filter((e) => e.kind === 'expense').reduce((s, e) => s + e.amount, 0)
   const prog = planProgress(plan.kind, plan.target, saved, spent)
   const transfers = plan.kind === 'event' ? planTransfers(detail) : []
+  const unreadHere = unread?.[plan.id] ?? 0
   const myTransfer = transfers.find((t) => t.from === detail.me || t.to === detail.me)
   const myBalance = detail.members.find((x) => x.id === detail.me)?.balance ?? 0
   const who = (x: string) => (x === detail.me ? 'You' : `@${detail.members.find((y) => y.id === x)?.username ?? ''}`)
@@ -892,6 +907,10 @@ function PlanView({ id }: { id: string }) {
             </>
           )}
         </div>
+        <button type="button" onClick={() => history.push(`/together?plan=${plan.id}&chat=1`)} className={cn(button, 'mt-2 h-12 w-full border-2 border-(--ink) bg-gold/20 text-foreground')}>
+          <MessageCircle className="h-4 w-4" aria-hidden="true" /> Group chat
+          <UnreadBadge n={unreadHere} />
+        </button>
       </section>
 
       {transfers.length > 0 && (
@@ -1068,12 +1087,42 @@ function PlanView({ id }: { id: string }) {
   )
 }
 
+function ChatLoader({ id, onBack }: { id: string; onBack: () => void }) {
+  const { data: detail, isLoading } = usePlan(id)
+  if (detail) return <PlanChat detail={detail} onBack={onBack} />
+  return (
+    <div className="safe-top grid h-full place-items-center p-6 text-center text-sm text-muted-foreground">
+      {isLoading ? (
+        'Loading\u2026'
+      ) : (
+        <p>
+          This plan isn&rsquo;t here. You may have left it.{' '}
+          <Link to="/together" className="font-semibold text-primary">
+            See your plans
+          </Link>
+        </p>
+      )}
+    </div>
+  )
+}
+
 export default function TogetherPage() {
   const location = useLocation()
   const history = useHistory()
-  const id = new URLSearchParams(location.search).get('plan')
+  const params = new URLSearchParams(location.search)
+  const id = params.get('plan')
+  const chat = !!id && params.get('chat') === '1'
   const [newKind, setNewKind] = useState<PlanKind | null>(null)
   const { data: plans } = usePlans()
+  if (chat) {
+    return (
+      <IonPage>
+        <IonContent scrollY={false} className="bg-background text-foreground">
+          <ChatLoader id={id!} onBack={() => history.replace(`/together?plan=${id}`)} />
+        </IonContent>
+      </IonPage>
+    )
+  }
   const title = id ? (plans?.find((p) => p.id === id)?.name ?? 'Plan') : 'Plans with friends'
   return (
     <Shell title={title}>
