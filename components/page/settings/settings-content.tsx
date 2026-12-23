@@ -458,7 +458,7 @@ export function SettingsPageContent() {
         />
       </Group>
 
-      <Group title="Game" footer="Sounds follow your phone's silent switch, and music only plays on the Map and in battles. Kept on this device.">
+      <Group title="Game" footer="Sounds follow your phone's silent switch. Music plays on every game screen, with its own tune on the Map, in battles and in the shop. Kept on this device.">
         <Row
           icon={<Volume2 className="size-[18px]" />}
           label="Sounds"

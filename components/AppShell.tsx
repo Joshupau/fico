@@ -15,7 +15,7 @@ import { useIsAuthenticated, useAuthLoading, useUser } from '@/store/auth-store'
 import { Capacitor } from '@capacitor/core';
 import { logAppActivity } from '@/queries/user/admin';
 import { signalAppReady } from '@/lib/motion';
-import { installSound } from '@/lib/sound';
+import { installSound, requestTune } from '@/lib/sound';
 
 import SignInPage from '@/ionic-pages/SignInPage';
 import SignUpPage from '@/ionic-pages/SignUpPage';
@@ -116,6 +116,11 @@ function AppShellInner() {
   // The sign-in callback only decides where to go, then reloads into that page. Nothing on it may open
   // the on-device database (see utils/onboarding.ts).
   const onCallback = location.pathname === '/auth/callback';
+
+  // The tune under everything: the shop pages have their own, every other signed-in screen gets Home's.
+  // The Map and battles ask for theirs on top, so theirs wins while they are open.
+  const baseTune = !isAuthenticated || hideNav ? null : ['/wishlist', '/investments'].includes(location.pathname) ? 'shop' : 'home';
+  useEffect(() => (baseTune ? requestTune(baseTune) : undefined), [baseTune]);
 
   // The launch splash leaves once we know which screen to show (after the session check), on the
   // frame after that screen has rendered.
