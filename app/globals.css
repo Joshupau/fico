@@ -391,6 +391,21 @@ h1, h2, h3, h4, h5, h6,
   0% { opacity: 1; }
   100% { opacity: 0; transform: translateY(24px); }
 }
+/* The deck: a console with four slots. A card stands in the well and its foot goes behind the lip.
+   The flight into a slot is in components/pet/deck.tsx. */
+.deck-rack {
+  border: 2px solid var(--ink);
+  background-color: var(--plate);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.18), inset 0 -3px 0 rgb(0 0 0 / 0.25);
+}
+.deck-well {
+  background-color: color-mix(in srgb, var(--plate) 40%, black);
+  box-shadow: inset 0 4px 0 rgb(0 0 0 / 0.35);
+}
+.deck-lip {
+  background-color: color-mix(in srgb, var(--plate) 80%, black);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.3);
+}
 /* Evolution: square sparks fly out once when the new shape is revealed. */
 .evo-spark {
   position: absolute;

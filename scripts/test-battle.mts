@@ -1,5 +1,5 @@
 // Card battle rules. Run: npx tsx scripts/test-battle.mts
-import { CARDS, FLAP, HAND_SIZE, MONSTERS, STARTER_HAND, cardById, cardLock, cardText, monsterState, outOfCards, ownsCard, playTurn, startBattle, validHand, winRewards, type Battle, type Player } from '../utils/battle'
+import { CARDS, FLAP, HAND_SIZE, MONSTERS, STARTER_HAND, bestHand, cardById, cardLock, cardText, monsterState, outOfCards, ownsCard, playTurn, putInSlot, startBattle, validHand, winRewards, type Battle, type Player } from '../utils/battle'
 import { NO_FACTS, XP_PER_MONSTER, XP_PER_WIN_DAY, colorOf, evaluate, outfit, type PetRow } from '../utils/pet'
 
 let failures = 0
@@ -83,6 +83,25 @@ const rich = player(1, [], ['coin', 'wallet', 'piggy', 'shield', 'card', 'growth
 check('money trophies give no cards', CARDS.filter((c) => ownsCard(c, rich)).length === STARTER_HAND.length)
 const hit = (level: number) => { const b = startBattle(MONSTERS[7], STARTER_HAND, level, false); return b.foeHp - playTurn(b, 'coin', 'Pip', half).battle.foeHp }
 check('every level adds HP and never lowers a hit', Array.from({ length: 11 }, (_, i) => i + 1).every((l) => startBattle(imp, STARTER_HAND, l + 1, false).maxHp > startBattle(imp, STARTER_HAND, l, false).maxHp && hit(l + 1) >= hit(l)) && hit(12) > hit(1) * 1.7)
+
+// "Pick for me" has to be a hand that wins, and it leaves cards that stay where they are.
+MONSTERS.forEach((m, i) => {
+  const p = player(m.level, MONSTERS.slice(0, i).map((x) => x.id), ['budget', 'coin'])
+  const hand = bestHand(p, m, STARTER_HAND)
+  check(`${m.name}: picked hand is four different owned cards`, new Set(hand).size === 4 && hand.every((id) => ownsCard(cardById(id)!, p)), hand)
+  check(`${m.name}: cards that stay keep their slot`, STARTER_HAND.every((id, s) => !hand.includes(id) || hand[s] === id), hand)
+  let wins = 0
+  for (let s = 1; s <= 600; s++) {
+    let b = startBattle(m, hand, m.level, false)
+    const rng = seeded(s * 7919)
+    for (let n = 0; b.result === 'on' && n < 200; n++) b = playTurn(b, choose(b), 'Pip', rng).battle
+    if (b.result === 'won') wins++
+  }
+  check(`${m.name}: picked hand wins ${((wins / 600) * 100).toFixed(0)}%`, wins / 600 >= 0.75)
+})
+check('a card replaces the one in its slot', putInSlot(['a', 'b', 'c', 'd'], 1, 'x').join() === 'a,x,c,d')
+check('an empty slot fills from the left', putInSlot(['a', 'b'], 3, 'x').join() === 'a,b,x')
+check('a card is never in the deck twice', putInSlot(['a', 'b'], 1, 'a').join() === 'a,b')
 
 if (failures) {
   console.error(`\n${failures} failed`)

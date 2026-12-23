@@ -181,7 +181,7 @@ export function BattleView({ monster, hand, state, loggedToday, onWin, onAgain, 
         <div className="mt-5">
           {battle.result === 'won' && prize.card && (
             <div className="mx-auto mb-5 w-36">
-              <BookCard card={prize.card} owned inHand={false} onToggle={onLeave} />
+              <BookCard card={prize.card} owned onPick={onLeave} />
             </div>
           )}
           <button type="button" autoFocus onClick={battle.result === 'won' || round ? onLeave : onAgain} className="h-12 w-full bg-primary text-base font-semibold text-primary-foreground">
