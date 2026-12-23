@@ -28,6 +28,10 @@ import { useSettingsStore } from '@/store/settings-store'
 import { getCurrencySymbol } from '@/types/settings'
 import { CreateBillData, UpdateBillData, Bill, BillType, RecurringFrequency } from '../../../types/bill'
 import toast from 'react-hot-toast'
+import { format } from 'date-fns'
+
+/** The day as the list shows it. In UTC, a date near midnight would move back a day on save. */
+const localDay = (date: Date) => format(date, 'yyyy-MM-dd')
 
 interface BillModalProps {
   open: boolean
@@ -45,13 +49,16 @@ export function BillModal({ open, onClose, onSuccess, bill }: BillModalProps) {
     type: 'bill',
     name: '',
     amount: 0,
-    dueDate: new Date().toISOString().split('T')[0],
+    dueDate: localDay(new Date()),
     isRecurring: false,
     recurringFrequency: 'monthly',
     walletId: '',
     categoryId: '',
     notes: '',
   })
+
+  // The days typed for "Every ___ days"; null while a preset frequency is chosen.
+  const [everyDays, setEveryDays] = useState<string | null>(null)
 
   const billType = isEdit ? bill?.type ?? 'bill' : formData.type ?? 'bill'
   // Mutations
@@ -80,7 +87,7 @@ export function BillModal({ open, onClose, onSuccess, bill }: BillModalProps) {
         type: bill.type ?? 'bill',
         name: bill.name,
         amount: bill.amount,
-        dueDate: bill.dueDate ? new Date(bill.dueDate).toISOString().split('T')[0] : '',
+        dueDate: bill.dueDate ? localDay(new Date(bill.dueDate)) : '',
         isRecurring: bill.isRecurring,
         recurringFrequency: bill.recurringFrequency,
         walletId: walletValue ? String(walletValue) : '',
@@ -88,12 +95,13 @@ export function BillModal({ open, onClose, onSuccess, bill }: BillModalProps) {
         notes: bill.notes,
         absenceDeduction: bill.absenceDeduction,
       })
+      setEveryDays(bill.recurringFrequency === 'daily' && (bill.recurringIntervalDays ?? 1) > 1 ? String(bill.recurringIntervalDays) : null)
     } else if (open && !bill) {
       setFormData({
         type: 'bill',
         name: '',
         amount: 0,
-        dueDate: new Date().toISOString().split('T')[0],
+        dueDate: localDay(new Date()),
         isRecurring: false,
         recurringFrequency: 'monthly',
         walletId: '',
@@ -101,6 +109,7 @@ export function BillModal({ open, onClose, onSuccess, bill }: BillModalProps) {
         notes: '',
         absenceDeduction: undefined,
       })
+      setEveryDays(null)
     }
   }, [bill?.id, open])
 
@@ -134,6 +143,17 @@ export function BillModal({ open, onClose, onSuccess, bill }: BillModalProps) {
       toast.error('Due date is required')
       return
     }
+    const custom = formData.isRecurring && everyDays !== null
+    const days = Number(everyDays)
+    if (custom && !(Number.isInteger(days) && days >= 1 && days <= 365)) {
+      toast.error('Enter a whole number of days, from 1 to 365')
+      return
+    }
+    // "Every ___ days" is saved as daily with a number of days; the presets clear that number.
+    const repeat = {
+      recurringFrequency: custom ? ('daily' as const) : formData.recurringFrequency,
+      recurringIntervalDays: custom && days > 1 ? days : null,
+    }
 
     if (isEdit && bill) {
       const updateData: UpdateBillData = {
@@ -142,7 +162,7 @@ export function BillModal({ open, onClose, onSuccess, bill }: BillModalProps) {
         amount: formData.amount,
         dueDate: formData.dueDate,
         isRecurring: formData.isRecurring,
-        recurringFrequency: formData.recurringFrequency,
+        ...repeat,
         walletId: formData.walletId && formData.walletId.trim() !== '' ? formData.walletId : undefined,
         categoryId: formData.categoryId && formData.categoryId.trim() !== '' ? formData.categoryId : undefined,
         notes: formData.notes || undefined,
@@ -155,7 +175,7 @@ export function BillModal({ open, onClose, onSuccess, bill }: BillModalProps) {
         },
       })
     } else {
-      createBill(formData as CreateBillData, {
+      createBill({ ...formData, ...repeat } as CreateBillData, {
         onSuccess: () => {
           toast.success(formData.type === 'income' ? 'Income created successfully' : 'Bill created successfully')
           onClose()
@@ -316,12 +336,16 @@ export function BillModal({ open, onClose, onSuccess, bill }: BillModalProps) {
 
             {formData.isRecurring && (
               <div className="space-y-2 pt-2 animate-in fade-in slide-in-from-top-2 duration-300">
-                <label className="text-xs font-semibold text-muted-foreground uppercase">Frequency</label>
+                <label htmlFor="frequency" className="text-xs font-semibold text-muted-foreground uppercase">Frequency</label>
                 <Select
-                  value={formData.recurringFrequency}
-                  onValueChange={(val) => handleSelectChange('recurringFrequency', val)}
+                  value={everyDays !== null ? 'custom' : formData.recurringFrequency}
+                  onValueChange={(val) => {
+                    if (val === 'custom') return setEveryDays((prev) => prev ?? '15')
+                    setEveryDays(null)
+                    handleSelectChange('recurringFrequency', val)
+                  }}
                 >
-                  <SelectTrigger className="bg-background">
+                  <SelectTrigger id="frequency" className="bg-background">
                     <SelectValue placeholder="Select frequency" />
                   </SelectTrigger>
                   <SelectContent>
@@ -330,8 +354,27 @@ export function BillModal({ open, onClose, onSuccess, bill }: BillModalProps) {
                     <SelectItem value="biweekly">Every 2 weeks</SelectItem>
                     <SelectItem value="monthly">Monthly</SelectItem>
                     <SelectItem value="yearly">Yearly</SelectItem>
+                    <SelectItem value="custom">Every ___ days</SelectItem>
                   </SelectContent>
                 </Select>
+                {everyDays !== null && (
+                  <div className="flex items-center gap-3 pt-1 text-sm text-foreground">
+                    <label htmlFor="everyDays">Repeats every</label>
+                    <Input
+                      id="everyDays"
+                      type="number"
+                      inputMode="numeric"
+                      min="1"
+                      max="365"
+                      step="1"
+                      value={everyDays}
+                      onChange={(e) => setEveryDays(e.target.value)}
+                      onFocus={(e) => e.target.select()}
+                      className="w-20 bg-background text-center tabular-nums"
+                    />
+                    <span>{everyDays === '1' ? 'day' : 'days'}</span>
+                  </div>
+                )}
               </div>
             )}
           </div>

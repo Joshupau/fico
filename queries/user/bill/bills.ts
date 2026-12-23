@@ -27,12 +27,13 @@ const createBill = async (data: CreateBillData) => {
       p_due_date: data.dueDate,
       p_is_recurring: data.isRecurring,
       p_type: data.type ?? 'bill',
-      p_category_id: data.categoryId ?? null,
+      p_category_id: data.categoryId || null,
       p_recurring_frequency: data.recurringFrequency ?? null,
-      p_wallet_id: data.walletId ?? null,
+      p_wallet_id: data.walletId || null,
       p_reminder: data.reminder ?? true,
       p_reminder_days: data.reminderDays ?? 3,
       p_notes: data.notes ?? null,
+      p_recurring_interval_days: data.recurringIntervalDays ?? null,
     });
     if (error) throw error;
     return { message: 'success', data: toCamelCase(row) };
@@ -134,6 +135,7 @@ const updateBill = async (data: UpdateBillData) => {
         due_date: rest.dueDate,
         is_recurring: rest.isRecurring,
         recurring_frequency: rest.recurringFrequency,
+        recurring_interval_days: rest.recurringIntervalDays,
         reminder: rest.reminder,
         reminder_days: rest.reminderDays,
         notes: rest.notes,
@@ -438,7 +440,7 @@ const getBillCalendar = async (params: BillCalendarParams) => {
       const event = toCamelCase({
         id: bill.id, name: bill.name, type: bill.type, amount: bill.amount, dueDate: dateKey,
         paymentStatus: bill.payment_status, isRecurring: bill.is_recurring,
-        recurringFrequency: bill.recurring_frequency,
+        recurringFrequency: bill.recurring_frequency, recurringIntervalDays: bill.recurring_interval_days,
         categoryName: bill.category?.name, categoryColor: bill.category?.color,
         reminder: bill.reminder, reminderDays: bill.reminder_days, notes: bill.notes,
         statusColor, statusLabel,

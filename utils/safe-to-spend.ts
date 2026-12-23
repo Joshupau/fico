@@ -229,7 +229,7 @@ export function safeToSpendInputs(data: {
     }
     add(due, Math.max(0, (Number(bill.amount) || 0) - (Number(bill.paidAmount) || 0)))
     if (!bill.isRecurring || !bill.recurringFrequency) continue
-    for (let n = 1, next = occurrence(due, bill.recurringFrequency, 1); next <= horizon && n < 400; next = occurrence(due, bill.recurringFrequency, ++n)) {
+    for (let n = 1, next = occurrence(due, bill, 1); next <= horizon && n < 400; next = occurrence(due, bill, ++n)) {
       // Later occurrences that already passed were paid or skipped; only the open one is still owed.
       if (next < today) continue
       add(next, Number(bill.amount) || 0)

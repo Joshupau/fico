@@ -18,6 +18,10 @@ const base = { startingCash: 10000, bills: [], walletTypes: {}, horizonDays: 30,
 const plain = buildForecast(base)
 check('no plan: band is the line', plain.points.every((p) => p.low === p.balance && p.high === p.balance), plain.points[5])
 
+// A bill every 15 days, from Nov 5: Nov 20 next, then Dec 5 (past the 30 days).
+const every15 = buildForecast({ ...base, bills: [{ id: 'l', type: 'bill', name: 'Laundry', amount: 400, dueDate: '2026-11-05', isRecurring: true, recurringFrequency: 'daily', recurringIntervalDays: 15, paymentStatus: 'unpaid' }] })
+check('every 15 days lands twice in 30 days', every15.events.map((e) => e.date.getDate()).join() === '5,20' && every15.endBalance === 9200, every15.events)
+
 // Planned items: income 5k-10k on Nov 17, expense 9k-15k on Nov 21.
 const planned = [
   { id: 'b', name: 'Birthday', type: 'income' as const, date: '2026-11-17', amountLow: 5000, amountHigh: 10000 },
