@@ -128,7 +128,7 @@ function Fight({ data, onBack, refresh }: { data: MatchData; onBack: () => void;
   const foe = (1 - me) as 0 | 1
   const ids = [match.challengerId, match.defenderId]
   const [sky] = useState(() => skyFor(new Date().getHours()))
-  const [prizeXp] = useState(() => (pet?.wonToday ? 0 : XP_PER_WIN_DAY))
+  const [prizeXp] = useState(() => (!pet || pet.wonToday || !pet.dayCounted ? 0 : XP_PER_WIN_DAY))
 
   // Every turn with both cards, played out from the start.
   const full = useMemo(() => replay(match.id, sides, moves), [match.id, sides, moves])

@@ -7,7 +7,7 @@
 // Cards have no weak spots against a pet, but the three kinds go round in a circle (Save beats Calm,
 // Calm beats Plan, Plan beats Save): guessing your friend's card hits harder.
 
-import { FLAP, KIND_NAME, STARTER_HAND, cardById, petMaxHp, type Card, type Kind } from './battle'
+import { FLAP, HIT_PER_LEVEL, KIND_NAME, STARTER_HAND, cardById, petMaxHp, type Card, type Kind } from './battle'
 
 export const BEATS: Record<Kind, Kind> = { save: 'calm', calm: 'plan', plan: 'save' }
 const AHEAD = 1.3
@@ -106,7 +106,7 @@ export function playLiveTurn(state: LiveState, sides: [Side, Side], picks: [stri
     if (!me.power) continue
     const ahead = me !== FLAP && them !== FLAP && BEATS[me.kind] === them.kind ? AHEAD : 1
     let total = 0
-    for (let h = 0; h < (me.hits ?? 1); h++) total += Math.max(1, Math.round((me.power + sides[i].level * 0.4) * ahead * (0.9 + rng() * 0.2)) - next.weakened[i])
+    for (let h = 0; h < (me.hits ?? 1); h++) total += Math.max(1, Math.round((me.power + sides[i].level * HIT_PER_LEVEL) * ahead * (0.9 + rng() * 0.2)) - next.weakened[i])
     dealt[i] = Math.max(0, total - (them.block ?? 0))
     if (ahead > 1) say(`${KIND_NAME[me.kind]} beats ${KIND_NAME[them.kind]}!`, i)
   }
