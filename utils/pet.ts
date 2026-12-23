@@ -68,9 +68,10 @@ export const CLOTHES: Clothing[] = [
   { id: 'crown', name: 'Crown', em: '👑', slot: 'head', trophy: 'chest' },
   { id: 'wings', name: 'Angel wings', em: '😇', slot: 'back', trophy: 'shield' },
   { id: 'gown', name: 'Ball gown', em: '💃', slot: 'body', trophy: 'peacock' },
+  { id: 'friendscarf', name: 'Friendship scarf', em: '🤝', slot: 'neck', ach: 'invite' },
 ]
 
-export type AchievementId = 'named' | 'dressed' | 'firstlog' | 'budget' | 'bill' | 'ask' | 'under' | 's3' | 's7' | 's14' | 's30'
+export type AchievementId = 'named' | 'dressed' | 'firstlog' | 'budget' | 'bill' | 'ask' | 'under' | 's3' | 's7' | 's14' | 's30' | 'friend' | 'invite'
 
 export interface Achievement {
   id: AchievementId
@@ -98,6 +99,9 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 's7', em: '🔥', name: '7-day streak', xp: 60, how: 'Log 7 days in a row', streak: 7 },
   { id: 's14', em: '🔥', name: '14-day streak', xp: 100, how: 'Log 14 days in a row', streak: 14 },
   { id: 's30', em: '🔥', name: '30-day streak', xp: 200, how: 'Log 30 days in a row', streak: 30 },
+  { id: 'friend', em: '👋', name: 'Add a friend', xp: 30, how: 'Share your friend code', href: '/pet/friends' },
+  // Both people get it: the one who shared the link and the one who joined with it.
+  { id: 'invite', em: '🤝', name: 'Invite a friend', short: 'Invite a friend', xp: 100, how: 'A friend joins Fico with your link', href: '/pet/friends' },
 ]
 
 export type TrophyId = 'coin' | 'wallet' | 'piggy' | 'shield' | 'card' | 'growth' | 'chest' | 'peacock'
@@ -157,6 +161,10 @@ export interface PetFacts {
   netWorthHigh: boolean
   savedTotal: number
   allGoalsDone: boolean
+  /** Accepted friends (server only; 0 offline). */
+  friendCount: number
+  /** Someone joined with my invite link, or I joined with theirs. */
+  referred: boolean
 }
 
 export const NO_FACTS: PetFacts = {
@@ -174,6 +182,8 @@ export const NO_FACTS: PetFacts = {
   netWorthHigh: false,
   savedTotal: 0,
   allGoalsDone: false,
+  friendCount: 0,
+  referred: false,
 }
 
 export interface PetRow {
@@ -222,6 +232,8 @@ export function satisfied(pet: Pick<PetRow, 'name' | 'wearing'>, facts: PetFacts
   if (facts.hasBillReminder) out.add('bill')
   if (facts.askedChat) out.add('ask')
   if (facts.budgetWeekClean) out.add('under')
+  if (facts.friendCount > 0) out.add('friend')
+  if (facts.referred) out.add('invite')
   for (const a of ACHIEVEMENTS) if (a.streak && best >= a.streak) out.add(a.id)
   if (facts.hasIncome) out.add('coin')
   if (facts.walletCount >= 3) out.add('wallet')

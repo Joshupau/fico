@@ -23,6 +23,7 @@ export const NAV_ITEMS: NavItem[] = [
 export const PAGE_TITLES: Record<string, string> = {
   '/pet/dress': 'Dress up',
   '/pet/milestones': 'Trail',
+  '/pet/friends': 'Friends',
   '/pet': 'Pet',
   '/budgets': 'Budgets',
   '/goals': 'Goals',

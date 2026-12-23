@@ -89,7 +89,7 @@ function bake(vol) {
 /* ---------- models (front of each piece points +y, toward the camera at turn 0) ---------- */
 // Clothes Fico can wear, in four slots (one item per slot in the app):
 // head: crown tophat beanie cap wizard flowers headphones santa party hairbow · face: glasses shades monocle hearts
-// neck: scarf bowtie medal bandana pearls lei · body: sundress gown tutu sweater barong raincoat
+// neck: scarf friendscarf bowtie medal bandana pearls lei · body: sundress gown tutu sweater barong raincoat
 // back: cape backpack wings.  ?piece=chick&wear=tophat,shades,sundress
 const NO_WEAR = new Set();
 const HATS = ["tophat", "beanie", "cap", "wizard", "santa", "party"];          // these hide the crest or tuft
@@ -207,6 +207,15 @@ function dress(V, wear, a) {
     const fy = R(a.ny + a.nry + 1);                    // the loose end hanging in front
     V.box(R(cx + 1), fy, R(a.nz - a.hang), R(cx + 3), fy + 1, R(a.nz), 13);
     V.paint((x, y, z, m) => (m === 13 && z === R(a.nz - a.hang) ? 7 : 0)); // gold fringe
+  }
+  if (wear.has("friendscarf")) {                              // Friendship scarf: violet with cream stripes, gold fringe
+    const was = V.v.slice();                           // only recolour what the scarf adds, never the bird
+    for (let z = a.nz - 1; z <= a.nz + 1.5; z++) V.fill((x, y, zz) => (zz === R(z) && ((x - cx) / (a.nrx + 1.6)) ** 2 + ((y - a.ny) / (a.nry + 1.6)) ** 2 <= 1 ? 10 : 0));
+    const fy = R(a.ny + a.nry + 1);                    // two loose ends, one each side of the knot
+    V.box(R(cx - 3), fy, R(a.nz - a.hang), R(cx - 1), fy + 1, R(a.nz), 10);
+    V.box(R(cx + 1), fy, R(a.nz - a.hang + 1), R(cx + 3), fy + 1, R(a.nz), 10);
+    const lo = R(a.nz - a.hang);
+    V.paint((x, y, z, m) => (was[V.idx(x, y, z)] === m ? 0 : z === lo || (z === lo + 1 && x > cx) ? 7 : (x + z) % 3 === 0 ? 12 : 0));
   }
   if (wear.has("bandana")) {
     for (let z = a.nz - 0.5; z <= a.nz + 0.5; z++) V.fill((x, y, zz) => (zz === R(z) && ((x - cx) / (a.nrx + 1.2)) ** 2 + ((y - a.ny) / (a.nry + 1.2)) ** 2 <= 1 ? 2 : 0));
