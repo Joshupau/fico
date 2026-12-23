@@ -1,7 +1,7 @@
 'use client'
 
 // Friends reaching out, on any page: a live battle challenge (Siren sound, Accept or Not now) and new
-// chat messages (a pop-up that opens the chat). Muted friends stay quiet. Listens over Supabase
+// chat messages (a pop-up that opens the chat), and friend requests and accepts (the list refreshes live). Muted friends stay quiet. Listens over Supabase
 // Realtime, and checks challenges again when the app comes back to the front.
 
 import { useCallback, useEffect, useState } from 'react'
@@ -11,7 +11,7 @@ import toast from 'react-hot-toast'
 import { PixelPet } from '@/components/pet/pixel-pet'
 import { CHALLENGE_SECONDS, incomingChallenges, myId, onChallenge, respond, type LiveMatch } from '@/queries/user/friends/live'
 import { CHAT_SUMMARY_KEY, useAppPresence, useChatLive, useChatSummary, type ChatMessage, type ChatSummary } from '@/queries/user/friends/chat'
-import { FRIENDS_KEY, type Friend } from '@/queries/user/friends/friends'
+import { FRIENDS_KEY, useFriendsLive, type Friend, type FriendEvent } from '@/queries/user/friends/friends'
 import { playSound } from '@/lib/sound'
 
 const answered = new Set<string>()
@@ -55,6 +55,35 @@ export function ChallengeListener() {
   )
   useChatLive(onMessage)
   useAppPresence()
+
+  // Friend requests: the list refreshes on its own; a new request or an accept gets a pop-up.
+  const [me, setMe] = useState<string | null>(null)
+  useEffect(() => {
+    myId().then(setMe)
+  }, [])
+  const onFriend = useCallback(
+    ({ kind, friend }: FriendEvent) => {
+      if (kind === 'request' && window.location.pathname === '/pet/friends') return
+      playSound('friend')
+      toast(
+        (t) => (
+          <button
+            type="button"
+            onClick={() => {
+              toast.dismiss(t.id)
+              history.push('/pet/friends')
+            }}
+            className="max-w-[18rem] text-left text-sm text-foreground"
+          >
+            <strong>@{friend.username}</strong> {kind === 'request' ? 'wants to be friends. Tap to answer.' : 'accepted your friend request!'}
+          </button>
+        ),
+        { id: `friend-${friend.id}`, duration: 5000 }
+      )
+    },
+    [history]
+  )
+  useFriendsLive(me, onFriend)
 
   const check = useCallback(() => {
     incomingChallenges().then((list) => {
