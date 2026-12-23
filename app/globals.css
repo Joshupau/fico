@@ -288,6 +288,26 @@ h1, h2, h3, h4, h5, h6,
 @keyframes fed-hop {
   40% { transform: translateY(-6px); }
 }
+/* Battles: a hit blinks and shakes, the attacker lunges, a beaten monster sinks away. */
+.bt-gone { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .bt-hit { animation: bt-hit 360ms steps(6, end) 120ms; }
+  .bt-lunge-right { --by: 14px; animation: bt-lunge var(--dur-move) var(--ease-appear); }
+  .bt-lunge-left { --by: -14px; animation: bt-lunge var(--dur-move) var(--ease-appear); }
+  .bt-hop { animation: fed-hop var(--dur-move) var(--ease-appear); }
+  .bt-gone { animation: bt-gone 360ms var(--ease-leave) both; }
+}
+@keyframes bt-hit {
+  0%, 60% { opacity: 0.35; transform: translateX(-5px); }
+  30%, 90% { opacity: 1; transform: translateX(5px); }
+}
+@keyframes bt-lunge {
+  40% { transform: translateX(var(--by)); }
+}
+@keyframes bt-gone {
+  0% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(24px); }
+}
 /* Evolution: square sparks fly out once when the new shape is revealed. */
 .evo-spark {
   position: absolute;

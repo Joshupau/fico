@@ -1,10 +1,11 @@
 // Gamified Fico: a pet that levels up from what you already do in the app. Pure rules, no I/O, so
 // scripts/test-pet.mts can check them. Design source: Joshupau/Skills-Mods showcase/fico-gamified.html.
 //
-// XP comes from three places and is worked out again on every read, never stored as a number:
+// XP comes from four places and is worked out again on every read, never stored as a number:
 // - each day you log at least one transaction after the pet arrived: +10
 // - small achievements (name your pet, first outfit, set a budget, streaks...): +20 to +200
 // - trophies for real money milestones (first income, a goal reached, a debt cleared...): +100
+// - card battles (utils/battle.ts): +25 for each monster beaten, +10 for the first win of a day
 // Achievements and trophies are remembered once earned (the `earned` map on the pets row), so
 // deleting a budget or spending from a goal never takes XP, a level or clothes away. Missing a day
 // only resets the streak.
@@ -17,6 +18,9 @@ export const LEVELS = [0, 50, 120, 210, 320, 450, 600, 770, 960, 1170, 1400, 165
 export const MAX_LEVEL = LEVELS.length
 export const XP_PER_DAY = 10
 export const XP_PER_TROPHY = 100
+/** Once per monster, and once a day for the first win. */
+export const XP_PER_MONSTER = 25
+export const XP_PER_WIN_DAY = 10
 export const NAME_MAX = 14
 
 export const lookFor = (level: number): Look => (level >= 9 ? 'peacock' : level >= 6 ? 'young' : level >= 3 ? 'chick' : 'egg')
@@ -68,6 +72,26 @@ export const CLOTHES: Clothing[] = [
   { id: 'crown', name: 'Crown', em: '👑', slot: 'head', trophy: 'chest' },
   { id: 'wings', name: 'Angel wings', em: '😇', slot: 'back', trophy: 'shield' },
   { id: 'gown', name: 'Ball gown', em: '💃', slot: 'body', trophy: 'peacock' },
+]
+
+/** Pet colors, all free. A choice is kept in `wearing` as "color:rose"; blue is the default and is not stored. */
+export const PET_COLORS = [
+  { id: 'blue', name: 'Blue', body: '#0066CC', accent: '#00D9CC' },
+  { id: 'ruby', name: 'Ruby', body: '#CF2F45', accent: '#FFC94A' },
+  { id: 'rose', name: 'Rose', body: '#E8649A', accent: '#F7E6EC' },
+  { id: 'mint', name: 'Mint', body: '#27A567', accent: '#CBE84F' },
+  { id: 'violet', name: 'Violet', body: '#7F4BD8', accent: '#F593CC' },
+  { id: 'gold', name: 'Gold', body: '#E8A321', accent: '#2CBFC4' },
+  { id: 'snow', name: 'Snow', body: '#D3DDE8', accent: '#74C4F2' },
+  { id: 'storm', name: 'Storm', body: '#66738C', accent: '#FFD12E' },
+] as const
+export type PetColor = (typeof PET_COLORS)[number]['id']
+
+export const colorOf = (wearing: string[]): PetColor => PET_COLORS.find((c) => wearing.includes(`color:${c.id}`))?.id ?? 'blue'
+/** The `wearing` list to save for these clothes in this color. */
+export const outfit = (clothes: string[], color: PetColor): string[] => [
+  ...clothes.filter((id) => !id.startsWith('color:')),
+  ...(color === 'blue' ? [] : [`color:${color}`]),
 ]
 
 export type AchievementId = 'named' | 'dressed' | 'firstlog' | 'budget' | 'bill' | 'ask' | 'under' | 's3' | 's7' | 's14' | 's30'
@@ -216,7 +240,7 @@ export const levelFor = (xp: number) => LEVELS.filter((t) => xp >= t).length
 export function satisfied(pet: Pick<PetRow, 'name' | 'wearing'>, facts: PetFacts, best: number): Set<string> {
   const out = new Set<string>()
   if (pet.name.trim()) out.add('named')
-  if (pet.wearing.length > 0) out.add('dressed')
+  if (pet.wearing.some((id) => !id.startsWith('color:'))) out.add('dressed')
   if (facts.loggedDays.length > 0) out.add('firstlog')
   if (facts.hasBudget) out.add('budget')
   if (facts.hasBillReminder) out.add('bill')
@@ -250,7 +274,15 @@ export interface PetState {
   earned: Set<string>
   /** Earned now but not saved on the pets row yet: save them, then celebrate. */
   fresh: string[]
+  /** Clothes only. */
   wearing: string[]
+  color: PetColor
+  /** What to draw: the clothes and the color. Pass this to PixelPet's `wear`. */
+  drawn: string[]
+  /** Ids of the monsters beaten so far (utils/battle.ts). */
+  beaten: string[]
+  /** The day's first battle win already counted. */
+  wonToday: boolean
   trophyCount: number
   achievementCount: number
 }
@@ -265,6 +297,10 @@ export function evaluate(pet: PetRow, facts: PetFacts, today: string): PetState 
   const fresh = [...now].filter((k) => !(k in pet.earned))
   const days = new Set(facts.loggedDays).size
   let xp = days * XP_PER_DAY
+  // Battles: a monster beaten for the first time, and the first win of each day.
+  const beaten = Object.keys(pet.earned).filter((k) => k.startsWith('beat:')).map((k) => k.slice(5))
+  xp += beaten.length * XP_PER_MONSTER
+  xp += Object.keys(pet.earned).filter((k) => /^win:\d{4}-\d\d-\d\d$/.test(k)).length * XP_PER_WIN_DAY
   let trophyCount = 0
   let achievementCount = 0
   for (const k of earned) {
@@ -280,6 +316,9 @@ export function evaluate(pet: PetRow, facts: PetFacts, today: string): PetState 
   const isMax = level === MAX_LEVEL
   const lo = LEVELS[level - 1]
   const hi = isMax ? lo : LEVELS[level]
+  // Only pieces still owned (a removed piece id from an older version is dropped).
+  const wearing = pet.wearing.filter((id) => CLOTHES.some((c) => c.id === id && owns(c, level, earned)))
+  const color = colorOf(pet.wearing)
   return {
     name: pet.name.trim(),
     xp,
@@ -294,8 +333,11 @@ export function evaluate(pet: PetRow, facts: PetFacts, today: string): PetState 
     days,
     earned,
     fresh,
-    // Only pieces still owned (a removed piece id from an older version is dropped).
-    wearing: pet.wearing.filter((id) => CLOTHES.some((c) => c.id === id && owns(c, level, earned))),
+    wearing,
+    color,
+    drawn: outfit(wearing, color),
+    beaten,
+    wonToday: `win:${today}` in pet.earned,
     trophyCount,
     achievementCount,
   }

@@ -1,0 +1,169 @@
+'use client'
+
+// One battle on screen: the field from Home, a monster across from the pet, a text box that tells what
+// happens, and four cards. The rules are in utils/battle.ts; this plays back the steps of each turn.
+
+import { useEffect, useRef, useState } from 'react'
+import { BookCard, MoveButton } from '@/components/pet/battle-card'
+import { FieldArt } from '@/components/pet/home-field'
+import { HpBar } from '@/components/pet/hp-bar'
+import { MonsterSprite } from '@/components/pet/monster-sprites'
+import { PixelPet } from '@/components/pet/pixel-pet'
+import { TextBox } from '@/components/pet/text-box'
+import { CARDS, FLAP, KIND_NAME, cardById, outOfCards, playTurn, startBattle, type Monster, type Step } from '@/utils/battle'
+import { XP_PER_MONSTER, XP_PER_WIN_DAY, type PetState } from '@/utils/pet'
+import { skyFor } from '@/utils/pet-scene'
+import { cn } from '@/lib/utils'
+
+/** Turned toward the monster. */
+const FACING = -0.95
+/** How long a step stays: time to type it out (22 ms a letter) and read it. A tap moves on at once. */
+const stepMs = (text: string) => 650 + text.length * 26
+
+interface BattleViewProps {
+  monster: Monster
+  hand: string[]
+  state: PetState
+  loggedToday: boolean
+  /** Called once, when a win has played out (or the screen closes first). Returns nothing to show. */
+  onWin: () => void
+  onAgain: () => void
+  onLeave: () => void
+}
+
+export function BattleView({ monster, hand, state, loggedToday, onWin, onAgain, onLeave }: BattleViewProps) {
+  const name = state.name || 'Fico'
+  const [battle, setBattle] = useState(() => startBattle(monster, hand, state.level, loggedToday))
+  const [steps, setSteps] = useState<Step[]>([])
+  const [at, setAt] = useState(0)
+  // What the win is worth is read at the start: once it is saved, the state says "already counted".
+  const [prize] = useState(() => ({
+    xp: (state.beaten.includes(monster.id) ? 0 : XP_PER_MONSTER) + (state.wonToday ? 0 : XP_PER_WIN_DAY),
+    card: state.beaten.includes(monster.id) ? null : (CARDS.find((c) => c.monster === monster.id) ?? null),
+  }))
+  const [sky] = useState(() => skyFor(new Date().getHours()))
+
+  const playing = at < steps.length
+  const step = playing ? steps[at] : steps.at(-1)
+  const over = !playing && battle.result !== 'on'
+  const hp = step?.hp ?? battle.hp
+  const foeHp = step?.foeHp ?? battle.foeHp
+  const act = playing ? step?.act : undefined
+  const foeGone = battle.result === 'won' && (over || act === 'foe-out')
+
+  const next = () => setAt((n) => n + 1)
+  useEffect(() => {
+    if (!playing || !step) return
+    const t = window.setTimeout(next, stepMs(step.text))
+    return () => clearTimeout(t)
+  }, [playing, step])
+
+  // Saved after the last line, so a level-up scene doesn't cut in. Leaving early still counts the win.
+  const win = useRef<(() => void) | null>(null)
+  useEffect(() => {
+    if (over && win.current) {
+      win.current()
+      win.current = null
+    }
+  }, [over])
+  useEffect(() => () => win.current?.(), [])
+
+  const play = (id: string) => {
+    if (playing || battle.result !== 'on') return
+    const turn = playTurn(battle, id, name, Math.random)
+    if (!turn.steps.length) return
+    if (turn.battle.result === 'won') win.current = onWin
+    setBattle(turn.battle)
+    setSteps(turn.steps)
+    setAt(0)
+  }
+
+  const text = over
+    ? battle.result === 'won'
+      ? `${name} won!${prize.xp ? ` +${prize.xp} XP.` : ''}${prize.card ? ` ${monster.name} dropped a card.` : ''}`
+      : `${name} is resting. ${monster.name}\u2019s weak spot is ${KIND_NAME[monster.weak]} cards.`
+    : playing && step
+      ? step.text
+      : steps.length
+        ? `What will ${name} do?`
+        : `${monster.name} blocks the path! What will ${name} do?`
+
+  const moves = outOfCards(battle) ? [FLAP] : hand.map((id) => cardById(id)!)
+  return (
+    <div>
+      <div className="relative h-64 overflow-hidden border-2 border-(--ink)">
+        <FieldArt sky={sky} />
+        <div className="absolute inset-y-0 left-1/2 w-full max-w-[26rem] -translate-x-1/2">
+          <div key={`foe-${at}-${steps.length}`} className={cn('absolute right-[6%] top-[13%] h-26', act === 'hit-foe' && 'bt-hit', act === 'hit-pet' && 'bt-lunge-left', foeGone && 'bt-gone')}>
+            <MonsterSprite id={monster.id} label={monster.name} className="h-full w-auto" />
+          </div>
+          <div className="game-window absolute left-3 top-3 w-[46%] px-2.5 py-1.5">
+            <p className="truncate font-heading text-base leading-tight text-foreground">{monster.name}</p>
+            <HpBar pct={(foeHp / battle.foeMaxHp) * 100} className="mt-1" />
+            <p className="mt-0.5 text-right text-xs font-semibold tabular-nums text-foreground">
+              {foeHp}/{battle.foeMaxHp}
+            </p>
+          </div>
+
+          <div key={`pet-${at}-${steps.length}`} className={cn('absolute bottom-3 left-[calc(24%-4rem)] h-32 w-32', act === 'hit-pet' && 'bt-hit', act === 'hit-foe' && 'bt-lunge-right', act === 'heal' && 'bt-hop')}>
+            <PixelPet piece={state.look} wear={state.drawn} spin={false} facing={FACING} label={name} className="h-full w-full" />
+          </div>
+          <div className="game-window absolute bottom-3.5 right-3 w-[48%] px-2.5 py-1.5">
+            <p className="flex items-baseline justify-between gap-2 font-heading text-base leading-tight text-foreground">
+              <span className="truncate">{name}</span>
+              <span className="shrink-0">Lv{state.level}</span>
+            </p>
+            <HpBar pct={(hp / battle.maxHp) * 100} className="mt-1" />
+            <p className="mt-0.5 text-right text-xs font-semibold tabular-nums text-foreground">
+              {hp}/{battle.maxHp}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* A tap moves on to the next line. */}
+      <div onClick={() => playing && next()}>
+        <TextBox key={playing ? `s${at}` : over ? 'end' : 'ask'} className="mt-3 min-h-20" pages={[text]} />
+      </div>
+      <p role="status" className="sr-only">
+        {text}
+      </p>
+
+      {over ? (
+        <div className="mt-5">
+          {battle.result === 'won' && prize.card && (
+            <div className="mx-auto mb-5 w-36">
+              <BookCard card={prize.card} owned inHand={false} onToggle={onLeave} />
+            </div>
+          )}
+          <button type="button" autoFocus onClick={battle.result === 'won' ? onLeave : onAgain} className="h-12 w-full bg-primary text-base font-semibold text-primary-foreground">
+            {battle.result === 'won' ? 'Continue' : 'Try again'}
+          </button>
+          {battle.result === 'lost' && (
+            <button type="button" onClick={onLeave} className="mt-2 h-11 w-full text-sm font-semibold text-muted-foreground hover:text-foreground">
+              Change cards
+            </button>
+          )}
+        </div>
+      ) : (
+        <>
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4" role="group" aria-label="Your cards">
+            {moves.map((c) => (
+              <MoveButton
+                key={c.id}
+                card={c}
+                left={c === FLAP ? Infinity : battle.uses[c.id]}
+                note={!c.power ? undefined : c.kind === monster.weak ? 'Weak spot!' : c.kind === monster.tough ? 'It resists' : undefined}
+                disabled={playing}
+                onPlay={() => play(c.id)}
+              />
+            ))}
+          </div>
+          <button type="button" onClick={onLeave} className="mt-4 h-11 w-full text-sm font-semibold text-muted-foreground hover:text-foreground">
+            Run away
+          </button>
+        </>
+      )}
+    </div>
+  )
+}

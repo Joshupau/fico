@@ -21,6 +21,7 @@ export const NAV_ITEMS: NavItem[] = [
 
 // Longer paths first: titles match by prefix.
 export const PAGE_TITLES: Record<string, string> = {
+  '/pet/battle': 'Battle',
   '/pet/dress': 'Dress up',
   '/pet/milestones': 'Trail',
   '/pet': 'Pet',

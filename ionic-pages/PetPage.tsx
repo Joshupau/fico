@@ -9,6 +9,7 @@ import { Link } from 'react-router-dom'
 import { format, subDays } from 'date-fns'
 import { ChevronRight, Map as MapIcon, Shirt } from 'lucide-react'
 import { EmptyState } from '@/components/peacock-mascot'
+import { PixelIcon } from '@/components/pet/pixel-icons'
 import { PixelPet } from '@/components/pet/pixel-pet'
 import { FlagSprite } from '@/components/pet/pixel-sprites'
 import { LevelBar, NameDialog, NameTag, StreakChip } from '@/components/pet/pet-parts'
@@ -23,17 +24,19 @@ import {
   GROW,
   LEVELS,
   LOOK_NAME,
+  PET_COLORS,
   SLOTS,
   TROPHIES,
   lockText,
   lookBefore,
+  outfit,
   owns,
   toggleWear,
   type PetState,
   type Slot,
 } from '@/utils/pet'
 
-function Shell({ eyebrow, title, children }: { eyebrow: string; title: string; children: ReactNode }) {
+export function Shell({ eyebrow, title, children }: { eyebrow: string; title: string; children: ReactNode }) {
   return (
     <IonPage>
       <IonContent className="bg-background text-foreground">
@@ -48,7 +51,7 @@ function Shell({ eyebrow, title, children }: { eyebrow: string; title: string; c
 }
 
 /** Loading and "couldn't load" states shared by the three pages. */
-function Gate({ game, children }: { game: PetGame; children: (state: PetState) => ReactNode }) {
+export function Gate({ game, children }: { game: PetGame; children: (state: PetState) => ReactNode }) {
   if (game.loading) return <Skeleton className="h-96 rounded-3xl" />
   if (!game.state) {
     return (
@@ -72,7 +75,7 @@ function Stage({ state, onName, height = 'h-56', children }: { state: PetState; 
       <div className="flex justify-center pt-1">
         <NameTag state={state} onOpen={onName} />
       </div>
-      <PixelPet piece={state.look} wear={state.wearing} turnable label={label} className={cn('mt-2 w-full', height)} />
+      <PixelPet piece={state.look} wear={state.drawn} turnable label={label} className={cn('mt-2 w-full', height)} />
       {children}
     </div>
   )
@@ -97,8 +100,12 @@ export default function PetPage() {
                 <StreakChip streak={state.streak} />
               </div>
               <LevelBar state={state} className="mt-4" />
-              <div className="mt-4 grid grid-cols-2 gap-2">
-                <Link to="/pet/dress" className={cn(linkButton, 'bg-primary text-primary-foreground shadow-ios')}>
+              <Link to="/pet/battle" className={cn(linkButton, 'mt-4 w-full bg-primary text-primary-foreground shadow-ios')}>
+                <PixelIcon name="shield" className="h-4 w-4" />
+                Battle a monster
+              </Link>
+              <div className="mt-3 grid grid-cols-2 gap-3">
+                <Link to="/pet/dress" className={cn(linkButton, 'border border-border bg-secondary text-foreground')}>
                   <Shirt className="h-4 w-4" />
                   Dress up
                 </Link>
@@ -158,14 +165,14 @@ export function PetDressPage() {
           const owned = CLOTHES.filter((c) => owns(c, state.level, state.earned))
           // Unlocked pieces first, then locked ones in the order they unlock (sort is stable).
           const shown = CLOTHES.filter((c) => slot === 'all' || c.slot === slot).sort((a, b) => Number(owns(b, state.level, state.earned)) - Number(owns(a, state.level, state.earned)))
-          const wear = (id: string) => save({ wearing: toggleWear(state.wearing, id) })
+          const wear = (id: string) => save({ wearing: outfit(toggleWear(state.wearing, id), state.color) })
           return (
             <>
               <section className="relative rounded-3xl border border-border bg-[radial-gradient(circle_at_50%_70%,color-mix(in_srgb,var(--primary)_18%,transparent),transparent_70%),var(--card)] px-4 pb-4 pt-3 shadow-ios" aria-label="Your pet">
                 <Stage state={state} onName={() => setNaming(true)} height="h-60" />
                 <button
                   type="button"
-                  onClick={() => save({ wearing: [] })}
+                  onClick={() => save({ wearing: outfit([], state.color) })}
                   disabled={state.wearing.length === 0}
                   className="absolute bottom-3 right-3 rounded-full bg-background/70 px-3 py-1.5 text-xs font-medium text-muted-foreground transition-opacity hover:text-foreground disabled:opacity-40"
                 >
@@ -173,7 +180,35 @@ export function PetDressPage() {
                 </button>
               </section>
 
-              <div className="mt-5 flex items-baseline justify-between gap-3 px-1">
+              <h2 id="pet-color" className="mt-6 px-1 font-heading text-lg font-semibold text-foreground">
+                Color
+              </h2>
+              <div role="group" aria-labelledby="pet-color" className="mt-2 grid grid-cols-4 gap-2 sm:grid-cols-8">
+                {PET_COLORS.map((c) => {
+                  const on = state.color === c.id
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => save({ wearing: outfit(state.wearing, c.id) })}
+                      className={cn(
+                        'grid min-h-16 justify-items-center gap-1 rounded-2xl border px-1 py-2 transition-transform duration-(--dur-press) active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+                        on ? 'border-gold bg-gold/10' : 'border-border bg-card'
+                      )}
+                    >
+                      <span aria-hidden="true" className="grid size-7 grid-cols-[2fr_1fr] border-2 border-(--ink)">
+                        <span style={{ backgroundColor: c.body }} />
+                        <span style={{ backgroundColor: c.accent }} />
+                      </span>
+                      <span className={cn('text-xs font-semibold leading-tight', on ? 'text-gold' : 'text-foreground')}>{c.name}</span>
+                    </button>
+                  )
+                })}
+              </div>
+              {state.look === 'egg' && <p className="mt-2 px-1 text-xs text-muted-foreground">An egg only shows it in its speckles. It really shows once your pet hatches.</p>}
+
+              <div className="mt-6 flex items-baseline justify-between gap-3 px-1">
                 <h2 className="font-heading text-lg font-semibold text-foreground">Wardrobe</h2>
                 <span className="text-sm text-muted-foreground">
                   {owned.length} of {CLOTHES.length} unlocked
@@ -255,7 +290,7 @@ function replayGrowth(state: PetState) {
   const from = lookBefore(state.look)
   if (!from || state.look === 'egg') return
   const name = state.name || 'Fico'
-  celebrate({ kind: 'confetti', title: GREW[state.look].title(name), message: GREW[state.look].message, evolution: { from, to: state.look, wear: state.wearing, name: () => name } })
+  celebrate({ kind: 'confetti', title: GREW[state.look].title(name), message: GREW[state.look].message, evolution: { from, to: state.look, wear: state.drawn, name: () => name } })
 }
 
 export function PetMilestonesPage() {
@@ -307,7 +342,7 @@ export function PetMilestonesPage() {
                       {now && (
                         <PixelPet
                           piece={state.look}
-                          wear={state.wearing}
+                          wear={state.drawn}
                           spin={false}
                           label={`${state.name || 'Your pet'} is here`}
                           className="absolute -top-3 h-16 w-14"
