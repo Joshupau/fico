@@ -3,6 +3,7 @@
 import { Link } from 'react-router-dom'
 import { PixelPet } from '@/components/pet/pixel-pet'
 import { usePetGame } from '@/hooks/use-pet-game'
+import { useSocialSync } from '@/hooks/use-social-sync'
 import { LOOK_NAME } from '@/utils/pet'
 import type { HomeScene } from '@/utils/pet-scene'
 import { cn } from '@/lib/utils'
@@ -20,6 +21,8 @@ const LOOK_AT_BILL = -0.6
  */
 export function HomePet({ scene, className }: { scene: HomeScene; className?: string }) {
   const { state, loading } = usePetGame({ drive: true })
+  // Friends: use an invite code from sign-up, and keep the pet card friends see up to date.
+  useSocialSync(state)
   // Without a pet (still loading, or the pets table isn't there), the pixel peacock stands in, so the
   // flat vector peacock never shows on this branch.
   if (!state) {

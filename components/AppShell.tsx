@@ -41,6 +41,8 @@ import PrivacyPage from '@/ionic-pages/PrivacyPage';
 import AdminPage from '@/ionic-pages/AdminPage';
 import BattlePage from '@/ionic-pages/BattlePage';
 import PetPage, { PetDressPage, PetMilestonesPage } from '@/ionic-pages/PetPage';
+import FriendsPage from '@/ionic-pages/FriendsPage';
+import { rememberReferral } from '@/utils/referral';
 import { TransactionsPage } from '@/ionic-pages/TransactionsPage';
 import { WalletsPage } from '@/ionic-pages/WalletsPage';
 import { FicoLoading } from '@/components/ui/fico-loading';
@@ -94,6 +96,7 @@ const GuardedPet = withAuth(PetPage);
 const GuardedBattle = withAuth(BattlePage);
 const GuardedPetDress = withAuth(PetDressPage);
 const GuardedPetMilestones = withAuth(PetMilestonesPage);
+const GuardedFriends = withAuth(FriendsPage);
 
 setupIonicReact({
   mode: 'md', // Use Material Design by default, auto-switches on iOS
@@ -118,6 +121,9 @@ function AppShellInner() {
     const id = requestAnimationFrame(() => signalAppReady());
     return () => cancelAnimationFrame(id);
   }, [isAuthLoading]);
+
+  // An invite link (…?ref=CODE) opened by someone already signed in still adds the friend (useSocialSync).
+  useEffect(() => rememberReferral(), []);
 
   // One traffic ping per app open (and per account switch).
   useEffect(() => {
@@ -166,6 +172,7 @@ function AppShellInner() {
           <Route exact path="/pet/battle" component={GuardedBattle} />
           <Route exact path="/pet/dress" component={GuardedPetDress} />
           <Route exact path="/pet/milestones" component={GuardedPetMilestones} />
+          <Route exact path="/pet/friends" component={GuardedFriends} />
           <Route exact path="/">
             {!isAuthLoading && <Redirect to={isAuthenticated ? '/dashboard' : '/signin'} />}
           </Route>

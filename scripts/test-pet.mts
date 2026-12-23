@@ -73,7 +73,7 @@ const chest = evaluate({ ...pet, earned: { [`quest:${today}`]: today, 'quest:bad
 check('the chest pays once a day', chest.xp === XP_PER_CHEST && chest.chestToday && chest.fresh.length === 0, chest)
 
 // Clothes.
-check('29 clothes in five slots', CLOTHES.length === 29 && new Set(CLOTHES.map((c) => c.slot)).size === 5)
+check('30 clothes in five slots', CLOTHES.length === 30 && new Set(CLOTHES.map((c) => c.slot)).size === 5)
 check('two pieces per level 2-8', [2, 3, 4, 5, 6, 7, 8].every((l) => CLOTHES.filter((c) => c.level === l).length === 2))
 check('one item per slot', toggleWear(['beanie', 'scarf'], 'cap').join() === 'scarf,cap')
 check('tap again takes it off', toggleWear(['beanie'], 'beanie').length === 0)
@@ -81,6 +81,11 @@ check('locked pieces are not worn', evaluate({ ...pet, wearing: ['crown', 'beani
 check('crown unlocks with the 100k trophy', owns(CLOTHES.find((c) => c.id === 'crown')!, 1, new Set(['chest'])))
 check('lock labels', lockText(CLOTHES.find((c) => c.id === 'raincoat')!) === 'Set a budget' && lockText(CLOTHES.find((c) => c.id === 'gown')!) === 'Every goal trophy')
 check('clothes between levels 2 and 4', clothesBetween(2, 4).map((c) => c.id).join() === 'cap,sundress,bandana,tutu')
+
+// Friends.
+check('a friend earns the friend achievement', evaluate(pet, { ...NO_FACTS, friendCount: 1 }, today).fresh.includes('friend'))
+check('a referral unlocks the Friendship scarf', owns(CLOTHES.find((c) => c.id === 'friendscarf')!, 1, evaluate(pet, { ...NO_FACTS, referred: true }, today).earned))
+check('no friends, no scarf', !evaluate(pet, NO_FACTS, today).earned.has('invite'))
 
 // Names.
 check('names are trimmed and capped', cleanName('  Mr   Fluffy  Feathers  ') === 'Mr Fluffy Feat' && cleanName('   ') === '')
