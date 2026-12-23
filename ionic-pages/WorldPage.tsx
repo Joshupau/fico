@@ -1,0 +1,338 @@
+'use client'
+
+// The world: walk the pet through four small lands with the arrows on screen, the keyboard, or by tapping
+// where to go. Houses open the money pages, monsters start a battle. Rules and maps are in utils/world.ts.
+
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { IonContent, IonPage } from '@ionic/react'
+import { Link, useHistory, useLocation } from 'react-router-dom'
+import { MonsterSprite } from '@/components/pet/monster-sprites'
+import { PlantSprite } from '@/components/pet/page-sprites'
+import { PixelPet, type PixelPiece } from '@/components/pet/pixel-pet'
+import { BridgeSprite, EnvelopeSprite, NestSprite } from '@/components/pet/pixel-sprites'
+import { SoundButtons } from '@/components/pet/sound-buttons'
+import { TextBox } from '@/components/pet/text-box'
+import { GroundLayer, HouseSprite, SignSprite, isHouse } from '@/components/pet/world-art'
+import { usePetGame } from '@/hooks/use-pet-game'
+import { useWorldFacts } from '@/hooks/use-world-facts'
+import { Gate } from '@/ionic-pages/PetPage'
+import { playSound, requestTune } from '@/lib/sound'
+import { cn } from '@/lib/utils'
+import { useWorldStore } from '@/store/world-store'
+import { monsterState } from '@/utils/battle'
+import { LANDS } from '@/utils/page-scenes'
+import { nestStage } from '@/utils/pet-scene'
+import type { PetState } from '@/utils/pet'
+import { MAP_H, MAP_W, PLACES, THINGS, facing, isOpen, landInfo, pathTo, step, talk, validSpot, type Dir, type PlaceId, type Spot, type Thing, type WorldFacts } from '@/utils/world'
+
+/** Size of a tile on screen, and how long one step takes. */
+const TILE = 48
+const STEP_MS = 170
+const TURN: Record<Dir, number> = { down: 0, right: -Math.PI / 2, left: Math.PI / 2, up: Math.PI }
+const KEYS: Record<string, Dir> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right' }
+
+export default function WorldPage() {
+  const game = usePetGame()
+  return (
+    // No page heading: the top bar says Map, and the walking buttons must fit on a phone without scrolling.
+    <IonPage>
+      <IonContent className="bg-background text-foreground">
+        <main className="mx-auto max-w-3xl px-4 pb-10 pt-3 sm:px-6">
+          <Gate game={game}>{(state) => <World state={state} />}</Gate>
+        </main>
+      </IonContent>
+    </IonPage>
+  )
+}
+
+function World({ state }: { state: PetState }) {
+  const history = useHistory()
+  const here = useLocation().pathname === '/pet/world'
+  const facts = useWorldFacts()
+  const saved = useWorldStore((s) => s.spot)
+  const setSaved = useWorldStore((s) => s.setSpot)
+  const [spot, setSpot] = useState<Spot>(() => validSpot(saved, state.level))
+  /** A closed way out, said until the next step. */
+  const [notice, setNotice] = useState<string | null>(null)
+
+  const at = useRef(spot)
+  const held = useRef<Dir | null>(null)
+  const route = useRef<Dir[]>([])
+  const timer = useRef(0)
+  const level = useRef(state.level)
+  level.current = state.level
+
+  // One step, then the next: the one held down, or the next one of a tapped walk.
+  const go = useCallback((dir: Dir) => {
+    const move = step(at.current, dir, level.current)
+    const turned = at.current.dir !== dir
+    at.current = move.to
+    setSpot(move.to)
+    setNotice(move.type === 'closed' ? `${landInfo(move.land).name} opens at level ${landInfo(move.land).from}.` : null)
+    if (move.type === 'walk') playSound('step')
+    else if (move.type === 'travel') playSound('travel')
+    else if (turned || move.type === 'closed') playSound('bump')
+    if (move.type === 'travel') route.current = []
+    timer.current = window.setTimeout(() => {
+      timer.current = 0
+      const next = held.current ?? route.current.shift()
+      if (next) go(next)
+    }, STEP_MS)
+  }, [])
+  const press = useCallback(
+    (dir: Dir) => {
+      held.current = dir
+      route.current = []
+      if (!timer.current) go(dir)
+    },
+    [go]
+  )
+  const release = useCallback((dir?: Dir) => {
+    if (!dir || held.current === dir) held.current = null
+  }, [])
+  const walkTo = (x: number, y: number) => {
+    const path = pathTo(at.current, x, y)
+    if (!path) return playSound('bump')
+    held.current = null
+    route.current = path
+    if (!timer.current && path.length) go(route.current.shift()!)
+  }
+
+  useEffect(() => setSaved(spot), [spot, setSaved])
+  // Ionic keeps this page mounted under the one that opens: stop walking and stop the tune then.
+  useEffect(() => {
+    if (!here) return
+    const stopTune = requestTune('map')
+    const stop = () => {
+      held.current = null
+      route.current = []
+    }
+    window.addEventListener('blur', stop)
+    document.addEventListener('visibilitychange', stop)
+    return () => {
+      stopTune()
+      stop()
+      window.removeEventListener('blur', stop)
+      document.removeEventListener('visibilitychange', stop)
+    }
+  }, [here])
+  useEffect(() => () => clearTimeout(timer.current), [])
+
+  const thing = facing(spot)
+  const says = thing ? talk(thing, facts, state.beaten, state.earned) : null
+  const act = () => {
+    if (!says?.action) return
+    playSound('open')
+    history.push(says.action.href ?? `/pet/battle?fight=${says.action.fight}`)
+  }
+  const actRef = useRef(act)
+  actRef.current = act
+
+  useEffect(() => {
+    if (!here) return
+    const typing = (e: KeyboardEvent) => e.metaKey || e.ctrlKey || e.altKey || !!document.querySelector('[role=dialog][data-state=open]') || (e.target as HTMLElement)?.closest?.('input, textarea, select, [contenteditable]')
+    const down = (e: KeyboardEvent) => {
+      if (typing(e)) return
+      const dir = KEYS[e.key]
+      if (dir) {
+        e.preventDefault()
+        if (!e.repeat) press(dir)
+      } else if (e.key === 'Enter' && !(e.target as HTMLElement)?.closest?.('button, a')) actRef.current()
+    }
+    const up = (e: KeyboardEvent) => KEYS[e.key] && release(KEYS[e.key])
+    window.addEventListener('keydown', down)
+    window.addEventListener('keyup', up)
+    return () => {
+      window.removeEventListener('keydown', down)
+      window.removeEventListener('keyup', up)
+    }
+  }, [here, press, release])
+
+  const land = landInfo(spot.land)
+  const name = state.name || 'Fico'
+  return (
+    <div>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <h1 className="font-heading text-xl leading-tight text-foreground">{land.name}</h1>
+        <SoundButtons />
+      </div>
+
+      <Scene key={spot.land} spot={spot} state={state} facts={facts} onTile={walkTo} />
+
+      {/* One height for every line, so the buttons below stay under the thumb. */}
+      <TextBox
+        key={notice ?? thing?.id ?? 'idle'}
+        speaker={notice ? 'Closed' : says?.title}
+        pages={[notice ?? says?.line ?? `${name} looks around. Walk up to something.`]}
+        className="mt-3 min-h-[6.75rem]"
+      />
+
+      <div className="mt-3 flex items-center justify-between gap-4">
+        <Pad onPress={press} onRelease={release} />
+        <div className="grid min-w-0 flex-1 justify-items-center gap-2">
+          <button type="button" onClick={act} disabled={!says?.action} className="h-14 w-full max-w-60 truncate bg-primary px-3 text-base font-semibold text-primary-foreground disabled:opacity-40">
+            {says?.action?.label ?? 'Nothing here'}
+          </button>
+          <p className="text-center text-xs text-muted-foreground max-lg:hidden">Arrow keys to walk, Enter to open</p>
+          <p className="text-center text-xs text-muted-foreground lg:hidden">Or tap the map to walk there</p>
+        </div>
+      </div>
+
+      <h2 className="mt-8 px-1 font-heading text-lg text-foreground">Places</h2>
+      <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+        {(Object.keys(PLACES) as PlaceId[]).map((id) => (
+          <li key={id}>
+            <Link to={PLACES[id].href} className="flex min-h-14 flex-col justify-center border border-border bg-card px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary rounded-2xl">
+              <span className="text-sm font-semibold text-foreground">
+                {PLACES[id].name} <span className="font-normal text-muted-foreground">· {PLACES[id].page}</span>
+              </span>
+              <span className="text-xs text-muted-foreground">{PLACES[id].line(facts)}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <h2 className="mt-6 px-1 font-heading text-lg text-foreground">Lands</h2>
+      <ul className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {LANDS.map((l) => (
+          <li key={l.id} className={cn('border border-border px-3 py-2 text-sm rounded-2xl', isOpen(l.id, state.level) ? 'bg-card text-foreground' : 'bg-secondary text-muted-foreground')}>
+            <span className="block font-semibold">{l.name}</span>
+            <span className="text-xs text-muted-foreground">{l.id === spot.land ? `${name} is here` : isOpen(l.id, state.level) ? 'Open' : `Opens at level ${l.from}`}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+/** The land under a camera that follows the pet and stops at the edges. */
+function Scene({ spot, state, facts, onTile }: { spot: Spot; state: PetState; facts: WorldFacts; onTile: (x: number, y: number) => void }) {
+  const view = useRef<HTMLDivElement>(null)
+  const [size, setSize] = useState<{ w: number; h: number } | null>(null)
+  useLayoutEffect(() => {
+    const el = view.current!
+    const read = () => setSize({ w: el.clientWidth, h: el.clientHeight })
+    read()
+    const ro = new ResizeObserver(read)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  const W = MAP_W * TILE
+  const H = MAP_H * TILE
+  const cam = (pos: number, room: number, full: number) => (room >= full ? (room - full) / 2 : Math.min(0, Math.max(room - full, room / 2 - (pos + 0.5) * TILE)))
+  const cx = size ? cam(spot.x, size.w, W) : 0
+  const cy = size ? cam(spot.y, size.h, H) : 0
+  const slide = 'world-slide'
+  return (
+    <div
+      ref={view}
+      role="img"
+      aria-label={`${landInfo(spot.land).name}. ${state.name || 'Fico'} is walking here. All the houses are listed under Places.`}
+      onClick={(e) => {
+        const r = e.currentTarget.getBoundingClientRect()
+        onTile(Math.floor((e.clientX - r.left - e.currentTarget.clientLeft - cx) / TILE), Math.floor((e.clientY - r.top - e.currentTarget.clientTop - cy) / TILE))
+      }}
+      className="relative h-[calc(var(--app-h,100dvh)-28rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] max-h-[32rem] min-h-52 cursor-pointer touch-manipulation overflow-hidden border-2 border-(--ink) bg-[#1B2A41]"
+    >
+      {size && (
+        <div className={slide} style={{ position: 'absolute', width: W, height: H, transform: `translate(${Math.round(cx)}px, ${Math.round(cy)}px)`, transitionDuration: `${STEP_MS}ms` }}>
+          <GroundLayer land={spot.land} />
+          <Things land={spot.land} facts={facts} beaten={state.beaten} earned={state.earned} />
+          <div className={slide} style={{ position: 'absolute', zIndex: spot.y * 2 + 3, width: TILE, height: TILE, transform: `translate(${spot.x * TILE}px, ${spot.y * TILE}px)`, transitionDuration: `${STEP_MS}ms` }}>
+            <div key={`${spot.x},${spot.y}`} className="world-hop absolute -left-2 bottom-0 h-20 w-16">
+              <PixelPet piece={state.look} wear={state.drawn} spin={false} facing={TURN[spot.dir]} className="h-full w-full" />
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+const Things = memo(function Things({ land, facts, beaten, earned }: { land: Spot['land']; facts: WorldFacts; beaten: string[]; earned: Set<string> }) {
+  return (
+    <>
+      {THINGS.filter((t) => t.land === land).map((t) => (
+        <div key={t.id} className="absolute flex items-end justify-center" style={{ left: t.x * TILE, top: t.y * TILE, width: t.w * TILE, height: t.h * TILE, zIndex: (t.y + t.h - 1) * 2 + 2 }}>
+          <ThingArt t={t} facts={facts} beaten={beaten} earned={earned} />
+        </div>
+      ))}
+    </>
+  )
+})
+
+function ThingArt({ t, facts, beaten, earned }: { t: Thing; facts: WorldFacts; beaten: string[]; earned: Set<string> }): ReactNode {
+  if (t.kind === 'sign') return <SignSprite className="h-11 w-auto" />
+  if (t.kind === 'trophy')
+    return (
+      <span className="flex flex-col items-center">
+        <PixelPet piece={t.id as PixelPiece} locked={!earned.has(t.id)} spin={earned.has(t.id)} className="h-11 w-12" />
+        <span className="-mt-1 h-3 w-11 border-2 border-(--ink) bg-[#C9D4E3]" />
+      </span>
+    )
+  if (t.kind === 'monster') {
+    const s = monsterState(t.id, beaten)
+    return (
+      <span className="relative flex flex-col items-center">
+        {s === 'next' && <span className="game-bob absolute -top-6 border-2 border-(--ink) bg-white px-1.5 font-heading text-base leading-tight text-[#B3261E]">!</span>}
+        <MonsterSprite id={t.id} hidden={s === 'ahead'} className={cn('h-14 w-auto max-w-none', s === 'ahead' && 'opacity-60')} />
+      </span>
+    )
+  }
+  const id = t.id as PlaceId
+  if (isHouse(id))
+    return (
+      <span className="relative">
+        <HouseSprite kind={id} className="h-36 w-36" />
+        {id === 'post' && !!facts.billsDue && (
+          <span className="absolute -right-1 bottom-0 flex items-center gap-1">
+            <EnvelopeSprite state="soon" className="h-8 w-auto" />
+          </span>
+        )}
+      </span>
+    )
+  if (id === 'garden')
+    return (
+      <span className="flex h-full w-full items-end justify-around border-4 border-[#8A5423] bg-[#B5682A] pb-1">
+        {(facts.plants ?? []).slice(0, 3).map((p, i) => (
+          <PlantSprite key={i} growth={p.growth} type={p.type} className="h-16 w-10" />
+        ))}
+      </span>
+    )
+  if (id === 'nest') return <NestSprite pct={facts.goalPct ?? 0} stage={nestStage(facts.goalPct ?? 0)} reached={false} className="mb-2 w-24" />
+  return <BridgeSprite pct={facts.debtPct ?? 0} settled={facts.debts === 0} className="mb-2 w-36" />
+}
+
+/** Four arrows to hold down. */
+function Pad({ onPress, onRelease }: { onPress: (d: Dir) => void; onRelease: (d?: Dir) => void }) {
+  const arrow = (dir: Dir, mark: string, place: string) => (
+    <button
+      type="button"
+      aria-label={`Walk ${dir}`}
+      onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture(e.pointerId)
+        onPress(dir)
+      }}
+      onPointerUp={() => onRelease(dir)}
+      onPointerCancel={() => onRelease(dir)}
+      onLostPointerCapture={() => onRelease(dir)}
+      onContextMenu={(e) => e.preventDefault()}
+      onClick={(e) => {
+        // Keyboard and screen reader presses: one step. A finger already walked on the way down.
+        if (e.detail !== 0) return
+        onPress(dir)
+        onRelease(dir)
+      }}
+      className={cn('game-outline grid size-12 touch-none select-none place-items-center bg-card text-lg text-foreground active:bg-primary active:text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary', place)}
+    >
+      <span aria-hidden="true">{mark}</span>
+    </button>
+  )
+  return (
+    <div role="group" aria-label="Walk" className="grid shrink-0 grid-cols-3 gap-1 [-webkit-touch-callout:none]">
+      {arrow('up', '▲', 'col-start-2 row-start-1')}
+      {arrow('left', '◀\uFE0E', 'col-start-1 row-start-2')}
+      {arrow('right', '▶\uFE0E', 'col-start-3 row-start-2')}
+      {arrow('down', '▼', 'col-start-2 row-start-2')}
+    </div>
+  )
+}

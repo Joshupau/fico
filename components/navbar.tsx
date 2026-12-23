@@ -60,7 +60,7 @@ export default function DNavbar() {
 
   const pageTitle = getPageTitle(location.pathname)
   const showBack = isManageSubRoute(location.pathname)
-  const back = backTarget(location.pathname)
+  const back = backTarget(location.pathname, location.search)
 
   const go = (href: string) => {
     history.push(href)

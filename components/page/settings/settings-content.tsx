@@ -4,10 +4,11 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { format, formatDistanceToNowStrict } from 'date-fns'
 import toast from 'react-hot-toast'
-import { Bell, CalendarDays, Check, ChevronRight, Clock, Coins, Download, EyeOff, House, LayoutList, LogOut, Moon, RefreshCw, RotateCcw, Trash2, UserRound } from 'lucide-react'
+import { Bell, CalendarDays, Check, ChevronRight, Clock, Coins, Download, EyeOff, House, LayoutList, LogOut, Moon, Music, RefreshCw, RotateCcw, Trash2, UserRound, Volume2 } from 'lucide-react'
 import { ConfirmSheet } from '@/components/ui/confirm-sheet'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { DEFAULT_SETTINGS, useSettingsStore } from '@/store/settings-store'
+import { useSoundStore } from '@/store/sound-store'
 import { useAuthStore } from '@/store/auth-store'
 import { useDeleteMyAccount, useLogout, useResetMyData } from '@/queries/auth/auth'
 import { useRootNavigate } from '@/utils/use-root-navigate'
@@ -393,6 +394,7 @@ export function SettingsPageContent() {
   }
 
   // How many of the settings differ from the defaults: shown as a badge on Reset.
+  const sound = useSoundStore()
   const changedCount = (['currency', 'hideAmountsOnOpen', 'compactLayout', 'defaultLandingPage', 'dateFormat'] as const).filter(
     (key) => settings[key] !== DEFAULT_SETTINGS[key]
   ).length
@@ -453,6 +455,21 @@ export function SettingsPageContent() {
           hint="Tighter spacing to fit more on screen."
           onRowClick={settings.toggleCompactLayout}
           control={<Toggle checked={settings.compactLayout} onChange={settings.setCompactLayout} label="Compact layout" />}
+        />
+      </Group>
+
+      <Group title="Game" footer="Sounds follow your phone's silent switch, and music only plays on the Map and in battles. Kept on this device.">
+        <Row
+          icon={<Volume2 className="size-[18px]" />}
+          label="Sounds"
+          hint="Coins, chests, steps and battle hits"
+          control={<Toggle checked={sound.effects} onChange={sound.setEffects} label="Game sounds" />}
+        />
+        <Row
+          icon={<Music className="size-[18px]" />}
+          label="Music"
+          hint="A tune on the Map and in battles"
+          control={<Toggle checked={sound.music} onChange={sound.setMusic} label="Game music" />}
         />
       </Group>
 

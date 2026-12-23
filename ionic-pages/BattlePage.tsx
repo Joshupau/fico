@@ -2,7 +2,8 @@
 
 // Card battles: pick a monster, choose four cards, fight. Rules in utils/battle.ts.
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useHistory, useLocation } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
 import toast from 'react-hot-toast'
@@ -11,6 +12,8 @@ import { BattleView } from '@/components/pet/battle-view'
 import { FieldArt } from '@/components/pet/home-field'
 import { MonsterSprite } from '@/components/pet/monster-sprites'
 import { usePetGame } from '@/hooks/use-pet-game'
+import { SoundButtons } from '@/components/pet/sound-buttons'
+import { requestTune } from '@/lib/sound'
 import { Gate, Shell } from '@/ionic-pages/PetPage'
 import { PET_KEY, savePet } from '@/queries/user/pet/pet'
 import { useBattleHand } from '@/store/battle-store'
@@ -43,6 +46,25 @@ function Arena({ state, loggedToday }: { state: PetState; loggedToday: boolean }
   const monster = monsterById(picked ?? '') ?? nextUp
   const name = state.name || 'Fico'
 
+  // Walked into a monster on the Map: the fight starts right away, and leaving it goes back there.
+  const history = useHistory()
+  const { pathname, search } = useLocation()
+  const here = pathname === '/pet/battle'
+  const met = here ? monsterById(new URLSearchParams(search).get('fight') ?? '') : undefined
+  const fromMap = !!met && monsterState(met.id, state.beaten) !== 'ahead'
+  const arrived = useRef('')
+  useEffect(() => {
+    if (!here) {
+      arrived.current = ''
+      return
+    }
+    if (!fromMap || arrived.current === met!.id) return
+    arrived.current = met!.id
+    setPicked(met!.id)
+    setFight(++count.current)
+  }, [here, fromMap, met])
+  useEffect(() => (fight && here ? requestTune('battle') : undefined), [fight, here])
+
   const start = () => {
     setPicked(monster.id)
     setFight(++count.current)
@@ -51,6 +73,7 @@ function Arena({ state, loggedToday }: { state: PetState; loggedToday: boolean }
   const leave = () => {
     setFight(0)
     setPicked(null)
+    if (fromMap) history.replace('/pet/world')
   }
   const saveWin = (id: string) => {
     const pet = queryClient.getQueryData<PetRow | null>(PET_KEY)
@@ -64,6 +87,7 @@ function Arena({ state, loggedToday }: { state: PetState; loggedToday: boolean }
     return (
       <div ref={top} className="scroll-mt-4">
         <BattleView key={fight} monster={monster} hand={hand} state={state} loggedToday={loggedToday} onWin={() => saveWin(monster.id)} onAgain={start} onLeave={leave} />
+        <SoundButtons className="mt-3 justify-center" />
       </div>
     )
   }

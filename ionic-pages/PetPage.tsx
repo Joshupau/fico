@@ -107,6 +107,10 @@ export default function PetPage() {
                 <PixelIcon name="shield" className="h-4 w-4" />
                 Battle a monster
               </Link>
+              <Link to="/pet/world" className={cn(linkButton, 'mt-3 w-full border border-border bg-secondary text-foreground')}>
+                <PixelIcon name="signpost" className="h-4 w-4" />
+                Walk the map
+              </Link>
               <div className="mt-3 grid grid-cols-2 gap-3">
                 <Link to="/pet/dress" className={cn(linkButton, 'border border-border bg-secondary text-foreground')}>
                   <Shirt className="h-4 w-4" />

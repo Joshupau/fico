@@ -9,6 +9,7 @@ import { HpBar } from '@/components/pet/hp-bar'
 import { PixelPet } from '@/components/pet/pixel-pet'
 import { CoinSprite, EnvelopeSprite } from '@/components/pet/pixel-sprites'
 import { SCENE_TOAST } from '@/components/ui/app-toaster'
+import { playSound } from '@/lib/sound'
 import { XP_PER_CHEST, feed, type PetState } from '@/utils/pet'
 
 /** The bar starts to fill once the coin is eaten (fed-coin in globals.css: 160 ms wait + 480 ms arc). */
@@ -57,12 +58,15 @@ function FedToast({ state, loggedToday, message }: { state: PetState; loggedToda
   )
 }
 
-export const showFed = (state: PetState, loggedToday: boolean, message: string) =>
-  toast(<FedToast state={state} loggedToday={loggedToday} message={message} />, { duration: 4500, className: SCENE_TOAST })
+export const showFed = (state: PetState, loggedToday: boolean, message: string) => {
+  window.setTimeout(() => playSound('coin'), EATEN_MS - 60)
+  return toast(<FedToast state={state} loggedToday={loggedToday} message={message} />, { duration: 4500, className: SCENE_TOAST })
+}
 
 /** A bill marked paid: its envelope gets stamped while the pet looks on. Income gets its own stamp. */
-export const showBillSettled = (state: PetState | null, bill: string, income: boolean) =>
-  toast(
+export const showBillSettled = (state: PetState | null, bill: string, income: boolean) => {
+  window.setTimeout(() => playSound('stamp'), 350)
+  return toast(
     <div className="flex items-center gap-3">
       <Tile>
         {state && <PixelPet piece={state.look} wear={state.drawn} spin={false} facing={LOOK_AT_COIN} className="fed-pet absolute bottom-1 left-0 h-14 w-14" />}
@@ -79,10 +83,12 @@ export const showBillSettled = (state: PetState | null, bill: string, income: bo
     </div>,
     { duration: 4500, className: SCENE_TOAST }
   )
+}
 
 /** The daily quest chest. */
-export const showChest = (name: string) =>
-  toast(
+export const showChest = (name: string) => {
+  playSound('chest')
+  return toast(
     <div className="flex items-center gap-3">
       <Tile>
         <PixelPet piece="chest" spin={false} className="fed-pet absolute inset-x-0 bottom-1 mx-auto h-16 w-20" />
@@ -99,3 +105,4 @@ export const showChest = (name: string) =>
     </div>,
     { duration: 4500, className: SCENE_TOAST }
   )
+}

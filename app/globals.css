@@ -271,6 +271,15 @@ h1, h2, h3, h4, h5, h6,
   animation: game-bob 1.2s steps(1, end) infinite;
 }
 
+/* The walkable world: the camera and the pet slide one tile per step, and the pet bobs as it lands. */
+@keyframes world-hop {
+  50% { transform: translateY(-3px); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .world-slide { transition-property: transform; transition-timing-function: linear; }
+  .world-hop { animation: world-hop 170ms steps(2, end); }
+}
+
 /* Logging: a coin arcs in from the right, the pet hops as it eats it. */
 .fed-coin { opacity: 0; }
 @media (prefers-reduced-motion: no-preference) {
