@@ -5,11 +5,11 @@
 
 import { useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
-import { supabase } from '@/utils/supabase-client'
+import { supabase, supabaseServer } from '@/utils/supabase-client'
 import { goalProgress } from '@/components/page/goals/goal-progress'
 import type { Goal } from '@/types/goal'
 import { loadSocialFacts } from '@/queries/user/friends/friends'
-import { NO_FACTS, type PetFacts, type PetRow } from '@/utils/pet'
+import { NO_FACTS, logDays, type PetFacts, type PetRow } from '@/utils/pet'
 
 export const PET_KEY = ['pet']
 export const PET_FACTS_KEY = ['pet', 'facts']
@@ -71,6 +71,25 @@ export async function savePet(queryClient: QueryClient, patch: PetPatch) {
   }
 }
 
+/**
+ * Pet names are unique across Fico (migration 0083), so a name is claimed on the server first. Only
+ * then is it saved like any other change, so a taken name never gets stuck in sync.
+ * 'ok' also when the server doesn't have the check yet; 'offline' when it can't be reached.
+ */
+export async function claimPetName(name: string): Promise<'ok' | 'taken' | 'bad' | 'offline'> {
+  if (!enabledBackend()) return 'ok'
+  try {
+    const { data, error } = await supabaseServer.rpc('pet_claim_name', { p_name: name })
+    if (error) {
+      if (error.code === 'PGRST202' || error.code === '42883') return 'ok'
+      return 'offline'
+    }
+    return data === 'taken' ? 'taken' : data === 'bad' ? 'bad' : 'ok'
+  } catch {
+    return 'offline'
+  }
+}
+
 export const useSavePet = () => {
   const queryClient = useQueryClient()
   return useMutation({ mutationFn: (patch: PetPatch) => savePet(queryClient, patch) })
@@ -116,12 +135,14 @@ async function loadFacts(since: string): Promise<PetFacts> {
     within(1500, loadSocialFacts(), { friendCount: 0, referred: false }),
   ])
 
-  // XP days: entered after the pet arrived. Streak days: entered or dated that day, any time, so the
-  // streak shows the logging the user already does (it read 0 when only post-pet days counted).
+  // XP days: entered after the pet arrived. Streak days: from all history, so the
+  // streak shows the logging the user already does. logDays says how late an entry can be.
   const sinceMs = new Date(since).getTime()
   const localDay = (v: unknown) => (v ? format(new Date(String(v)), 'yyyy-MM-dd') : null)
-  const loggedDays = [...new Set(logged.filter((t) => new Date(t.created_at).getTime() >= sinceMs).map((t) => localDay(t.created_at)!))]
-  const activeDays = [...new Set(logged.flatMap((t) => [localDay(t.created_at), localDay(t.date)]).filter((d): d is string => !!d))]
+  const entries = logged.map((t) => ({ made: localDay(t.created_at)!, dated: localDay(t.date), at: new Date(t.created_at).getTime() }))
+  const sinceDay = localDay(since)!
+  const loggedDays = logDays(entries.filter((t) => t.at >= sinceMs)).filter((d) => d >= sinceDay)
+  const activeDays = logDays(entries)
 
   const activeWallets = wallets.filter((w) => w.status !== 'archived')
   const goalWallets = activeWallets.filter((w) => w.type !== 'credit_card').map((w) => ({ id: String(w.id), name: w.name, type: w.type, balance: Number(w.balance) || 0 }))

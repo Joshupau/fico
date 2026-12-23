@@ -165,7 +165,7 @@ function Arena({ state, loggedToday }: { state: PetState; loggedToday: boolean }
           {hand.length} of {HAND_SIZE} in hand · {owned.length} of {CARDS.length} found
         </span>
       </div>
-      <p className="mt-0.5 px-1 text-sm text-muted-foreground">Tap a card to put it in your hand or take it out. New ones come from levels, achievements, trophies and beaten monsters.</p>
+      <p className="mt-0.5 px-1 text-sm text-muted-foreground">Tap a card to put it in your hand or take it out. New ones come from levels, achievements and beaten monsters, never from how much money you have.</p>
       <div className="mt-3 grid grid-cols-2 gap-3 min-[380px]:grid-cols-3 sm:grid-cols-5">
         {book.map((c) => (
           <BookCard key={c.id} card={c} owned={owned.includes(c)} inHand={hand.includes(c.id)} onToggle={() => toggle(c.id)} />

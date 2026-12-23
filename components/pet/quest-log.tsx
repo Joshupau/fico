@@ -9,13 +9,13 @@ import { PixelPet } from '@/components/pet/pixel-pet'
 import { usePetGame } from '@/hooks/use-pet-game'
 import { PET_KEY, savePet } from '@/queries/user/pet/pet'
 import { useQuestStore } from '@/store/quest-store'
-import { XP_PER_CHEST, type PetRow } from '@/utils/pet'
+import { XP_PER_CHEST, canSayNoSpend, type PetRow } from '@/utils/pet'
 import { dailyQuests } from '@/utils/quests'
 import { cn } from '@/lib/utils'
 
 /** Today's three quests on Home, and the chest they open. One quiet line once the chest is open. */
 export function QuestLog({ className }: { className?: string }) {
-  const { state, facts } = usePetGame()
+  const { state, facts, pet } = usePetGame()
   const queryClient = useQueryClient()
   const store = useQuestStore()
   const today = format(new Date(), 'yyyy-MM-dd')
@@ -29,7 +29,7 @@ export function QuestLog({ className }: { className?: string }) {
     )
   }
 
-  const { quests, allDone } = dailyQuests({ loggedToday: facts.loggedDays.includes(today), wonToday: state.wonToday, marks: store.day === today ? store.marks : [] })
+  const { quests, allDone } = dailyQuests({ loggedToday: facts.loggedDays.includes(today), noSpendToday: state.noSpend.includes(today), wonToday: state.wonToday, marks: store.day === today ? store.marks : [] })
   const left = quests.filter((q) => !q.done).length
   const open = () => {
     const pet = queryClient.getQueryData<PetRow | null>(PET_KEY)
@@ -37,6 +37,13 @@ export function QuestLog({ className }: { className?: string }) {
     savePet(queryClient, { earned: { ...pet.earned, [`quest:${today}`]: today } })
       .then(() => showChest(state.name || 'Fico'))
       .catch(() => toast.error('Could not open the chest. Check your connection and try again.'))
+  }
+
+  // Kept on the pet, so it gives the day's XP and holds the streak on every device.
+  const nothingSpent = () => {
+    const pet = queryClient.getQueryData<PetRow | null>(PET_KEY)
+    if (!pet) return
+    savePet(queryClient, { earned: { ...pet.earned, [`none:${today}`]: today } }).catch(() => toast.error('Could not save that. Check your connection and try again.'))
   }
 
   return (
@@ -61,8 +68,8 @@ export function QuestLog({ className }: { className?: string }) {
                   {q.text}
                 </Link>
               )}
-              {q.id === 'log' && !q.done && (
-                <button type="button" onClick={() => store.mark(today, 'none-spent')} className="min-h-11 text-xs font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-primary">
+              {q.id === 'log' && !q.done && pet && canSayNoSpend(pet.earned, today) && (
+                <button type="button" onClick={nothingSpent} className="min-h-11 text-xs font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-primary">
                   Nothing spent
                 </button>
               )}

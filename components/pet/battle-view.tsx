@@ -5,6 +5,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { BookCard, MoveButton } from '@/components/pet/battle-card'
+import { BattleScreen } from '@/components/pet/battle-screen'
 import { FieldArt } from '@/components/pet/home-field'
 import { HpBar } from '@/components/pet/hp-bar'
 import { MonsterSprite } from '@/components/pet/monster-sprites'
@@ -45,7 +46,7 @@ export function BattleView({ monster, hand, state, loggedToday, onWin, onAgain, 
   const [at, setAt] = useState(0)
   // What the win is worth is read at the start: once it is saved, the state says "already counted".
   const [prize] = useState(() => ({
-    xp: rival ? rival.prizeXp : (state.beaten.includes(monster.id) ? 0 : XP_PER_MONSTER) + (state.wonToday ? 0 : XP_PER_WIN_DAY),
+    xp: rival ? rival.prizeXp : (state.beaten.includes(monster.id) ? 0 : XP_PER_MONSTER) + (state.wonToday || !state.dayCounted ? 0 : XP_PER_WIN_DAY),
     card: rival || state.beaten.includes(monster.id) ? null : (CARDS.find((c) => c.monster === monster.id) ?? null),
   }))
   const [sky] = useState(() => skyFor(new Date().getHours()))
@@ -66,12 +67,13 @@ export function BattleView({ monster, hand, state, loggedToday, onWin, onAgain, 
   }, [playing, step])
 
   useEffect(() => {
-    const sound = act && STEP_SOUND[act]
+    // A friend battle ends with its own sounds: Champion for a win, Good game for a loss.
+    const sound = act && (rival && act === 'pet-rests' ? 'pvpLose' : STEP_SOUND[act])
     if (sound) playSound(sound)
-  }, [act, at])
+  }, [act, at, rival])
   useEffect(() => {
-    if (over && battle.result === 'won') playSound('win')
-  }, [over, battle.result])
+    if (over && battle.result === 'won') playSound(rival ? 'pvpWin' : 'win')
+  }, [over, battle.result, rival])
 
   // Saved after the last line, so a level-up scene doesn't cut in. Leaving early still counts the win.
   const win = useRef<(() => void) | null>(null)
@@ -117,7 +119,7 @@ export function BattleView({ monster, hand, state, loggedToday, onWin, onAgain, 
 
   const moves = outOfCards(battle) ? [FLAP] : hand.map((id) => cardById(id)!)
   return (
-    <div>
+    <BattleScreen label={`Battle with ${monster.name}`}>
       <div className="relative h-64 overflow-hidden border-2 border-(--ink)">
         <FieldArt sky={sky} />
         <div className="absolute inset-y-0 left-1/2 w-full max-w-[26rem] -translate-x-1/2">
@@ -191,6 +193,6 @@ export function BattleView({ monster, hand, state, loggedToday, onWin, onAgain, 
           </button>
         </>
       )}
-    </div>
+    </BattleScreen>
   )
 }

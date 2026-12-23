@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { format, parseISO } from 'date-fns'
 import { HpBar } from '@/components/pet/hp-bar'
 import { PixelPet } from '@/components/pet/pixel-pet'
-import { TROPHIES, XP_PER_TROPHY, type PetFacts, type PetState, type TrophyId } from '@/utils/pet'
+import { CLOTHES, TROPHIES, type PetFacts, type PetState, type TrophyId } from '@/utils/pet'
 import { cn } from '@/lib/utils'
 
 /** How far along a locked trophy is, for the two that count up. A share only: no amounts here. */
@@ -23,6 +23,7 @@ export function BadgeCase({ state, facts, earnedOn }: { state: PetState; facts: 
   const t = TROPHIES.find((x) => x.id === picked)!
   const won = state.earned.has(t.id)
   const date = shortDate(earnedOn[t.id])
+  const gift = CLOTHES.find((c) => c.trophy === t.id)
   const pct = won ? null : progress(t.id, facts)
   return (
     <div>
@@ -50,7 +51,7 @@ export function BadgeCase({ state, facts, earnedOn }: { state: PetState; facts: 
       <div className="game-window mt-4 min-h-26 px-4 py-3" aria-live="polite">
         <p className="flex items-baseline justify-between gap-3">
           <span className="font-heading text-lg leading-tight text-foreground">{t.name}</span>
-          <span className={cn('shrink-0 text-xs font-semibold', won ? 'text-gold' : 'text-muted-foreground')}>+{XP_PER_TROPHY} XP</span>
+          <span className={cn('shrink-0 text-xs font-semibold', won ? 'text-gold' : 'text-muted-foreground')}>{gift ? `Gives ${gift.name}` : 'Badge'}</span>
         </p>
         <p className="mt-1 text-sm text-muted-foreground">{won ? t.message : `${t.how} to win it.`}</p>
         {won && <p className="mt-1.5 text-xs font-semibold text-gold">Earned{date ? ` ${date}` : ''}</p>}
