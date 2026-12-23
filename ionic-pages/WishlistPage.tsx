@@ -7,12 +7,16 @@ import { Plus } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { EmptyState } from '@/components/peacock-mascot'
 import { ConfirmSheet } from '@/components/ui/confirm-sheet'
-import { WishlistItemCard } from '@/components/page/wishlist/wishlist-item-card'
+import { WishlistItemView } from '@/components/page/wishlist/wishlist-item-view'
+import { WishlistShelf } from '@/components/page/wishlist/wishlist-shelf'
+import { PRIORITIES } from '@/components/page/wishlist/wishlist-meta'
 import { WishlistItemSheet } from '@/components/page/wishlist/wishlist-item-sheet'
 import { useDeleteWishlistItem, useListWishlist, useSetWishlistBought } from '@/queries/user/wishlist/wishlist'
 import { useSettingsStore } from '@/store/settings-store'
 import { ManageHeader } from '@/components/page/manage-header'
+import { useSafeToSpendInputs } from '@/hooks/use-safe-to-spend'
 import { formatMoney } from '@/utils/formatter'
+import { safeToSpend } from '@/utils/safe-to-spend'
 import type { WishlistItem, WishlistPriority, WishlistStatus } from '@/types/wishlist'
 import { useRevealAll } from '@/hooks/use-amount-reveal'
 
@@ -38,11 +42,16 @@ export default function WishlistPage() {
   const [showAmounts, toggleAmounts] = useRevealAll()
   const [tab, setTab] = useState<WishlistStatus>('wanted')
   const [sheet, setSheet] = useState<{ open: boolean; item: WishlistItem | null }>({ open: false, item: null })
+  const [viewing, setViewing] = useState<WishlistItem | null>(null)
   const [deleting, setDeleting] = useState<WishlistItem | null>(null)
 
   const { data, isLoading } = useListWishlist()
   const { mutate: remove, isPending: removing } = useDeleteWishlistItem()
   const { mutate: setBought } = useSetWishlistBought()
+
+  // What the price tags are measured against: safe to spend, after bills and what is kept back.
+  const { inputs } = useSafeToSpendInputs()
+  const usable = useMemo(() => (inputs ? safeToSpend(inputs).usable : null), [inputs])
 
   const all = useMemo(() => data ?? [], [data])
   const today = localToday()
@@ -91,7 +100,7 @@ export default function WishlistPage() {
         <main className="mx-auto max-w-5xl px-4 pb-10 pt-5 sm:px-6 lg:px-8">
           <ManageHeader
             statsHref="/statistics#wishlist"
-            eyebrow="Things you want"
+            eyebrow="The shop"
             title="Wishlist"
             loading={isLoading}
             summary={wanted.length > 0 ? `${money(totals.wanted)} still to buy · ${wanted.length} item${wanted.length === 1 ? '' : 's'}` : undefined}
@@ -135,16 +144,21 @@ export default function WishlistPage() {
                 )}
               </div>
             ) : (
-              <div className="grid gap-3 sm:grid-cols-2">
-                {items.map((item) => (
-                  <WishlistItemCard key={item.id} item={item} hideAmounts={!showAmounts} onEdit={openEdit} onToggleBought={toggleBought} onDelete={setDeleting} />
-                ))}
+              <div className="space-y-6">
+                {tab === 'wanted' ? (
+                  PRIORITIES.map((p) => (
+                    <WishlistShelf key={p.value} sign={p.label} items={items.filter((i) => i.priority === p.value)} hideAmounts={!showAmounts} usable={usable} onPick={setViewing} />
+                  ))
+                ) : (
+                  <WishlistShelf sign="Bought" items={items} hideAmounts={!showAmounts} usable={null} onPick={setViewing} />
+                )}
               </div>
             )}
           </div>
         </main>
       </IonContent>
 
+      <WishlistItemView item={viewing} hideAmounts={!showAmounts} usable={usable} onClose={() => setViewing(null)} onEdit={openEdit} onToggleBought={toggleBought} onDelete={setDeleting} />
       <WishlistItemSheet open={sheet.open} onClose={() => setSheet((s) => ({ ...s, open: false }))} item={sheet.item} />
       <ConfirmSheet
         open={!!deleting}

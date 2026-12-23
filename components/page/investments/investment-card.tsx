@@ -4,11 +4,13 @@ import { useState } from 'react'
 import { format } from 'date-fns'
 import { Archive, MoreHorizontal, Pencil } from 'lucide-react'
 import { investmentType } from '@/components/page/investments/investment-meta'
+import { PlantSprite } from '@/components/pet/page-sprites'
 import { InstitutionLogo } from '@/components/ui/institution-logo'
 import { matchInstitution } from '@/lib/ph-institutions'
 import type { InvestmentAction } from '@/components/page/investments/investment-action-sheet'
 import { useSettingsStore } from '@/store/settings-store'
 import { formatMoney } from '@/utils/formatter'
+import { GROWTH_NAME, gainPctOf, growthFor } from '@/utils/page-scenes'
 import { TapReveal, useCardReveal } from '@/components/ui/tap-reveal'
 import { coinLabel, coinLogoSrc, formatCoinPrice, formatCoinQuantity, priceAsOf } from '@/utils/crypto-prices'
 import type { LiveHolding } from '@/queries/crypto/prices'
@@ -37,26 +39,31 @@ export function InvestmentCard({ investment, live, hideAmounts, onAction, onEdit
   const value = live ? live.value : Number(investment.currentValue) || 0
   const dividends = Number(investment.dividendsReceived) || 0
   const gain = value - principal + dividends
-  const gainPct = principal > 0 ? (gain / principal) * 100 : 0
+  const gainPct = gainPctOf(principal, value, dividends)
   const up = gain >= 0
   const sold = investment.status === 'sold'
+  const growth = growthFor(gainPct, sold)
 
   return (
-    <article className={`rounded-3xl border border-border bg-card p-4 shadow-ios ${sold ? 'opacity-70' : ''}`}>
+    <article id={`holding-${investment.id}`} tabIndex={-1} className={`focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary rounded-3xl border border-border bg-card p-4 shadow-ios ${sold ? 'opacity-70' : ''}`}>
       <div className="flex items-start gap-3">
-        <InstitutionLogo
-          institution={platform}
-          src={coinLogo}
-          fallbackColor={meta.color}
-          fallback={<meta.icon className="h-5 w-5" />}
-          className="size-11 rounded-2xl"
-        />
+        <span className="relative grid h-16 w-14 shrink-0 place-items-end justify-items-center border-2 border-(--ink) bg-[linear-gradient(#BDEBF4_0_70%,#79CB8C_70%)]">
+          <PlantSprite growth={growth} type={investment.type} className="h-14 w-12" />
+          <InstitutionLogo
+            institution={platform}
+            src={coinLogo}
+            fallbackColor={meta.color}
+            fallback={<meta.icon className="h-3.5 w-3.5" />}
+            className="absolute -right-2.5 -top-2.5 size-6 rounded-lg border-2 border-(--ink)"
+          />
+        </span>
         <div className="min-w-0 flex-1">
           <h3 className="truncate text-base font-semibold text-foreground">{investment.name}</h3>
           <p className="truncate text-xs text-muted-foreground">
             {meta.label}
             {investment.platform ? ` · ${investment.platform}` : ''}
           </p>
+          <p className="mt-0.5 text-xs font-semibold text-foreground">{GROWTH_NAME[growth]}</p>
         </div>
         {sold && <span className="rounded-full bg-secondary px-2.5 py-1 text-xs font-semibold text-muted-foreground">Sold</span>}
         <div className="relative -mr-1">
