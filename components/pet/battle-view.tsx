@@ -66,12 +66,13 @@ export function BattleView({ monster, hand, state, loggedToday, onWin, onAgain, 
   }, [playing, step])
 
   useEffect(() => {
-    const sound = act && STEP_SOUND[act]
+    // A friend battle ends with its own sounds: Champion for a win, Good game for a loss.
+    const sound = act && (rival && act === 'pet-rests' ? 'pvpLose' : STEP_SOUND[act])
     if (sound) playSound(sound)
-  }, [act, at])
+  }, [act, at, rival])
   useEffect(() => {
-    if (over && battle.result === 'won') playSound('win')
-  }, [over, battle.result])
+    if (over && battle.result === 'won') playSound(rival ? 'pvpWin' : 'win')
+  }, [over, battle.result, rival])
 
   // Saved after the last line, so a level-up scene doesn't cut in. Leaving early still counts the win.
   const win = useRef<(() => void) | null>(null)

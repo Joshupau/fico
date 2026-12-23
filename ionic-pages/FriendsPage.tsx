@@ -4,7 +4,8 @@
 // friends' pets ranked by level. Friends only ever see a pet card (pet name, shape, outfit, level and
 // streak), never money. Data: queries/user/friends/friends.ts (migration 0080).
 
-import { Fragment, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useLocation } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
 import { IonContent, IonPage } from '@ionic/react'
@@ -29,6 +30,7 @@ import { rivalFoe, rivalHand } from '@/utils/pvp'
 import { CLOTHES, LOOK_NAME, XP_PER_WIN_DAY, type PetRow, type PetState } from '@/utils/pet'
 import { cleanCode, inviteLink, isCode, showCode } from '@/utils/referral'
 import { cn } from '@/lib/utils'
+import { playSound, requestTune } from '@/lib/sound'
 
 const card = 'rounded-3xl border border-border bg-card shadow-ios'
 const button =
@@ -148,6 +150,8 @@ function AddFriend() {
     }
     mutate(code, {
       onSuccess: (result) => {
+        if (result === 'accepted') playSound('friend')
+        else if (result === 'sent') playSound('challenge')
         setNote({ text: ADD_MESSAGE[result], ok: result === 'sent' || result === 'accepted' })
         if (result === 'sent' || result === 'accepted') setCode('')
       },
@@ -214,7 +218,17 @@ function Requests({ friends }: { friends: Friend[] }) {
               <button
                 type="button"
                 disabled={isPending && variables?.id === f.id}
-                onClick={() => mutate({ id: f.id, accept: true }, { onSuccess: () => toast.success(`You and @${f.username} are friends`) })}
+                onClick={() =>
+                  mutate(
+                    { id: f.id, accept: true },
+                    {
+                      onSuccess: () => {
+                        playSound('friend')
+                        toast.success(`You and @${f.username} are friends`)
+                      },
+                    },
+                  )
+                }
                 className={cn(button, 'h-9 bg-primary text-primary-foreground')}
               >
                 Accept
@@ -414,6 +428,9 @@ export default function FriendsPage() {
   const { data: friends, isLoading } = useFriends()
   const [open, setOpen] = useState<Friend | null>(null)
   const [duel, setDuel] = useState<Friend | null>(null)
+  // The page stays mounted when another opens on top, so the tune follows the address too.
+  const here = useLocation().pathname === '/pet/friends'
+  useEffect(() => (duel && here ? requestTune('pvp') : undefined), [duel, here])
 
   // Your own pet in the list, so you can see where you stand.
   const me = state
@@ -462,6 +479,7 @@ export default function FriendsPage() {
         f={open}
         onClose={() => setOpen(null)}
         onBattle={(f) => {
+          playSound('versus')
           setOpen(null)
           setDuel(f)
         }}
