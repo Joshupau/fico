@@ -48,8 +48,11 @@ import TogetherPage from '@/ionic-pages/TogetherPage';
 import LiveBattlePage from '@/ionic-pages/LiveBattlePage';
 import TeamBattlePage from '@/ionic-pages/TeamBattlePage';
 import RaidsPage from '@/ionic-pages/RaidsPage';
+import DenPage from '@/ionic-pages/DenPage';
+import WorldBossPage from '@/ionic-pages/WorldBossPage';
 import FriendChatPage from '@/ionic-pages/FriendChatPage';
 import RanksPage from '@/ionic-pages/RanksPage';
+import TowerPage from '@/ionic-pages/TowerPage';
 import TalentsPage from '@/ionic-pages/TalentsPage';
 import { ChallengeListener } from '@/components/pet/challenge-listener';
 import { rememberReferral } from '@/utils/referral';
@@ -112,8 +115,11 @@ const GuardedTogether = withAuth(TogetherPage);
 const GuardedLiveBattle = withAuth(LiveBattlePage);
 const GuardedTeamBattle = withAuth(TeamBattlePage);
 const GuardedRaids = withAuth(RaidsPage);
+const GuardedDen = withAuth(DenPage);
+const GuardedWorldBoss = withAuth(WorldBossPage);
 const GuardedFriendChat = withAuth(FriendChatPage);
 const GuardedRanks = withAuth(RanksPage);
+const GuardedTower = withAuth(TowerPage);
 const GuardedTalents = withAuth(TalentsPage);
 
 setupIonicReact({
@@ -203,8 +209,11 @@ function AppShellInner() {
           <Route exact path="/pet/live" component={GuardedLiveBattle} />
           <Route exact path="/pet/team" component={GuardedTeamBattle} />
           <Route exact path="/pet/raids" component={GuardedRaids} />
+          <Route exact path="/pet/den" component={GuardedDen} />
+          <Route exact path="/pet/world-boss" component={GuardedWorldBoss} />
           <Route exact path="/pet/chat" component={GuardedFriendChat} />
           <Route exact path="/pet/ranks" component={GuardedRanks} />
+          <Route exact path="/pet/tower" component={GuardedTower} />
           <Route exact path="/talents" component={GuardedTalents} />
           <Route exact path="/">
             {!isAuthLoading && <Redirect to={isAuthenticated ? '/dashboard' : '/signin'} />}
@@ -213,7 +222,7 @@ function AppShellInner() {
       </div>
       <UpdateBar />
       {/* The chat button would sit on the cards during a battle, and on the map's buttons. */}
-      {!fullScreen && !['/pet/battle', '/pet/world', '/pet/live', '/pet/team'].includes(location.pathname) && <FloatingAgent />}
+      {!fullScreen && !['/pet/battle', '/pet/world', '/pet/live', '/pet/team', '/pet/tower'].includes(location.pathname) && <FloatingAgent />}
       {isAuthenticated && !onCallback && <AppBadge />}
       {isAuthenticated && !onCallback && <ChallengeListener />}
     </div>

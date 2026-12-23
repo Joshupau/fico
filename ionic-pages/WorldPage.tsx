@@ -5,6 +5,7 @@
 
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { IonContent, IonPage } from '@ionic/react'
+import { format } from 'date-fns'
 import toast from 'react-hot-toast'
 import { Link, useHistory, useLocation } from 'react-router-dom'
 import { BattleScreen } from '@/components/pet/battle-screen'
@@ -15,7 +16,7 @@ import { BridgeSprite, EnvelopeSprite, NestSprite } from '@/components/pet/pixel
 import { SayBubble, WorldPlayers } from '@/components/pet/world-players'
 import { SoundButtons } from '@/components/pet/sound-buttons'
 import { TextBox } from '@/components/pet/text-box'
-import { CampSprite, GroundLayer, HouseSprite, SignSprite, isHouse } from '@/components/pet/world-art'
+import { CampSprite, DenSprite, GateSprite, GroundLayer, HouseSprite, LairSprite, SignSprite, TowerSprite, isHouse } from '@/components/pet/world-art'
 import { usePetGame } from '@/hooks/use-pet-game'
 import { useLiveWorld, type Other } from '@/hooks/use-live-world'
 import { useOneMapDevice } from '@/hooks/use-one-map-device'
@@ -28,16 +29,29 @@ import { useBattleHand } from '@/store/battle-store'
 import { useWorldStore } from '@/store/world-store'
 import { monsterById, monsterState, validHand } from '@/utils/battle'
 import { bossById, bossState } from '@/utils/bosses'
+import { dailyFoe, dailyState, dailyTalk, type DailyState } from '@/utils/daily-foe'
 import { LANDS } from '@/utils/page-scenes'
 import { nestStage } from '@/utils/pet-scene'
 import type { PetState } from '@/utils/pet'
-import { MAP_H, MAP_W, PLACES, THINGS, facing, isOpen, landInfo, pathTo, step, talk, tileAt, validSpot, wildFoe, type Dir, type PlaceId, type Spot, type Thing, type WorldFacts } from '@/utils/world'
+import { seasonFor } from '@/utils/seasons'
+import { MAP_H, MAP_W, PLACES, SEASON_START, THINGS, facing, isOpen, landInfo, pathTo, step, talk, tileAt, validSpot, wildFoe, type Dir, type PlaceId, type Spot, type Thing, type WorldFacts } from '@/utils/world'
+import { Follower } from '@/components/pet/sub-pet-art'
 
 /** Size of a tile on screen, and how long one step takes. */
 const TILE = 48
 const STEP_MS = 170
 const TURN: Record<Dir, number> = { down: 0, right: -Math.PI / 2, left: Math.PI / 2, up: Math.PI }
 const KEYS: Record<string, Dir> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right' }
+
+/** Game pages that used to sit on Manage. The map is now their one way in. */
+const PET_PAGES = [
+  { name: 'Pet', href: '/pet', line: 'Level up, dress up and see your trophies.' },
+  { name: 'Battle', href: '/pet/battle', line: 'Collect cards and beat the money monsters.' },
+  { name: 'Trail', href: '/pet/milestones', line: 'Every level, the clothes on the way, and your streak.' },
+  { name: 'Friends', href: '/pet/friends', line: 'See friends\u2019 pets, and invite one for a Friendship scarf.' },
+  { name: 'Most active', href: '/pet/ranks', line: 'Who used Fico on the most days. No money shown.' },
+  { name: 'With friends', href: '/together', line: 'Save together, or plan and split a trip.' },
+]
 
 export default function WorldPage() {
   const game = usePetGame()
@@ -75,7 +89,8 @@ function World({ state }: { state: PetState }) {
   const setOnline = useWorldStore((s) => s.setOnline)
   const [asking, setAsking] = useState(online === null)
   const [saying, setSaying] = useState(false)
-  const live = useLiveWorld({ on: here && online === true, spot, stepMs: STEP_MS, handedOff: taken })
+  // The season land is walked alone for now: the shared Map only has rooms for the four lands.
+  const live = useLiveWorld({ on: here && online === true && spot.land !== 'season', spot, stepMs: STEP_MS, handedOff: taken })
   const savedHand = useBattleHand((s) => s.hand)
   const [joining, setJoining] = useState(false)
 
@@ -167,13 +182,24 @@ function World({ state }: { state: PetState }) {
   }, [])
 
   const thing = facing(spot)
-  const says = thing ? talk(thing, facts, state.beaten, state.earned, state.bosses) : null
+  const daily = dailyFoe(format(new Date(), 'yyyy-MM-dd'), state.level)
+  const dailyNow = dailyState(state.dayCounted, state.dailyToday)
+  const says: ReturnType<typeof talk> | null = thing?.kind === 'daily' ? dailyTalk(daily, dailyNow) : thing ? talk(thing, facts, state.beaten, state.earned, state.bosses) : null
   const act = () => {
     if (!says?.action || taken) return
+    if (says.action.travel) {
+      held.current = null
+      route.current = []
+      at.current = SEASON_START
+      setSpot(SEASON_START)
+      setNotice(null)
+      playSound('travel')
+      return
+    }
     playSound('open')
     history.push(says.action.href ?? (says.action.boss ? `/pet/battle?boss=${says.action.boss}` : `/pet/battle?fight=${says.action.fight}`))
   }
-  const together = online && live.status === 'on' && thing?.kind === 'boss' ? thing.id : null
+  const together = online && live.status === 'on' && thing?.kind === 'boss' && thing.land !== 'season' ? thing.id : null
   const waiting = live.parties.find((p) => p.boss === together)?.count ?? 0
   const fightTogether = () => {
     if (!together || joining) return
@@ -351,7 +377,18 @@ function World({ state }: { state: PetState }) {
       {list && (
         <section aria-label="Places and lands" className="absolute inset-x-0 bottom-0 top-14 z-10 overflow-y-auto overscroll-contain border-2 border-(--ink) bg-background p-3">
           <SoundButtons className="mb-3 sm:hidden" />
-          <h2 className="px-1 font-heading text-lg text-foreground">Places</h2>
+          <h2 className="px-1 font-heading text-lg text-foreground">Your pet</h2>
+          <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+            {PET_PAGES.map((p) => (
+              <li key={p.href}>
+                <Link to={p.href} className="flex min-h-14 flex-col justify-center border border-border bg-card px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary rounded-2xl">
+                  <span className="text-sm font-semibold text-foreground">{p.name}</span>
+                  <span className="text-xs text-muted-foreground">{p.line}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <h2 className="mt-6 px-1 font-heading text-lg text-foreground">Places</h2>
           <ul className="mt-2 grid gap-2 sm:grid-cols-2">
             {(Object.keys(PLACES) as PlaceId[]).map((id) => (
               <li key={id}>
@@ -372,6 +409,10 @@ function World({ state }: { state: PetState }) {
                 <span className="text-xs text-muted-foreground">{l.id === spot.land ? `${name} is here` : isOpen(l.id, state.level) ? 'Open' : `Opens at level ${l.from}`}</span>
               </li>
             ))}
+            <li className="border border-border bg-card px-3 py-2 text-sm text-foreground rounded-2xl">
+              <span className="block font-semibold">{seasonFor().name}</span>
+              <span className="text-xs text-muted-foreground">{spot.land === 'season' ? `${name} is here` : 'This month, through the Season Gate'}</span>
+            </li>
           </ul>
         </section>
       )}
@@ -411,11 +452,12 @@ function Scene({ spot, state, facts, onTile, others, parties, mySay }: { spot: S
       {size && (
         <div className={slide} style={{ position: 'absolute', width: W, height: H, transform: `translate(${Math.round(cx)}px, ${Math.round(cy)}px)`, transitionDuration: `${STEP_MS}ms` }}>
           <GroundLayer land={spot.land} />
-          <Things land={spot.land} facts={facts} beaten={state.beaten} earned={state.earned} bosses={state.bosses} parties={parties} />
+          <Things land={spot.land} facts={facts} beaten={state.beaten} earned={state.earned} bosses={state.bosses} parties={parties} dailySprite={dailyFoe(format(new Date(), 'yyyy-MM-dd'), state.level).monster.sprite!} dailyNow={dailyState(state.dayCounted, state.dailyToday)} />
           <WorldPlayers others={others} tile={TILE} stepMs={STEP_MS} turn={TURN} />
           <div className={slide} style={{ position: 'absolute', zIndex: spot.y * 2 + 3, width: TILE, height: TILE, transform: `translate(${spot.x * TILE}px, ${spot.y * TILE}px)`, transitionDuration: `${STEP_MS}ms` }}>
             <div key={`${spot.x},${spot.y}`} className="world-hop absolute -left-2 bottom-0 h-20 w-16">
               <PixelPet piece={state.look} wear={state.drawn} spin={false} facing={TURN[spot.dir]} className="h-full w-full" />
+              <Follower wear={state.drawn} />
             </div>
             {mySay && (
               <span className="absolute bottom-16 left-1/2">
@@ -429,12 +471,12 @@ function Scene({ spot, state, facts, onTile, others, parties, mySay }: { spot: S
   )
 }
 
-const Things = memo(function Things({ land, facts, beaten, earned, bosses, parties }: { land: Spot['land']; facts: WorldFacts; beaten: string[]; earned: Set<string>; bosses: string[]; parties: Look['parties'] }) {
+const Things = memo(function Things({ land, facts, beaten, earned, bosses, parties, dailySprite, dailyNow }: { land: Spot['land']; facts: WorldFacts; beaten: string[]; earned: Set<string>; bosses: string[]; parties: Look['parties']; dailySprite: string; dailyNow: DailyState }) {
   return (
     <>
       {THINGS.filter((t) => t.land === land).map((t) => (
         <div key={t.id} className="absolute flex items-end justify-center" style={{ left: t.x * TILE, top: t.y * TILE, width: t.w * TILE, height: t.h * TILE, zIndex: (t.y + t.h - 1) * 2 + 2 }}>
-          <ThingArt t={t} facts={facts} beaten={beaten} earned={earned} bosses={bosses} />
+          <ThingArt t={t} facts={facts} beaten={beaten} earned={earned} bosses={bosses} daily={{ sprite: dailySprite, state: dailyNow }} />
           {t.kind === 'boss' && parties.some((p) => p.boss === t.id) && (
             <span className="absolute left-1/2 top-full z-10 -translate-x-1/2 whitespace-nowrap border-2 border-[#0B1020] bg-[#F0A630] px-1.5 text-[11px] font-bold leading-4 text-[#0B1020]">Party {parties.find((p) => p.boss === t.id)!.count}/4</span>
           )}
@@ -444,7 +486,19 @@ const Things = memo(function Things({ land, facts, beaten, earned, bosses, parti
   )
 })
 
-function ThingArt({ t, facts, beaten, earned, bosses }: { t: Thing; facts: WorldFacts; beaten: string[]; earned: Set<string>; bosses: string[] }): ReactNode {
+/** Today's monster of the day: which look it wears and whether it is awake. */
+type DailyLook = { sprite: string; state: DailyState }
+
+function ThingArt({ t, facts, beaten, earned, bosses, daily }: { t: Thing; facts: WorldFacts; beaten: string[]; earned: Set<string>; bosses: string[]; daily: DailyLook }): ReactNode {
+  if (t.kind === 'daily')
+    return (
+      <span className="relative flex flex-col items-center">
+        {daily.state === 'awake' && <span className="game-bob absolute -top-7 z-10 border-2 border-(--ink) bg-[#F0A630] px-1.5 font-heading text-base leading-tight text-[#0B1020]">{'\u2605'}</span>}
+        {daily.state === 'asleep' && <span className="absolute -top-6 right-0 z-10 font-heading text-base leading-tight text-white [text-shadow:1px_1px_0_#0B1020]">z z</span>}
+        {daily.state === 'done' && <span className="absolute -top-6 z-10 border-2 border-(--ink) bg-white px-1 font-heading text-sm leading-tight text-success">{'\u2713'}</span>}
+        <MonsterSprite id={daily.sprite} label="Monster of the day" className={cn('h-16 w-auto max-w-none', daily.state === 'awake' ? 'drop-shadow-[0_0_5px_#F0A630]' : 'opacity-70')} />
+      </span>
+    )
   if (t.kind === 'boss') {
     const s = bossState(bossById(t.id)!, beaten, new Set(bosses.map((id) => `boss:${id}`)))
     return (
@@ -456,6 +510,7 @@ function ThingArt({ t, facts, beaten, earned, bosses }: { t: Thing; facts: World
     )
   }
   if (t.kind === 'sign') return <SignSprite className="h-11 w-auto" />
+  if (t.kind === 'gate') return <GateSprite className="-mb-1 h-16 w-auto max-w-none" />
   if (t.kind === 'trophy')
     return (
       <span className="flex flex-col items-center">
@@ -474,6 +529,9 @@ function ThingArt({ t, facts, beaten, earned, bosses }: { t: Thing; facts: World
   }
   const id = t.id as PlaceId
   if (id === 'camp') return <CampSprite className="h-24 w-auto" />
+  if (id === 'den') return <DenSprite className="h-24 w-auto" />
+  if (id === 'lair') return <LairSprite className="h-24 w-auto" />
+  if (id === 'tower') return <TowerSprite className="-mb-1 h-36 w-auto max-w-none" />
   if (isHouse(id))
     return (
       <span className="relative">

@@ -44,6 +44,11 @@ export const XP_PER_WIN_DAY = 10
 export const XP_PER_CHEST = 15
 /** A boss beaten for the first time (utils/bosses.ts). */
 export const XP_PER_BOSS = 40
+/** First win over the monster of the day (utils/daily-foe.ts), once a day, on a counted day only. */
+export const XP_PER_DAILY = 20
+/** The weekly world boss (utils/world-boss.ts): a week helped, and more when it fell. Paid on its Sunday. */
+export const XP_PER_WORLD_WEEK = 20
+export const XP_PER_WORLD_WIN = 20
 export const NAME_MAX = 14
 
 export const lookFor = (level: number): Look => (level >= 9 ? 'peacock' : level >= 6 ? 'young' : level >= 3 ? 'chick' : 'egg')
@@ -62,6 +67,8 @@ export interface Clothing {
   level?: number
   ach?: AchievementId
   trophy?: TrophyId
+  /** A season boss (utils/seasons.ts) gives it with its first win, and the month it is fought in. */
+  season?: { boss: string; month: string }
 }
 
 /** Every piece, and what unlocks it. Two pieces per level from 2 to 8. Ids match pixel-fico's dress(). */
@@ -96,6 +103,19 @@ export const CLOTHES: Clothing[] = [
   { id: 'wings', name: 'Angel wings', em: '😇', slot: 'back', trophy: 'shield' },
   { id: 'gown', name: 'Ball gown', em: '💃', slot: 'body', trophy: 'peacock' },
   { id: 'friendscarf', name: 'Friendship scarf', em: '🤝', slot: 'neck', ach: 'invite' },
+  // One per monthly season, from that season's boss.
+  { id: 'sparkles', name: 'Sparkle specs', em: '🎆', slot: 'face', season: { boss: 'wraith', month: 'January' } },
+  { id: 'locket', name: 'Heart locket', em: '💝', slot: 'neck', season: { boss: 'cupid', month: 'February' } },
+  { id: 'blossompin', name: 'Blossom pin', em: '💮', slot: 'head', season: { boss: 'bloom', month: 'March' } },
+  { id: 'strawhat', name: 'Straw hat', em: '👒', slot: 'head', season: { boss: 'gull', month: 'April' } },
+  { id: 'banderitas', name: 'Fiesta flags', em: '🎏', slot: 'neck', season: { boss: 'pinata', month: 'May' } },
+  { id: 'froghood', name: 'Frog hood', em: '🐸', slot: 'head', season: { boss: 'kraken', month: 'June' } },
+  { id: 'kite', name: 'Kite', em: '🪁', slot: 'back', season: { boss: 'gale', month: 'July' } },
+  { id: 'visor', name: 'Arcade visor', em: '🥽', slot: 'face', season: { boss: 'gremlin', month: 'August' } },
+  { id: 'parol', name: 'Star lantern', em: '⭐', slot: 'back', season: { boss: 'elf', month: 'September' } },
+  { id: 'batwings', name: 'Bat wings', em: '🦇', slot: 'back', season: { boss: 'ghost', month: 'October' } },
+  { id: 'leafcrown', name: 'Leaf crown', em: '🍂', slot: 'head', season: { boss: 'fox', month: 'November' } },
+  { id: 'antlers', name: 'Reindeer antlers', em: '🦌', slot: 'head', season: { boss: 'yeti', month: 'December' } },
 ]
 
 /** Pet colors, all free. A choice is kept in `wearing` as "color:rose"; blue is the default and is not stored. */
@@ -115,6 +135,7 @@ export const PET_COLORS = [
   { id: 'onyx', name: 'Onyx', body: '#2A2533', accent: '#E04B5A', from: 'boss:colossus' },
   { id: 'aurora', name: 'Aurora', body: '#2BB3A0', accent: '#C78BFF', from: 'loot:aurora' },
   { id: 'sunset', name: 'Sunset', body: '#F0703C', accent: '#FFD36B', from: 'loot:sunset' },
+  { id: 'starlight', name: 'Starlight', body: '#22205C', accent: '#FFE27A', from: 'loot:starlight' },
 ] as const
 export type PetColor = (typeof PET_COLORS)[number]['id']
 
@@ -127,15 +148,19 @@ export const ownsColor = (id: string, earned: Record<string, string>) => {
 export const colorLock = (id: string): string | null => {
   const c = PET_COLORS.find((x) => x.id === id)
   if (!c || !('from' in c)) return null
-  return c.from.startsWith('boss:') ? 'Beat a boss' : 'Win a raid'
+  return c.from.startsWith('boss:') ? 'Beat a boss' : c.id === 'starlight' ? 'Beat a world boss' : 'Win a raid'
 }
 
 export const colorOf = (wearing: string[]): PetColor => PET_COLORS.find((c) => wearing.includes(`color:${c.id}`))?.id ?? 'blue'
-/** The `wearing` list to save for these clothes in this color. */
-export const outfit = (clothes: string[], color: PetColor): string[] => [
-  ...clothes.filter((id) => !id.startsWith('color:')),
+/** The `wearing` list to save for these clothes in this color, keeping the sub pet that follows (utils/sub-pets.ts). */
+export const outfit = (clothes: string[], color: PetColor, buddy: string | null = null): string[] => [
+  ...clothes.filter((id) => !id.startsWith('color:') && !id.startsWith('buddy:')),
   ...(color === 'blue' ? [] : [`color:${color}`]),
+  ...(buddy ? [buddy] : []),
 ]
+/** The `buddy:` entry in `wearing` when that sub pet is still owned (`sub:<id>` in earned), else null. */
+const ownedBuddy = (wearing: string[], earned: Record<string, string>) =>
+  wearing.find((w) => w.startsWith('buddy:') && `sub:${w.slice(6)}` in earned) ?? null
 
 export type AchievementId = 'named' | 'dressed' | 'firstlog' | 'budget' | 'bill' | 'ask' | 'under' | 's3' | 's7' | 's14' | 's30' | 'd10' | 'd25' | 'd50' | 'd100' | 'friend' | 'invite'
 
@@ -347,7 +372,7 @@ export const levelFor = (xp: number) => LEVELS.filter((t) => xp >= t).length
 export function satisfied(pet: Pick<PetRow, 'name' | 'wearing'>, facts: PetFacts, best: number, today: string): Set<string> {
   const out = new Set<string>()
   if (pet.name.trim()) out.add('named')
-  if (pet.wearing.some((id) => !id.startsWith('color:'))) out.add('dressed')
+  if (pet.wearing.some((id) => !id.startsWith('color:') && !id.startsWith('buddy:'))) out.add('dressed')
   if (facts.loggedDays.length > 0) out.add('firstlog')
   if (facts.hasBudget) out.add('budget')
   if (facts.hasBillReminder) out.add('bill')
@@ -392,7 +417,9 @@ export interface PetState {
   /** Clothes only. */
   wearing: string[]
   color: PetColor
-  /** What to draw: the clothes and the color. Pass this to PixelPet's `wear`. */
+  /** The sub pet that follows, as its `buddy:` entry (utils/sub-pets.ts buddyOf reads it), or null. */
+  buddy: string | null
+  /** What to draw: the clothes, the color and the follower. Pass this to PixelPet's `wear`. */
   drawn: string[]
   /** Ids of the monsters beaten so far (utils/battle.ts). */
   beaten: string[]
@@ -406,6 +433,10 @@ export interface PetState {
   wonToday: boolean
   /** Today's quest chest is open. */
   chestToday: boolean
+  /** Today's monster of the day is beaten (utils/daily-foe.ts). */
+  dailyToday: boolean
+  /** Monster of the day wins on counted days, all time. */
+  dailyWins: number
   trophyCount: number
   achievementCount: number
   /** Talent tree points (utils/talents.ts). */
@@ -427,6 +458,8 @@ export function evaluate(pet: PetRow, facts: PetFacts, today: string): PetState 
   const { streak, best } = streaks([...facts.loggedDays, ...facts.activeDays], today, [...noSpend, ...shielded])
   const now = satisfied(pet, facts, best, today)
   const earned = new Set<string>([...Object.keys(pet.earned).filter((k) => TROPHY_IDS.has(k) || ACH_BY_ID.has(k)), ...now])
+  // Season outfits are owned through the season boss's first win.
+  const withBosses = new Set([...earned, ...Object.keys(pet.earned).filter((k) => k.startsWith('boss:'))])
   const fresh = [...now].filter((k) => !(k in pet.earned))
   const days = new Set(facts.loggedDays).size
   const real = new Set([...facts.loggedDays, ...noSpend])
@@ -436,11 +469,16 @@ export function evaluate(pet: PetRow, facts: PetFacts, today: string): PetState 
   xp += beaten.length * XP_PER_MONSTER
   const bosses = Object.keys(pet.earned).filter((k) => k.startsWith('boss:')).map((k) => k.slice(5))
   xp += bosses.length * XP_PER_BOSS
+  for (const k of Object.keys(pet.earned)) if (/^world:\d{4}-\d\d-\d\d$/.test(k)) xp += XP_PER_WORLD_WEEK
+  for (const k of Object.keys(pet.earned)) if (/^worldwin:\d{4}-\d\d-\d\d$/.test(k)) xp += XP_PER_WORLD_WIN
   for (const k of Object.keys(pet.earned)) {
     const [, what, day] = /^(win|quest):(\d{4}-\d\d-\d\d)$/.exec(k) ?? []
     // Won first and logged later the same day still counts, because this looks again every time.
     if (day && (real.has(day) || day < OLD_RULES_UNTIL)) xp += what === 'win' ? XP_PER_WIN_DAY : XP_PER_CHEST + chestBonus(pet.earned, day)
   }
+  // The monster of the day pays only on a day that really counted, so a faked or empty day earns nothing.
+  const dailyWins = Object.keys(pet.earned).filter((k) => /^daily:\d{4}-\d\d-\d\d$/.test(k) && real.has(k.slice(6)))
+  xp += dailyWins.length * XP_PER_DAILY
   let trophyCount = 0
   let achievementCount = 0
   for (const k of earned) {
@@ -457,9 +495,10 @@ export function evaluate(pet: PetRow, facts: PetFacts, today: string): PetState 
   const lo = LEVELS[level - 1]
   const hi = isMax ? lo : LEVELS[level]
   // Only pieces still owned (a removed piece id from an older version is dropped).
-  const wearing = pet.wearing.filter((id) => CLOTHES.some((c) => c.id === id && owns(c, level, earned)))
+  const wearing = pet.wearing.filter((id) => CLOTHES.some((c) => c.id === id && owns(c, level, withBosses)))
   const worn = colorOf(pet.wearing)
   const color = ownsColor(worn, pet.earned) ? worn : 'blue'
+  const buddy = ownedBuddy(pet.wearing, pet.earned)
   return {
     name: pet.name.trim(),
     xp,
@@ -474,17 +513,20 @@ export function evaluate(pet: PetRow, facts: PetFacts, today: string): PetState 
     days,
     dayCounted: real.has(today),
     noSpend,
-    earned,
+    earned: withBosses,
     fresh,
     wearing,
     color,
-    drawn: outfit(wearing, color),
+    buddy,
+    drawn: outfit(wearing, color, buddy),
     beaten,
     bosses,
     colors: PET_COLORS.filter((c) => ownsColor(c.id, pet.earned)).map((c) => c.id),
     loot: Object.keys(pet.earned).filter((k) => k.startsWith('loot:')).map((k) => k.slice(5)),
     wonToday: `win:${today}` in pet.earned,
     chestToday: `quest:${today}` in pet.earned,
+    dailyToday: `daily:${today}` in pet.earned,
+    dailyWins: dailyWins.length,
     trophyCount,
     achievementCount,
     talent: talentPoints(pet.earned, real),
@@ -506,10 +548,11 @@ export function feed(state: Pick<PetState, 'pct' | 'levelSpan' | 'isMax'>, logge
 }
 
 export const owns = (c: Clothing, level: number, earned: Set<string>) =>
-  !!(c.start || (c.level && level >= c.level) || (c.ach && earned.has(c.ach)) || (c.trophy && earned.has(c.trophy)))
+  !!(c.start || (c.level && level >= c.level) || (c.ach && earned.has(c.ach)) || (c.trophy && earned.has(c.trophy)) || (c.season && earned.has(`boss:${c.season.boss}`)))
 
 export function lockText(c: Clothing): string {
   if (c.level) return `Level ${c.level}`
+  if (c.season) return `${c.season.month} boss`
   if (c.ach) {
     const a = ACH_BY_ID.get(c.ach)!
     return a.short ?? a.name

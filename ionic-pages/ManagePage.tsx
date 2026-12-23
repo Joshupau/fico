@@ -25,32 +25,22 @@ interface ManageGroup {
   items: ManageItem[]
 }
 
+// Only the everyday money tools live here. Game pages (pet, battle, trail, friends, ranks)
+// and the extras already on the map (wishlist, plans with friends) are reached from the Map.
 const MANAGE_GROUPS: ManageGroup[] = [
-  // The pet is the heart of the gamified build, so it leads the list instead of closing it.
   {
-    title: 'Your pet',
-    items: [
-      { label: 'Pet', href: '/pet', icon: 'egg', description: 'Level up, dress up and see your trophies', tone: 'bg-gold/15 text-gold' },
-      { label: 'Talent tree', href: '/talents', icon: 'orb', description: 'Spend the points your daily quests earn on tracker perks', tone: 'bg-gold/15 text-gold' },
-      { label: 'Map', href: '/pet/world', icon: 'signpost', description: 'Walk your pet through four lands', tone: 'bg-primary/10 text-primary' },
-      { label: 'Battle', href: '/pet/battle', icon: 'shield', description: 'Collect cards and beat the money monsters', tone: 'bg-destructive/15 text-destructive' },
-      { label: 'Trail', href: '/pet/milestones', icon: 'map', description: 'Every level, the clothes on the way, and your streak', tone: 'bg-success/15 text-success' },
-      { label: 'Friends', href: '/pet/friends', icon: 'gift', description: 'See friends\u2019 pets, and invite one for a Friendship scarf', tone: 'bg-accent/15 text-accent' },
-      { label: 'Most active', href: '/pet/ranks', icon: 'crown', description: 'Who used Fico on the most days. No money shown', tone: 'bg-gold/15 text-gold' },
-    ],
+    title: 'Play',
+    items: [{ label: 'Map', href: '/pet/world', icon: 'signpost', description: 'Your pet, battles, friends and every place', tone: 'bg-primary/10 text-primary' }],
   },
   {
     title: 'Plan',
     items: [
       { label: 'Budgets', href: '/budgets', icon: 'sack', description: 'Spending limits', tone: 'bg-primary/10 text-primary' },
-      { label: 'Goals', href: '/goals', icon: 'nest', description: 'Save toward a target', tone: 'bg-success/15 text-success' },
-      { label: 'With friends', href: '/together', icon: 'bridge', description: 'Save together, or plan and split a trip', tone: 'bg-accent/15 text-accent' },
       { label: 'Bills', href: '/bills', icon: 'envelope', description: 'What is due and when', tone: 'bg-warning/15 text-warning' },
+      { label: 'Goals', href: '/goals', icon: 'nest', description: 'Save toward a target', tone: 'bg-success/15 text-success' },
       { label: 'Planned', href: '/planned', icon: 'calendar', description: 'One-offs you expect', tone: 'bg-accent/15 text-accent' },
-      { label: 'Wishlist', href: '/wishlist', icon: 'gift', description: 'Things you want to buy', tone: 'bg-primary/10 text-primary' },
       { label: 'Debts & loans', href: '/debts', icon: 'bridge', description: 'Borrowed and lent', tone: 'bg-destructive/10 text-destructive' },
       { label: 'Investments', href: '/investments', icon: 'plant', description: 'How your money grows', tone: 'bg-success/15 text-success' },
-      { label: 'Pay & taxes', href: '/pay', icon: 'scroll', description: '13th month, take-home, leave, freelancer tax', tone: 'bg-warning/15 text-warning' },
     ],
   },
   {
@@ -58,6 +48,7 @@ const MANAGE_GROUPS: ManageGroup[] = [
     items: [
       { label: 'Insights', href: '/statistics', icon: 'chart', description: 'Spending, money, bills and debts', tone: 'bg-accent/15 text-accent' },
       { label: 'Forecast', href: '/forecast', icon: 'orb', description: 'Future cash and past balances', tone: 'bg-primary/10 text-primary' },
+      { label: 'Pay & taxes', href: '/pay', icon: 'scroll', description: '13th month, take-home, leave, freelancer tax', tone: 'bg-warning/15 text-warning' },
     ],
   },
   {
@@ -65,13 +56,14 @@ const MANAGE_GROUPS: ManageGroup[] = [
     items: [
       { label: 'Categories', href: '/categories', icon: 'tag', description: 'Organize your spending', tone: 'bg-secondary text-foreground' },
       { label: 'Rules', href: '/rules', icon: 'wand', description: 'Sort transactions automatically', tone: 'bg-primary/10 text-primary' },
+      { label: 'Talent tree', href: '/talents', icon: 'orb', description: 'Tracker perks from your daily quests', tone: 'bg-gold/15 text-gold' },
       { label: 'Settings', href: '/settings', icon: 'gear', description: 'Currency, privacy and look', tone: 'bg-secondary text-foreground' },
     ],
   },
 ]
 
 /** The menu cursor stays on the last place opened, like the old handheld menus. */
-let lastOpened = '/pet'
+let lastOpened = '/budgets'
 
 export default function ManagePage() {
   const [cursor, setCursor] = useState(lastOpened)

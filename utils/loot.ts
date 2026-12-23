@@ -7,19 +7,35 @@
 // day. Boss colors are owned through `boss:<id>` (the first win), raid loot is picked by the server.
 
 import { BOSSES } from './bosses'
+import { SEASONS } from './seasons'
 
 export type LootKind = 'keepsake' | 'color'
-export type Rarity = 'common' | 'rare' | 'boss' | 'raid'
+export type Rarity = 'common' | 'rare' | 'boss' | 'raid' | 'world'
 
 export interface Loot {
   id: string
   name: string
   kind: LootKind
   rarity: Rarity
-  /** Where it comes from: a monster or boss id, or 'raid'. */
+  /** Where it comes from: a monster or boss id, 'raid', or 'world' (the weekly world boss). */
   from: string
   /** One line for the Bag. */
   about: string
+}
+
+const SEASON_KEEPSAKE: Record<string, string> = {
+  wraith: 'Spent Sparkler',
+  cupid: 'Blunt Arrow',
+  bloom: 'Pressed Petal',
+  gull: 'Lost Ticket',
+  pinata: 'Pi\u00f1ata Ribbon',
+  kraken: 'Soggy Menu',
+  gale: 'Empty Capsule',
+  gremlin: 'Old Charger',
+  elf: 'Early Tinsel',
+  ghost: 'Ghost Receipt',
+  fox: 'Used Voucher',
+  yeti: 'Gift List',
 }
 
 export const LOOT: Loot[] = [
@@ -36,8 +52,15 @@ export const LOOT: Loot[] = [
   { id: 'fang', name: 'Leech Fang', kind: 'keepsake', rarity: 'boss', from: 'leech', about: 'It can\u2019t sip from payday anymore.' },
   { id: 'tablet', name: 'Stone Tablet', kind: 'keepsake', rarity: 'boss', from: 'colossus', about: '"Pay today, or wait." Carved deep.' },
   ...BOSSES.map((b): Loot => ({ id: `crest-${b.id}`, name: `${b.name.split(' ').at(-1)} Crest`, kind: 'keepsake', rarity: 'raid', from: 'raid', about: `Beaten with friends in a raid on the ${b.name}.` })),
+  // One keepsake per season boss, from its rematches.
+  ...SEASONS.map((s): Loot => ({ id: `season-${s.boss.id}`, name: SEASON_KEEPSAKE[s.boss.id], kind: 'keepsake', rarity: 'boss', from: s.boss.id, about: `From ${s.name}. ${s.boss.friendLine}` })),
   { id: 'aurora', name: 'Aurora color', kind: 'color', rarity: 'raid', from: 'raid', about: 'A pet color only raids give.' },
   { id: 'sunset', name: 'Sunset color', kind: 'color', rarity: 'raid', from: 'raid', about: 'A pet color only raids give.' },
+  // The weekly world boss (utils/world-boss.ts): for everyone who helped in a week it fell, on Sunday.
+  { id: 'gear', name: 'Titan Gear', kind: 'keepsake', rarity: 'world', from: 'world', about: 'Every little price rise, caught by everyone at once.' },
+  { id: 'hydra-tooth', name: 'Hydra Tooth', kind: 'keepsake', rarity: 'world', from: 'world', about: 'One head left. It only says "maybe tomorrow".' },
+  { id: 'ink', name: 'Kraken Ink', kind: 'keepsake', rarity: 'world', from: 'world', about: 'It wrote "minimum" once. Now it writes "paid".' },
+  { id: 'starlight', name: 'Starlight color', kind: 'color', rarity: 'world', from: 'world', about: 'A pet color only the world boss gives.' },
 ]
 export const lootById = (id: string) => LOOT.find((l) => l.id === id)
 export const RAID_COLORS = ['aurora', 'sunset'] as const
@@ -71,7 +94,7 @@ export function rollDrop(foe: string, today: string, earned: Record<string, stri
   const left = LOOT.filter((l) => l.from === foe && !ownsLoot(l.id, earned))
   if (!left.length) return { found: null, patch: {}, why: 'all-found' }
   const r = roll(`${seed}:${mark}`)
-  const chance = BOSSES.some((b) => b.id === foe) ? DROP_CHANCE.boss : DROP_CHANCE.monster
+  const chance = BOSSES.some((b) => b.id === foe) || SEASONS.some((s) => s.boss.id === foe) ? DROP_CHANCE.boss : DROP_CHANCE.monster
   if (r >= chance) return { found: null, patch: { [mark]: today }, why: 'unlucky' }
   const found = left[Math.floor((r / chance) * left.length) % left.length]
   return { found, patch: { [mark]: today, [`loot:${found.id}`]: today } }

@@ -19,7 +19,9 @@ import { saveFightWin } from '@/queries/user/pet/fight-win'
 import { useBattleHand } from '@/store/battle-store'
 import { FED_BONUS, MONSTERS, monsterById, monsterState, petMaxHp, validHand } from '@/utils/battle'
 import { BOSSES, bossById, bossState } from '@/utils/bosses'
-import { XP_PER_BOSS } from '@/utils/pet'
+import { DAILY_ID, dailyFoe, dailyState } from '@/utils/daily-foe'
+import { XP_PER_BOSS, XP_PER_DAILY } from '@/utils/pet'
+import { inSeason, seasonOfBoss } from '@/utils/seasons'
 import type { PetState } from '@/utils/pet'
 import { skyFor } from '@/utils/pet-scene'
 import { cn } from '@/lib/utils'
@@ -45,10 +47,15 @@ function Arena({ state, loggedToday }: { state: PetState; loggedToday: boolean }
   const [fight, setFight] = useState(0)
   const count = useRef(0)
   const top = useRef<HTMLDivElement>(null)
-  const monster = monsterById(picked ?? '') ?? bossById(picked ?? '') ?? nextUp
+  // Monster of the day: grown to this pet's level, with the day's twist. Only met on the Map.
+  const daily = dailyFoe(today(), state.level)
+  const dailyNow = dailyState(state.dayCounted, state.dailyToday)
+  const monster = picked === DAILY_ID ? daily.monster : (monsterById(picked ?? '') ?? bossById(picked ?? '') ?? nextUp)
   const boss = bossById(monster.id)
   const bossWoken = (id: string) => {
     const b = bossById(id)
+    // A season boss only comes out in its own month.
+    if (b && seasonOfBoss(b.id) && !inSeason(b.id)) return false
     return !!b && bossState(b, state.beaten, new Set(state.bosses.map((x) => `boss:${x}`))) !== 'asleep'
   }
   const name = state.name || 'Fico'
@@ -58,8 +65,8 @@ function Arena({ state, loggedToday }: { state: PetState; loggedToday: boolean }
   const { pathname, search } = useLocation()
   const here = pathname === '/pet/battle'
   const params = new URLSearchParams(search)
-  const met = here ? (monsterById(params.get('fight') ?? '') ?? bossById(params.get('boss') ?? '')) : undefined
-  const fromMap = !!met && (bossById(met.id) ? bossWoken(met.id) : monsterState(met.id, state.beaten) !== 'ahead')
+  const met = here ? (params.get('daily') ? daily.monster : (monsterById(params.get('fight') ?? '') ?? bossById(params.get('boss') ?? ''))) : undefined
+  const fromMap = !!met && (met.id === DAILY_ID ? dailyNow !== 'asleep' : bossById(met.id) ? bossWoken(met.id) : monsterState(met.id, state.beaten) !== 'ahead')
   const arrived = useRef('')
   useEffect(() => {
     if (!here) {
@@ -86,7 +93,7 @@ function Arena({ state, loggedToday }: { state: PetState; loggedToday: boolean }
   if (fight) {
     return (
       <div ref={top} className="scroll-mt-4">
-        <BattleView key={fight} monster={monster} hand={hand} state={state} loggedToday={loggedToday} onWin={() => saveFightWin(queryClient, state, monster.id)} onAgain={start} onLeave={leave} prizeXp={boss ? (state.bosses.includes(boss.id) ? 0 : XP_PER_BOSS) : undefined} />
+        <BattleView key={fight} monster={monster} hand={hand} state={state} loggedToday={loggedToday} onWin={() => saveFightWin(queryClient, state, monster.id)} onAgain={start} onLeave={leave} prizeXp={monster.id === DAILY_ID ? (state.dailyToday || !state.dayCounted ? 0 : XP_PER_DAILY) : boss ? (state.bosses.includes(boss.id) ? 0 : XP_PER_BOSS) : undefined} rules={monster.id === DAILY_ID ? daily.twist.rules : undefined} intro={monster.id === DAILY_ID ? `${monster.name} appears! ${daily.twist.name}: ${daily.twist.text}` : undefined} />
         <SoundButtons className="mt-3 justify-center" />
       </div>
     )
@@ -153,7 +160,7 @@ function Arena({ state, loggedToday }: { state: PetState; loggedToday: boolean }
       <div className="mt-7 flex items-baseline justify-between gap-3 px-1">
         <h2 className="font-heading text-lg font-semibold text-foreground">Bosses</h2>
         <span className="text-sm text-muted-foreground">
-          {state.bosses.length} of {BOSSES.length} beaten
+          {state.bosses.filter((id) => BOSSES.some((b) => b.id === id)).length} of {BOSSES.length} beaten
         </span>
       </div>
       <p className="mt-0.5 px-1 text-sm text-muted-foreground">Each land has one. It wakes up when the last monster of its land is beaten.</p>

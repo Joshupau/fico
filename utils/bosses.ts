@@ -10,9 +10,10 @@
 
 import { CARDS, HIT_PER_LEVEL, type Monster } from './battle'
 import type { Land } from './page-scenes'
+import { seasonBosses, type MapLand } from './seasons'
 
 export interface Boss extends Monster {
-  land: Land
+  land: MapLand
   /** The monster that has to be beaten first. */
   after: string
   /** Raid HP for each player who joins. */
@@ -87,7 +88,8 @@ export const BOSSES: Boss[] = [
     friendLine: 'If I can\u2019t pay it today, I wait. The stone is just a stone.',
   },
 ]
-export const bossById = (id: string) => BOSSES.find((b) => b.id === id)
+/** A land boss, or a season boss (utils/seasons.ts). */
+export const bossById = (id: string) => BOSSES.find((b) => b.id === id) ?? seasonBosses().find((b) => b.id === id)
 export const bossOf = (land: Land) => BOSSES.find((b) => b.land === land)!
 
 /** First win against a boss pays XP_PER_BOSS (kept in utils/pet.ts, which counts the XP). */

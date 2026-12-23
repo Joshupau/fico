@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { PHRASES, SEND_MS, leaveWorld, openWorld, type Look, type Player, type WorldLink, type WorldMessage } from '@/queries/user/world/live-world'
 import { STEP, pathTo, type Dir, type Spot } from '@/utils/world'
+import type { Land } from '@/utils/page-scenes'
 
 /** How often to say "still here" and read the room again. */
 const LOOK_MS = 20_000
@@ -115,7 +116,8 @@ export function useLiveWorld({ on, spot, stepMs, handedOff = false }: { on: bool
     }
     const tell = (type: 'at' | 'hi') => mine?.send({ type, k: mine.key, x: here.current.x, y: here.current.y, d: here.current.dir })
 
-    openWorld(land, hear, down)
+    // Off in the season land (WorldPage), so land is one of the four here.
+    openWorld(land as Land, hear, down)
       .then((l) => {
         if (stop) return l.close()
         mine = link.current = l

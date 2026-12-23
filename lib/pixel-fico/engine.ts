@@ -38,6 +38,7 @@ const SKINS = {
   onyx: [["#0D0B12", "#1B1822", "#2A2533", "#4A4358", "#7A7289"], ["#7A1622", "#B22D3B", "#E04B5A", "#F0848F", "#FBC2C8"], ["#070609", "#110F16", "#1B1822", "#332E3D", "#585165"]],
   aurora: [["#0B4C44", "#187F72", "#2BB3A0", "#62D6C4", "#A8F0E4"], ["#5A2C99", "#8C55D6", "#C78BFF", "#DEB8FF", "#F3E4FF"], ["#06332D", "#10594F", "#187F72", "#36A193", "#68C4B7"]],
   sunset: [["#7A2A0C", "#B44A1E", "#F0703C", "#F79B6E", "#FCC9AE"], ["#9A6A0E", "#D69A22", "#FFD36B", "#FFE6A6", "#FFF6DD"], ["#541C07", "#823412", "#B44A1E", "#D46C3F", "#EE9A73"]],
+  starlight: [["#0C0B2A", "#17154A", "#22205C", "#3E3B8A", "#7470C2"], ["#9A7A12", "#D6AE2E", "#FFE27A", "#FFF0B0", "#FFFBE6"], ["#07061C", "#0F0E36", "#17154A", "#2C2A6E", "#5452A0"]],
   storm: [["#2B3446", "#465166", "#66738C", "#8C9AB3", "#BAC6DA"], ["#8A6A0A", "#C79A12", "#FFD12E", "#FFE57E", "#FFF6CC"], ["#1C2332", "#313B4E", "#465166", "#64728A", "#8E9BB2"]],
 };
 const SKIN_AT = {};
@@ -120,9 +121,10 @@ function bake(vol) {
 // Clothes Fico can wear, in four slots (one item per slot in the app):
 // head: crown tophat beanie cap wizard flowers headphones santa party hairbow · face: glasses shades monocle hearts
 // neck: scarf friendscarf bowtie medal bandana pearls lei · body: sundress gown tutu sweater barong raincoat
-// back: cape backpack wings.  ?piece=chick&wear=tophat,shades,sundress
+// back: cape backpack wings. Seasons: sparkles visor (face) locket banderitas (neck) kite parol batwings (back)
+// antlers leafcrown blossompin strawhat froghood (head).  ?piece=chick&wear=tophat,shades,sundress
 const NO_WEAR = new Set();
-const HATS = ["tophat", "beanie", "cap", "wizard", "santa", "party"];          // these hide the crest or tuft
+const HATS = ["tophat", "beanie", "cap", "wizard", "santa", "party", "strawhat", "froghood"];          // these hide the crest or tuft
 const hatOn = (wear) => HATS.some((h) => wear.has(h));
 // a: anchor points for each stage. cx, hy (head centre y), hz/hr/hrz (head centre z, side and top radius),
 // tz/cr (where a hat band sits, and its radius), ny/nz/nrx/nry/hang (neck ring), ez/ex/er/fy/arm (eyes),
@@ -401,6 +403,93 @@ function dress(V, wear, a) {
     const z = a.tz + 0.5, w = a.cr * 0.55;
     for (const sx of [-1, 1]) V.ellipsoid(cx + sx * w, a.hy + 0.5, z + 0.8, w * 0.85, 1.4, w * 0.7, 11);
     V.ellipsoid(cx, a.hy + 1, z + 0.6, 1.2, 1.5, 1.2, 13);
+  }
+  /* ----- season outfits (utils/seasons.ts), one per month ----- */
+  // the back point between the shoulders, for kites, lanterns and wings
+  const backAt = (zf) => { let y0 = R(a.bcy); const zc = R(a.bcz + a.brz * zf); while (y0 > 0 && V.get(R(cx), y0 - 1, zc)) y0--; return [y0, zc]; };
+  if (wear.has("sparkles")) frames(7, 4);                      // gold party glasses with orange lenses
+  if (wear.has("visor")) {                                     // one wide cyan visor across both eyes
+    for (let x = cx - a.ex - a.er - 1; x <= cx + a.ex + a.er + 1; x += 0.5) for (let z = a.ez - a.er * 0.8; z <= a.ez + a.er * 0.8; z += 0.5) {
+      V.set(x, a.fy + 2, z, Math.abs(z - a.ez) > a.er * 0.55 ? 9 : 2);
+    }
+    for (const sx of [-1, 1]) for (let y = a.fy + 1; y >= a.fy - a.arm; y--) V.set(cx + sx * (a.ex + a.er + 1), y, a.ez, 9);
+  }
+  if (wear.has("locket")) {                                    // thin gold chain and a pink heart in front
+    for (let t = 0; t < 360; t += 6) { const q = t * Math.PI / 180, dip = Math.max(0, Math.sin(q)) * a.hang * 0.5; V.set(cx + Math.cos(q) * (a.nrx + 1.1), a.ny + Math.sin(q) * (a.nry + 1.1 + dip * 0.4), a.nz - dip, 7); }
+    let y0 = R(a.ny); const hz = a.nz - a.hang * 0.5 - 1.5; while (y0 < V.D - 1 && V.get(R(cx), y0 + 1, R(hz))) y0++;
+    const heart = (u, v) => (u * u + v * v - 1) ** 3 - u * u * v * v * v <= 0;
+    for (let x = -2.4; x <= 2.4; x += 0.5) for (let z = -2.4; z <= 2.4; z += 0.5) if (heart(x / 1.9, (z + 0.3) / 1.9)) V.set(cx + x, y0 + 1, hz + z, 11);
+  }
+  if (wear.has("banderitas")) {                                // a string of fiesta flags hanging around the neck
+    for (let t = 0; t < 360; t += 4) { const q = t * Math.PI / 180, dip = Math.max(0, Math.sin(q)) * a.hang * 0.4; V.set(cx + Math.cos(q) * (a.nrx + 1.6), a.ny + Math.sin(q) * (a.nry + 1.6 + dip * 0.4), a.nz + 1 - dip, 12); }
+    for (let k = 0, t = 0; t < 360; t += 30, k++) {
+      const q = t * Math.PI / 180, dip = Math.max(0, Math.sin(q)) * a.hang * 0.4;
+      const x0 = cx + Math.cos(q) * (a.nrx + 2), y0 = a.ny + Math.sin(q) * (a.nry + 2 + dip * 0.4);
+      for (let h = 0; h <= 3.5; h += 0.5) for (let u = -(1.8 - h * 0.5); u <= 1.8 - h * 0.5; u += 0.5) V.set(x0 - Math.sin(q) * u, y0 + Math.cos(q) * u, a.nz + 0.5 - dip - h, [13, 7, 1, 3][k % 4]);
+    }
+  }
+  if (wear.has("kite")) {                                      // a diamond kite on the back, with a bow tail
+    const [y0, zc] = backAt(0.2), k = a.brx * 0.9;
+    for (let x = -k; x <= k; x += 0.5) for (let z = -k * 1.3; z <= k * 1.3; z += 0.5) {
+      if (Math.abs(x) / k + Math.abs(z) / (k * 1.3) > 1) continue;
+      V.set(cx + x, y0 - 2, zc + k * 0.6 + z, (x > 0) === (z > 0) ? 13 : 7);
+    }
+    for (let i = 0; i < 6; i++) V.set(cx + Math.sin(i) * 1.5, y0 - 2, zc + k * 0.6 - k * 1.3 - i * 1.2, i % 2 ? 1 : 3);
+  }
+  if (wear.has("parol")) {                                     // a gold Christmas star lantern on the back
+    const [y0, zc] = backAt(0.3), r0 = a.brx * 0.95;
+    const sz = zc + r0 * 0.5;
+    for (let x = -r0; x <= r0; x += 0.5) for (let z = -r0; z <= r0; z += 0.5) {
+      const ang = Math.atan2(z, x), d = Math.hypot(x, z), lim = r0 * (0.45 + 0.55 * Math.abs(Math.cos(2.5 * ang)));
+      if (d <= lim) for (const dy of [2, 3]) V.set(cx + x, y0 - dy, sz + z, d < r0 * 0.3 ? 13 : 7);
+    }
+    for (let i = 1; i <= 4; i++) V.set(cx + (i % 2 ? 1 : -1), y0 - 2.5, sz - r0 - i, 13);  // tassel
+  }
+  if (wear.has("batwings")) {                                  // dark bat wings spread out at the sides
+    const [y0, zc] = backAt(0.3), span = a.brx * 2.3;
+    for (const sx of [-1, 1]) for (let u = 0; u <= span; u += 0.5) {
+      const t = u / span, top = 1 + Math.sin(t * Math.PI * 0.85) * a.brz * 0.9, low = -a.brz * 0.6 * (1 - t) + Math.abs(Math.sin(u * 0.8)) * 3;
+      for (let z = low; z <= top; z += 0.5) for (const dy of [0, 1]) V.set(cx + sx * (a.brx * 0.5 + u), y0 + dy, zc + z, z > top - 1.2 || u > span - 1 ? 10 : 9);
+    }
+  }
+  if (wear.has("antlers")) {                                   // big reindeer antlers, a red ribbon in the middle
+    const tall = Math.max(5, a.cr * 2);
+    for (const sx of [-1, 1]) {
+      const bx = cx + sx * a.cr * 0.55;
+      for (let z = 0; z <= tall; z += 0.5) {
+        const x = bx + sx * z * 0.5;
+        V.ellipsoid(x, a.hy, a.tz + z, 1, 1, 0.7, 8);
+        for (const at of [0.45, 0.8]) if (Math.abs(z - tall * at) < 0.3) for (let b = 0; b <= tall * 0.4; b += 0.5) V.ellipsoid(x - sx * b * 0.6, a.hy, a.tz + z + b, 0.8, 0.8, 0.6, 8);
+      }
+    }
+    V.ellipsoid(cx, a.hy + 0.8, a.tz + 0.5, 1.5, 1.5, 1.2, 13);
+  }
+  if (wear.has("leafcrown")) {                                 // a ring of autumn leaves
+    for (let z = a.tz - 0.5; z <= a.tz + 0.5; z++) ring(a.hy, z, a.cr + 0.6, 8);
+    for (let k = 0; k < 9; k++) {
+      const q = (k / 9) * Math.PI * 2, px = cx + Math.cos(q) * (a.cr + 1), py = a.hy + Math.sin(q) * (a.cr + 1);
+      V.ellipsoid(px, py, a.tz + 1.2, 1.6, 1.6, 0.9, [4, 7, 13][k % 3]);
+    }
+  }
+  if (wear.has("blossompin")) {                                // a pink blossom pinned on one side
+    const px = cx + a.cr * 0.8, py = a.hy + 0.5, pz = a.tz + 0.8;
+    for (let k = 0; k < 5; k++) { const q = (k / 5) * Math.PI * 2; V.ellipsoid(px + Math.cos(q) * 1.4, py, pz + Math.sin(q) * 1.4, 1.1, 0.9, 1.1, 11); }
+    V.ellipsoid(px, py + 0.6, pz, 0.7, 0.7, 0.7, 7);
+    V.ellipsoid(px - 2.6, py + 0.3, pz + 1.2, 0.8, 0.7, 0.8, 12);    // a small bud
+  }
+  if (wear.has("strawhat")) {                                  // wide straw brim, round crown, red band
+    const r = a.cr + 0.6;
+    disc(a.hy, a.tz, r + 3.2, 8);
+    V.paint((x, y, z, m) => (m === 8 && z === R(a.tz) && (x + y) % 3 === 0 ? 7 : 0));
+    for (let z = a.tz + 1; z <= a.tz + a.cr * 0.9; z++) disc(a.hy, z, r * (1 - (z - a.tz) / (a.cr * 3)), z <= a.tz + 1.5 ? 13 : 7);
+  }
+  if (wear.has("froghood")) {                                  // a green frog hood with two big eyes on top
+    const r = a.cr + 1.2, h = a.cr * 1.0;
+    V.fill((x, y, z) => (z >= a.tz - 0.5 && ((x - cx) / r) ** 2 + ((y - a.hy) / r) ** 2 + ((z - a.tz + 0.5) / h) ** 2 <= 1 ? 3 : 0));
+    for (const sx of [-1, 1]) {
+      V.ellipsoid(cx + sx * r * 0.5, a.hy + 0.5, a.tz + h + 0.4, 1.7, 1.7, 1.7, 12);
+      V.ellipsoid(cx + sx * r * 0.5, a.hy + 1.8, a.tz + h + 0.5, 0.8, 0.6, 0.9, 5);
+    }
   }
 }
 
