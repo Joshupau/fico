@@ -43,6 +43,14 @@ const run = Array.from({ length: 7 }, (_, i) => `2026-12-0${i + 1}`)
 const week = evaluate(pet, { ...NO_FACTS, loggedDays: run }, today)
 check('7 days logged: s3 + s7 + firstlog + 70', week.xp === 70 + 30 + 30 + 60 && week.streak === 0 && week.best === 7, week)
 
+// The streak also counts days from before the pet arrived (the user's real logging), without adding
+// those days as XP. This was the "streak stuck at 0" bug: only post-pet days were read.
+const before = evaluate({ ...pet, createdAt: '2026-12-21T09:00:00Z' }, { ...NO_FACTS, loggedDays: [], activeDays: ['2026-12-18', '2026-12-19', '2026-12-20'] }, today)
+check('history keeps the streak alive', before.streak === 3 && before.best === 3, before)
+check('history days give no day XP', before.days === 0, before)
+const mixed = evaluate(pet, { ...NO_FACTS, loggedDays: ['2026-12-21'], activeDays: ['2026-12-19', '2026-12-20'] }, today)
+check('pet days and history join into one run', mixed.streak === 3, mixed)
+
 // Levels.
 check('levels', levelFor(0) === 1 && levelFor(49) === 1 && levelFor(50) === 2 && levelFor(1650) === 12 && levelFor(99999) === 12)
 const maxed = evaluate({ ...pet, earned: Object.fromEntries(['coin', 'wallet', 'piggy', 'shield', 'card', 'growth', 'chest', 'peacock', 's30', 's14', 's7', 's3', 'under', 'budget', 'bill', 'ask', 'named', 'dressed', 'firstlog'].map((k) => [k, today])) }, { ...NO_FACTS, loggedDays: Array.from({ length: 30 }, (_, i) => `2026-11-${String(i + 1).padStart(2, '0')}`) }, today)

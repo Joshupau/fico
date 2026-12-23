@@ -254,7 +254,7 @@ export function PetMilestonesPage() {
     <Shell eyebrow="Your pet" title="Trail">
       <Gate game={game}>
         {(state) => {
-          const logged = new Set(game.facts.loggedDays)
+          const logged = new Set([...game.facts.loggedDays, ...game.facts.activeDays])
           const last7 = Array.from({ length: 7 }, (_, i) => subDays(new Date(), 6 - i))
           const streakGoals = ACHIEVEMENTS.filter((a) => a.streak && a.streak <= 14)
           return (

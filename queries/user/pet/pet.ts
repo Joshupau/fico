@@ -96,7 +96,7 @@ const SAFETY_NET = /emergency|safety|rainy/i
 async function loadFacts(since: string): Promise<PetFacts> {
   if (!enabledBackend()) return NO_FACTS
   const [logged, income, wallets, budgets, bills, chats, goals, milestones, debts, worth] = await Promise.all([
-    quiet(() => rows(supabase.from('transactions').select('created_at').gte('created_at', since).limit(5000)), []),
+    quiet(() => rows(supabase.from('transactions').select('created_at,date').order('created_at', { ascending: false }).limit(5000)), []),
     quiet(() => rows(supabase.from('transactions').select('id').eq('type', 'income').limit(1)), []),
     quiet(() => rows(supabase.from('wallets').select('id,name,type,balance,status')), []),
     quiet(() => rows(supabase.from('budgets').select('id,status,created_at')), []),
@@ -108,7 +108,12 @@ async function loadFacts(since: string): Promise<PetFacts> {
     quiet(() => rows(supabase.from('net_worth_snapshots').select('snapshot_date,net_worth').order('snapshot_date', { ascending: true }).limit(1000)), []),
   ])
 
-  const loggedDays = [...new Set(logged.map((t) => format(new Date(t.created_at), 'yyyy-MM-dd')))]
+  // XP days: entered after the pet arrived. Streak days: entered or dated that day, any time, so the
+  // streak shows the logging the user already does (it read 0 when only post-pet days counted).
+  const sinceMs = new Date(since).getTime()
+  const localDay = (v: unknown) => (v ? format(new Date(String(v)), 'yyyy-MM-dd') : null)
+  const loggedDays = [...new Set(logged.filter((t) => new Date(t.created_at).getTime() >= sinceMs).map((t) => localDay(t.created_at)!))]
+  const activeDays = [...new Set(logged.flatMap((t) => [localDay(t.created_at), localDay(t.date)]).filter((d): d is string => !!d))]
 
   const activeWallets = wallets.filter((w) => w.status !== 'archived')
   const goalWallets = activeWallets.filter((w) => w.type !== 'credit_card').map((w) => ({ id: String(w.id), name: w.name, type: w.type, balance: Number(w.balance) || 0 }))
@@ -135,6 +140,7 @@ async function loadFacts(since: string): Promise<PetFacts> {
 
   return {
     loggedDays,
+    activeDays,
     hasIncome: income.length > 0,
     walletCount: activeWallets.length,
     hasBudget: liveBudgets.length > 0,

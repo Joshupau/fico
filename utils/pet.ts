@@ -136,6 +136,12 @@ export const NAME_IDEAS = ['Pip', 'Mango', 'Piso', 'Kiko']
 export interface PetFacts {
   /** Local days (yyyy-MM-dd) with at least one transaction entered since the pet arrived. */
   loggedDays: string[]
+  /**
+   * Local days (yyyy-MM-dd) with a transaction entered or dated that day, from all history. Streaks
+   * come from these, so a run that began before the pet arrived (or a day logged the next morning)
+   * still counts.
+   */
+  activeDays: string[]
   hasIncome: boolean
   walletCount: number
   hasBudget: boolean
@@ -153,6 +159,7 @@ export interface PetFacts {
 
 export const NO_FACTS: PetFacts = {
   loggedDays: [],
+  activeDays: [],
   hasIncome: false,
   walletCount: 0,
   hasBudget: false,
@@ -250,7 +257,7 @@ const TROPHY_IDS = new Set<string>(TROPHIES.map((t) => t.id))
 const ACH_BY_ID = new Map(ACHIEVEMENTS.map((a) => [a.id as string, a]))
 
 export function evaluate(pet: PetRow, facts: PetFacts, today: string): PetState {
-  const { streak, best } = streaks(facts.loggedDays, today)
+  const { streak, best } = streaks([...facts.loggedDays, ...facts.activeDays], today)
   const now = satisfied(pet, facts, best)
   const earned = new Set<string>([...Object.keys(pet.earned).filter((k) => TROPHY_IDS.has(k) || ACH_BY_ID.has(k)), ...now])
   const fresh = [...now].filter((k) => !(k in pet.earned))
