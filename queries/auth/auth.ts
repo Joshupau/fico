@@ -27,7 +27,7 @@ const logoutUserLegacy = async () => {
 
 const registerUserLegacy = async (data: RegisterFormData) => {
   const response = await axiosInstance.post("/auth/register", data);
-  return response.data;
+  return { ...response.data, needsConfirmation: false };
 };
 
 // ─── Supabase ─────────────────────────────────────────────────────────────
@@ -64,10 +64,7 @@ const logoutUserSupabase = async () => {
 };
 
 const registerUserSupabase = async (data: RegisterFormData) => {
-  if (!data.email) {
-    throw new Error('An email address is required to create an account.');
-  }
-  const { error } = await supabase.auth.signUp({
+  const { data: result, error } = await supabase.auth.signUp({
     email: data.email,
     password: data.password,
     options: {
@@ -75,11 +72,25 @@ const registerUserSupabase = async (data: RegisterFormData) => {
       emailRedirectTo: `${window.location.origin}/auth/callback`,
     },
   });
-  if (error) throw error;
+  if (error) {
+    // handle_new_user() fails on a username someone already has (profiles.username is unique).
+    if (/database error saving new user/i.test(error.message)) {
+      throw new Error('That username is taken. Try another one.');
+    }
+    if (/already registered/i.test(error.message)) {
+      throw new Error('An account with this email already exists. Sign in instead.');
+    }
+    throw error;
+  }
+  // With email confirmation on, Supabase answers an email that already has an account with a user
+  // that has no identities (so it doesn't reveal which emails exist to others).
+  if (result.user && result.user.identities?.length === 0) {
+    throw new Error('An account with this email already exists. Sign in instead.');
+  }
 
-  // user_details / profile fields beyond username are filled in once the
-  // session exists (profiles row is created by the handle_new_user trigger).
-  return { message: 'success' };
+  // The profiles row is created by the handle_new_user trigger. Without a session the account waits
+  // for the link in the confirmation email.
+  return { message: 'success', needsConfirmation: !result.session };
 };
 
 const globalpassLoginSupabase = async (username: string, passcode: string, ipAddress: string) => {
