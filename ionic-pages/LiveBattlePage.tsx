@@ -12,6 +12,7 @@ import { IonContent, IonPage } from '@ionic/react'
 import toast from 'react-hot-toast'
 import { MoveButton } from '@/components/pet/battle-card'
 import { BattleScreen } from '@/components/pet/battle-screen'
+import { BattleChat, Bubble, useBattleBubbles, useBattleFriendship } from '@/components/pet/battle-chat'
 import { FieldArt } from '@/components/pet/home-field'
 import { HpBar } from '@/components/pet/hp-bar'
 import { PixelPet } from '@/components/pet/pixel-pet'
@@ -128,6 +129,8 @@ function Fight({ data, onBack, refresh }: { data: MatchData; onBack: () => void;
   const foe = (1 - me) as 0 | 1
   const ids = [match.challengerId, match.defenderId]
   const [sky] = useState(() => skyFor(new Date().getHours()))
+  const friendshipId = useBattleFriendship(sides[foe].username)
+  const bubbles = useBattleBubbles(friendshipId, match.id)
   const [prizeXp] = useState(() => (!pet || pet.wonToday || !pet.dayCounted ? 0 : XP_PER_WIN_DAY))
 
   // Every turn with both cards, played out from the start.
@@ -289,10 +292,20 @@ function Fight({ data, onBack, refresh }: { data: MatchData; onBack: () => void;
           <div key={`foe-${seen}-${at}`} className={cn('absolute right-[6%] top-[11%] h-28 w-24', hitOn(foe) && 'bt-hit', hitOn(me) && 'bt-lunge-left', ended && winnerSide === me && 'bt-gone')}>
             <PixelPet piece={sides[foe].look} wear={sides[foe].wearing} spin={false} facing={0.95} label={name(foe)} className="h-full w-full" />
           </div>
+          {bubbles.them && (
+            <div className="absolute right-[24%] top-[4%]">
+              <Bubble text={bubbles.them.body} side="right" />
+            </div>
+          )}
           {pane(foe, 'left-3 top-3 w-[46%]')}
           <div key={`me-${seen}-${at}`} className={cn('absolute bottom-3 left-[calc(24%-4rem)] h-32 w-32', hitOn(me) && 'bt-hit', hitOn(foe) && 'bt-lunge-right', act === 'heal' && step?.who === me && 'bt-hop', ended && winnerSide === foe && 'bt-gone')}>
             <PixelPet piece={sides[me].look} wear={sides[me].wearing} spin={false} facing={-0.95} label={name(me)} className="h-full w-full" />
           </div>
+          {bubbles.me && (
+            <div className="absolute bottom-[50%] left-[40%]">
+              <Bubble text={bubbles.me.body} side="left" />
+            </div>
+          )}
           {pane(me, 'bottom-3.5 right-3 w-[48%]')}
         </div>
       </div>
@@ -305,9 +318,12 @@ function Fight({ data, onBack, refresh }: { data: MatchData; onBack: () => void;
       </p>
 
       {ended ? (
-        <button type="button" autoFocus onClick={onBack} className="mt-5 h-12 w-full bg-primary text-base font-semibold text-primary-foreground">
-          Back to friends
-        </button>
+        <>
+          <button type="button" autoFocus onClick={onBack} className="mt-5 h-12 w-full bg-primary text-base font-semibold text-primary-foreground">
+            Back to friends
+          </button>
+          <BattleChat friendshipId={friendshipId} matchId={match.id} />
+        </>
       ) : (
         <>
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4" role="group" aria-label="Your cards">
@@ -322,6 +338,7 @@ function Fight({ data, onBack, refresh }: { data: MatchData; onBack: () => void;
               />
             ))}
           </div>
+          <BattleChat friendshipId={friendshipId} matchId={match.id} />
           {canClaim && (
             <button
               type="button"

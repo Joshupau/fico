@@ -10,7 +10,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
 import { IonContent, IonPage } from '@ionic/react'
 import toast from 'react-hot-toast'
-import { Copy, Share2, Swords, UserPlus, Zap } from '@/components/ui/icons'
+import { Copy, MessageCircle, Share2, Swords, UserPlus, Zap } from '@/components/ui/icons'
 import { PixelEmoji } from '@/components/ui/pixel-emoji'
 import { EmptyState } from '@/components/peacock-mascot'
 import { PixelPet } from '@/components/pet/pixel-pet'
@@ -25,6 +25,8 @@ import { cardFor, useSocialSync } from '@/hooks/use-social-sync'
 import { FRIENDS_KEY, recordDuel, useAddFriend, useFriends, useRemoveFriend, useRespond, useSocialMe, type AddResult, type Friend } from '@/queries/user/friends/friends'
 import { PET_KEY, savePet } from '@/queries/user/pet/pet'
 import { challenge } from '@/queries/user/friends/live'
+import { useBlocked, useChatSummary, useUnblock } from '@/queries/user/friends/chat'
+import { BlockConfirm } from '@/ionic-pages/FriendChatPage'
 import { useBattleHand } from '@/store/battle-store'
 import { cardById, validHand } from '@/utils/battle'
 import { rivalFoe, rivalHand } from '@/utils/pvp'
@@ -195,6 +197,7 @@ function AddFriend() {
 
 function Requests({ friends }: { friends: Friend[] }) {
   const { mutate, isPending, variables } = useRespond()
+  const [blocking, setBlocking] = useState<Friend | null>(null)
   const incoming = friends.filter((f) => f.kind === 'incoming')
   if (!incoming.length) return null
   return (
@@ -208,6 +211,9 @@ function Requests({ friends }: { friends: Friend[] }) {
               {f.petName ? ` and ${f.petName}` : ''} want to be friends
             </p>
             <div className="flex gap-2">
+              <button type="button" onClick={() => setBlocking(f)} className={cn(button, 'h-9 px-2 text-muted-foreground hover:text-destructive')}>
+                Block
+              </button>
               <button
                 type="button"
                 disabled={isPending && variables?.id === f.id}
@@ -238,22 +244,57 @@ function Requests({ friends }: { friends: Friend[] }) {
           </li>
         ))}
       </ul>
+      <BlockConfirm friend={blocking} onClose={() => setBlocking(null)} />
     </div>
   )
 }
 
-function FriendRow({ f, rank, onOpen }: { f: Friend; rank: number; onOpen: () => void }) {
+/** People I blocked, to unblock them. Only shown when there are some. */
+function BlockedList() {
+  const { data: blocked } = useBlocked()
+  const unblock = useUnblock()
+  if (!blocked?.length) return null
+  return (
+    <div>
+      <SectionTitle title="Blocked" aside={blocked.length} />
+      <ul className={cn(card, 'mt-3 divide-y divide-border')}>
+        {blocked.map((b) => (
+          <li key={b.otherId} className="flex items-center gap-3 p-4">
+            <p className="min-w-0 flex-1 truncate text-sm text-foreground">@{b.username}</p>
+            <button
+              type="button"
+              disabled={unblock.isPending}
+              onClick={() => unblock.mutate(b.otherId, { onSuccess: () => toast.success(`@${b.username} is unblocked. You can add each other again with your codes.`) })}
+              className={cn(button, 'h-9 border border-border bg-secondary text-foreground')}
+            >
+              Unblock
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function FriendRow({ f, rank, unread, onOpen }: { f: Friend; rank: number; unread: number; onOpen: () => void }) {
   const name = f.petName || 'Fico'
   return (
     <li>
       <button
         type="button"
         onClick={onOpen}
-        aria-label={`${name}, @${f.username}, level ${f.level}, ${f.streak}-day streak. Open to battle.`}
+        aria-label={`${name}, @${f.username}, level ${f.level}, ${f.streak}-day streak. Open to battle or chat.`}
         className="flex w-full items-center gap-3 p-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary sm:p-4"
       >
         <span className="w-5 shrink-0 text-center font-heading text-sm font-bold text-muted-foreground tabular-nums">{rank}</span>
-        <PixelPet piece={f.look} wear={f.wearing} spin={false} className="h-16 w-14 shrink-0" />
+        <span className="relative shrink-0">
+          <PixelPet piece={f.look} wear={f.wearing} spin={false} className="h-16 w-14" />
+          {unread > 0 && (
+            <span className="absolute -right-1 top-0 grid h-5 min-w-5 place-items-center border-2 border-(--ink) bg-destructive px-1 text-[11px] font-bold leading-none text-white" aria-label={`${unread} new messages`}>
+              {unread > 9 ? '9+' : unread}
+            </span>
+          )}
+        </span>
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline gap-2">
             <span className="truncate font-heading text-base font-bold text-foreground">{name}</span>
@@ -272,6 +313,8 @@ function FriendRow({ f, rank, onOpen }: { f: Friend; rank: number; onOpen: () =>
 }
 
 function FriendList({ friends, me, onOpen }: { friends: Friend[]; me: { level: number; streak: number; row: (rank: number) => ReactNode } | null; onOpen: (f: Friend) => void }) {
+  const { data: summary } = useChatSummary()
+  const unread = Object.fromEntries((summary ?? []).map((c) => [c.friendshipId, c.unread]))
   const { mutate } = useRemoveFriend()
   const accepted = friends.filter((f) => f.kind === 'friend').sort((a, b) => b.level - a.level || b.streak - a.streak)
   const outgoing = friends.filter((f) => f.kind === 'outgoing')
@@ -283,7 +326,7 @@ function FriendList({ friends, me, onOpen }: { friends: Friend[]; me: { level: n
         {/* You stand in the ranking too, so you can see where you are. */}
         {[...accepted.map((f) => ({ f, level: f.level, streak: f.streak })), ...(me ? [{ f: null, level: me.level, streak: me.streak }] : [])]
           .sort((a, b) => b.level - a.level || b.streak - a.streak || (a.f ? 1 : -1))
-          .map((x, i) => (x.f ? <FriendRow key={x.f.id} f={x.f} rank={i + 1} onOpen={() => onOpen(x.f!)} /> : <Fragment key="me">{me!.row(i + 1)}</Fragment>))}
+          .map((x, i) => (x.f ? <FriendRow key={x.f.id} f={x.f} rank={i + 1} unread={unread[x.f.id] ?? 0} onOpen={() => onOpen(x.f!)} /> : <Fragment key="me">{me!.row(i + 1)}</Fragment>))}
         {!accepted.length && <li className="p-4 text-sm text-muted-foreground">No friends yet. Share your code, and their pets will line up here next to yours.</li>}
         {outgoing.map((f) => (
           <li key={f.id} className="flex items-center gap-3 p-4 text-sm">
@@ -301,8 +344,9 @@ function FriendList({ friends, me, onOpen }: { friends: Friend[]; me: { level: n
 }
 
 /** A friend up close: their pet, the score between you, their cards, and Battle. Remove is here too. */
-function FriendSheet({ f, onClose, onBattle, onLive }: { f: Friend | null; onClose: () => void; onBattle: (f: Friend) => void; onLive: (f: Friend) => void }) {
+function FriendSheet({ f, onClose, onBattle, onLive, onChat }: { f: Friend | null; onClose: () => void; onBattle: (f: Friend) => void; onLive: (f: Friend) => void; onChat: (f: Friend) => void }) {
   const [removing, setRemoving] = useState(false)
+  const [blocking, setBlocking] = useState(false)
   const { mutate, isPending } = useRemoveFriend()
   const shown = useRef<Friend | null>(null)
   if (f) shown.current = f
@@ -310,7 +354,7 @@ function FriendSheet({ f, onClose, onBattle, onLive }: { f: Friend | null; onClo
   const foe = x ? rivalFoe({ id: x.id, petName: x.petName, level: x.level, hand: x.hand }) : null
   return (
     <>
-      <Sheet open={!!f && !removing} onOpenChange={(open) => !open && onClose()}>
+      <Sheet open={!!f && !removing && !blocking} onOpenChange={(open) => !open && onClose()}>
         <SheetContent className="sm:max-w-md">
           {x && foe && (
             <>
@@ -350,14 +394,28 @@ function FriendSheet({ f, onClose, onBattle, onLive }: { f: Friend | null; onClo
                   Live battle with @{x.username}
                 </button>
                 <p className="-mt-2 text-center text-xs text-muted-foreground">Battle: you play against their pet. Live: they play too, once they accept.</p>
-                <button type="button" onClick={() => setRemoving(true)} className="h-10 text-sm font-semibold text-muted-foreground hover:text-destructive">
-                  Remove @{x.username}
+                <button type="button" onClick={() => onChat(x)} className="h-12 w-full border-2 border-(--ink) bg-card text-base font-semibold text-foreground">
+                  <MessageCircle className="mr-2 inline h-4 w-4" aria-hidden="true" />
+                  Chat with @{x.username}
                 </button>
+                <div className="flex justify-center gap-2">
+                  <button type="button" onClick={() => setRemoving(true)} className="h-10 px-3 text-sm font-semibold text-muted-foreground hover:text-destructive">
+                    Remove @{x.username}
+                  </button>
+                  <button type="button" onClick={() => setBlocking(true)} className="h-10 px-3 text-sm font-semibold text-muted-foreground hover:text-destructive">
+                    Block
+                  </button>
+                </div>
               </div>
             </>
           )}
         </SheetContent>
       </Sheet>
+      <BlockConfirm
+        friend={blocking ? x : null}
+        onClose={() => setBlocking(false)}
+        onDone={onClose}
+      />
       <ConfirmSheet
         open={removing}
         onOpenChange={(open) => !open && setRemoving(false)}
@@ -480,7 +538,8 @@ export default function FriendsPage() {
           <FriendList friends={friends} me={me} onOpen={setOpen} />
         </>
       ) : null}
-      <p className="px-1 text-sm text-muted-foreground">Friends see only your pet: its name, look, level, streak and battle cards. Never your money.</p>
+      <BlockedList />
+      <p className="px-1 text-sm text-muted-foreground">Friends see only your pet (its name, look, level, streak and battle cards) and the messages you send them. Never your money.</p>
       <FriendSheet
         f={open}
         onClose={() => setOpen(null)}
@@ -488,6 +547,10 @@ export default function FriendsPage() {
           playSound('versus')
           setOpen(null)
           setDuel(f)
+        }}
+        onChat={(f) => {
+          setOpen(null)
+          history.push(`/pet/chat?f=${f.id}`)
         }}
         onLive={(f) => {
           if (!state) return
