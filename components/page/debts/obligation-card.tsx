@@ -2,7 +2,8 @@
 
 import { useState } from 'react'
 import { format, differenceInCalendarDays } from 'date-fns'
-import { Archive, BellRing, MoreHorizontal, Pencil } from 'lucide-react'
+import { Archive, BellRing, MoreHorizontal, Pencil } from '@/components/ui/icons'
+import { Slot } from '@/components/pet/game-ui'
 import { BridgeSprite } from '@/components/pet/pixel-sprites'
 import { useSettingsStore } from '@/store/settings-store'
 import { formatMoney } from '@/utils/formatter'
@@ -52,9 +53,9 @@ export function ObligationCard({ obligation, hideAmounts, onPay, onEdit, onArchi
     <article className={`min-w-0 rounded-3xl border border-border bg-card p-4 shadow-ios ${settled ? 'opacity-70' : ''}`}>
       <div className="flex items-start gap-3">
         {/* A bridge that gains a plank for each eighth paid; finished when settled. Kept calm: no bounce. */}
-        <BridgeSprite pct={pct} settled={settled} className="h-11 w-auto shrink-0" />
+        <Slot className="h-14 w-18"><BridgeSprite pct={pct} settled={settled} className="h-9 w-auto" /></Slot>
         <div className="min-w-0 flex-1">
-          <h3 className="truncate text-base font-semibold text-foreground">{obligation.name}</h3>
+          <h3 className="truncate text-lg leading-tight text-foreground">{obligation.name}</h3>
           <p className="truncate text-xs text-muted-foreground">
             {isDebt ? 'Owed to' : 'Owed by'} {obligation.counterparty}
             {obligation.interestRate ? ` · ${obligation.interestRate}% ${obligation.interestType ?? ''}`.trimEnd() : ''}
@@ -85,9 +86,9 @@ export function ObligationCard({ obligation, hideAmounts, onPay, onEdit, onArchi
 
       <div className="mt-4 flex items-end justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{isDebt ? 'Left to pay' : 'Left to collect'}</p>
+          <p className="text-xs text-muted-foreground">{isDebt ? 'Left to pay' : 'Left to collect'}</p>
           <TapReveal reveal={reveal} label={`${obligation.name} amounts`}>
-            <p className="font-heading text-2xl font-bold tabular-nums text-foreground">{money(remaining)}</p>
+            <p className="text-3xl leading-none tabular-nums text-foreground">{money(remaining)}</p>
           </TapReveal>
         </div>
         <p className="shrink-0 pb-1 text-xs tabular-nums text-muted-foreground">of {money(total)}</p>

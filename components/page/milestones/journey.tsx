@@ -1,7 +1,7 @@
 'use client'
 
 import { format, parseISO } from 'date-fns'
-import { Flag } from 'lucide-react'
+import { Flag } from '@/components/ui/icons'
 import { useSubjectMilestones } from '@/queries/user/milestone/milestones'
 import type { MilestoneKind } from '@/utils/milestones'
 import { cn } from '@/lib/utils'
@@ -13,17 +13,12 @@ const TICKS = [25, 50, 75]
 export function TickedProgress({ pct, done, label, tone = 'primary' }: { pct: number; done?: boolean; label: string; tone?: 'primary' | 'success' }) {
   const fill = done ? 'bg-success' : tone === 'success' ? 'bg-success' : 'bg-primary'
   return (
-    <div className="relative mt-2" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100} aria-label={label}>
-      <div className="h-2 overflow-hidden rounded-full bg-secondary">
+    <div className="relative mt-3" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100} aria-label={label}>
+      <div className="h-5 overflow-hidden bg-secondary">
         <div className={cn('fill-bar h-full rounded-full', fill)} style={fillStyle(pct)} />
       </div>
       {TICKS.map((t) => (
-        <span
-          key={t}
-          aria-hidden="true"
-          className={cn('absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-card', pct >= t ? fill : 'bg-muted-foreground/30')}
-          style={{ left: `${t}%` }}
-        />
+        <span key={t} aria-hidden="true" className={cn('absolute -top-1 h-7 w-1 -translate-x-1/2', pct >= t ? 'bg-[#FFD064]' : 'bg-(--ink)')} style={{ left: `${t}%` }} />
       ))}
     </div>
   )

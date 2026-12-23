@@ -1,23 +1,26 @@
 'use client'
 
 // Gamified Fico: the pet (name, level, streak) with its trophy shelf, the Dress up page and the
-// Milestones page. Design source: Joshupau/Skills-Mods showcase/fico-gamified.html.
+// Trail map. Design source: Joshupau/Skills-Mods showcase/fico-gamified.html.
 
+import { PixelEmoji } from '@/components/ui/pixel-emoji'
 import { useState, type ReactNode } from 'react'
 import { IonContent, IonPage } from '@ionic/react'
 import { Link } from 'react-router-dom'
 import { format, subDays } from 'date-fns'
-import { ChevronRight, Map as MapIcon, Shirt } from 'lucide-react'
+import { ChevronRight, Map as MapIcon, Shirt } from '@/components/ui/icons'
 import { EmptyState } from '@/components/peacock-mascot'
 import { BadgeCase } from '@/components/pet/badge-case'
 import { PixelIcon } from '@/components/pet/pixel-icons'
 import { PixelPet } from '@/components/pet/pixel-pet'
+import { ScenerySprite, type SceneryKind } from '@/components/pet/page-sprites'
 import { FlagSprite } from '@/components/pet/pixel-sprites'
 import { LevelBar, NameDialog, NameTag, StreakChip } from '@/components/pet/pet-parts'
 import { Skeleton } from '@/components/ui/skeleton'
 import { celebrate } from '@/store/celebration-store'
 import { GREW, usePetGame, type PetGame } from '@/hooks/use-pet-game'
 import { useSavePet } from '@/queries/user/pet/pet'
+import { LANDS, landAt, type Land } from '@/utils/page-scenes'
 import { cn } from '@/lib/utils'
 import {
   ACHIEVEMENTS,
@@ -104,6 +107,10 @@ export default function PetPage() {
               <Link to="/pet/battle" className={cn(linkButton, 'mt-4 w-full bg-primary text-primary-foreground shadow-ios')}>
                 <PixelIcon name="shield" className="h-4 w-4" />
                 Battle a monster
+              </Link>
+              <Link to="/pet/world" className={cn(linkButton, 'mt-3 w-full border border-border bg-secondary text-foreground')}>
+                <PixelIcon name="signpost" className="h-4 w-4" />
+                Walk the map
               </Link>
               <div className="mt-3 grid grid-cols-2 gap-3">
                 <Link to="/pet/dress" className={cn(linkButton, 'border border-border bg-secondary text-foreground')}>
@@ -238,11 +245,10 @@ export function PetDressPage() {
                       )}
                     >
                       <span aria-hidden="true" className={cn('text-2xl leading-tight', !has && 'opacity-40 grayscale')}>
-                        {c.em}
+                        <PixelEmoji emoji={c.em} className="size-9" />
                       </span>
                       <span className={cn('text-xs font-semibold leading-tight', has ? 'text-foreground' : 'text-muted-foreground')}>{c.name}</span>
                       <span className={cn('text-[10.5px] leading-tight', on ? 'text-gold' : 'text-muted-foreground')}>
-                        {!has && <span aria-hidden="true">🔒 </span>}
                         {status}
                       </span>
                     </button>
@@ -259,18 +265,40 @@ export function PetDressPage() {
   )
 }
 
-// --- milestones ------------------------------------------------------------------------------------
+// --- the trail: a town map ---------------------------------------------------------------------------
 
-const ROW = 84
-const nodeX = (i: number) => 28 + 56 * (0.5 + 0.5 * Math.sin(i * 1.1))
-/** Trail points from stop `from` to stop `to` (the flag's foot), smoothed with a midpoint between stops. */
-const trailPoints = (from: number, to: number) => {
-  const pts: string[] = []
-  for (let i = from; i <= to; i++) {
-    pts.push(`${nodeX(i)},${i * ROW + 8 + 44}`)
-    if (i < to) pts.push(`${(nodeX(i) + nodeX(i + 1)) / 2 + 10},${i * ROW + 8 + 44 + ROW / 2}`)
-  }
-  return pts.join(' ')
+const ROW = 100
+/** A stop's place across the map, in % of its width: the path winds from side to side. */
+const stopX = (i: number) => [22, 50, 74, 50, 24, 48, 76, 52, 24, 46, 74, 50][i % 12]
+const stopY = (i: number) => i * ROW + 34
+
+const LAND_ART: Record<Land, { ground: string; blade: string; path: string; edge: string; scenery: SceneryKind[] }> = {
+  meadow: { ground: '#8FD69B', blade: '#6FBF80', path: '#F1DFB4', edge: '#C9A96A', scenery: ['flowers', 'rock', 'flowers'] },
+  grove: { ground: '#6DBB74', blade: '#54A05D', path: '#EBD3A0', edge: '#B98F50', scenery: ['mango', 'tree', 'mango'] },
+  lake: { ground: '#7CC8DC', blade: '#A6E2EC', path: '#E3C48D', edge: '#8A5423', scenery: ['lantern', 'rock', 'lantern'] },
+  summit: { ground: '#C3CCDB', blade: '#A9B5C8', path: '#F4F7FB', edge: '#7D8BA1', scenery: ['peak', 'rock', 'peak'] },
+}
+
+/** The path between two stops as square stepping stones: gold where the pet has walked. */
+function PathStones({ level }: { level: number }) {
+  const stones: { x: number; y: number; walked: boolean; land: Land }[] = []
+  for (let i = 0; i < LEVELS.length - 1; i++)
+    for (let k = 1; k < 7; k++) {
+      const t = k / 7
+      stones.push({ x: stopX(i) + (stopX(i + 1) - stopX(i)) * t, y: stopY(i) + ROW * t, walked: i + 1 < level, land: landAt(t < 0.5 ? i + 1 : i + 2).id })
+    }
+  return (
+    <>
+      {stones.map((s, i) => (
+        <span
+          key={i}
+          aria-hidden="true"
+          className="absolute size-3.5 -translate-x-1/2 -translate-y-1/2 border-2"
+          style={{ left: `${s.x}%`, top: s.y, backgroundColor: s.walked ? '#FFD064' : LAND_ART[s.land].path, borderColor: s.walked ? '#B5730E' : LAND_ART[s.land].edge }}
+        />
+      ))}
+    </>
+  )
 }
 
 /** Plays the last evolution again. Nothing is earned or saved. */
@@ -307,48 +335,83 @@ export function PetMilestonesPage() {
                 <span className="text-sm text-muted-foreground">{state.isMax ? 'All levels done' : `${state.levelSpan - state.intoLevel} XP to level ${state.level + 1}`}</span>
               </div>
               <p className="mt-0.5 px-1 text-sm text-muted-foreground">
-                {state.name || 'Your pet'} walks one stop per level. Clothes wait at the stop where they&apos;re won; trophies stand beside the path.
+                {state.name || 'Your pet'} walks one stop per level, through four lands. Trophies stand beside the path.
               </p>
-              {/* One trail instead of a level list and a trophy shelf: stops are levels (a flag each, green once
-                  passed), the pet stands at the stop it has reached, and each trophy is a landmark by a stop. */}
-              <ol className={cn(card, 'relative mt-3 overflow-hidden')} aria-label="Levels, what each one unlocks, and trophies" style={{ height: LEVELS.length * ROW + 16 }}>
-                <svg aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full">
-                  <polyline fill="none" className="stroke-secondary" strokeWidth="14" strokeLinejoin="round" strokeLinecap="round" points={trailPoints(0, LEVELS.length - 1)} />
-                  <polyline fill="none" stroke="#E3AA45" strokeWidth="14" strokeLinejoin="round" strokeLinecap="round" points={trailPoints(0, state.level - 1)} />
-                  <polyline fill="none" stroke="#C2841B" strokeWidth="2" strokeDasharray="1 7" strokeLinecap="round" points={trailPoints(0, state.level - 1)} />
-                </svg>
+              {/* One town map: four lands, a stop per level, the path between them, and trophies as landmarks. */}
+              <ol className="relative mt-3 overflow-hidden border-2 border-(--ink)" aria-label="Levels, what each one unlocks, and trophies" style={{ height: LEVELS.length * ROW }}>
+                {LANDS.map((land) => {
+                  const art = LAND_ART[land.id]
+                  const rows = land.to - land.from + 1
+                  return (
+                    <li
+                      key={land.id}
+                      aria-hidden="true"
+                      className="absolute inset-x-0 border-t-4 first:border-t-0"
+                      style={{
+                        top: (land.from - 1) * ROW,
+                        height: rows * ROW,
+                        backgroundColor: art.ground,
+                        borderColor: art.blade,
+                        backgroundImage: `linear-gradient(90deg, ${art.blade} 0 5px, transparent 5px), linear-gradient(90deg, ${art.blade} 0 3px, transparent 3px)`,
+                        backgroundSize: '46px 3px, 62px 3px',
+                        backgroundRepeat: 'repeat-x',
+                        backgroundPosition: '12px 22px, 34px 74px',
+                      }}
+                    >
+                      {Array.from({ length: rows }, (_, r) => {
+                        const x = stopX(land.from - 1 + r)
+                        return <ScenerySprite key={r} kind={art.scenery[r % 3]} className="absolute h-9 w-auto" style={{ top: r * ROW + 58, ...(x > 45 ? { left: '4%' } : { right: '5%' }) }} />
+                      })}
+                    </li>
+                  )
+                })}
+                <li aria-hidden="true">
+                  <PathStones level={state.level} />
+                </li>
                 {LEVELS.map((xp, i) => {
                   const n = i + 1
                   const done = n < state.level
                   const now = n === state.level
-                  const rewards = [...(GROW[n] ? [GROW[n][1]] : []), ...CLOTHES.filter((c) => c.level === n || (n === 1 && c.start)).map((c) => `${c.em} ${c.name}`)]
+                  const land = LANDS.find((l) => l.from === n)
+                  const rewards = [...(GROW[n] ? [GROW[n][1]] : []), ...CLOTHES.filter((c) => c.level === n || (n === 1 && c.start)).map((c) => c.name)]
                   const trophy = TROPHIES[i - 2]
                   const got = trophy && state.earned.has(trophy.id)
+                  const x = stopX(i)
+                  const right = x < 45 // the sign stands on the side with room
                   return (
-                    <li key={n} className="absolute inset-x-0" style={{ top: i * ROW + 8, height: ROW }} aria-current={now ? 'step' : undefined}>
-                      <FlagSprite state={done ? 'done' : now ? 'now' : 'ahead'} className="absolute top-2 h-9 w-auto" style={{ left: nodeX(i) - 6 }} />
+                    <li key={n} className="absolute inset-x-0" style={{ top: i * ROW, height: ROW }} aria-current={now ? 'step' : undefined}>
+                      <FlagSprite state={done ? 'done' : now ? 'now' : 'ahead'} className="absolute top-0 h-9 w-auto" style={{ left: `calc(${x}% - 6px)` }} />
                       {now && (
                         <PixelPet
                           piece={state.look}
                           wear={state.drawn}
                           spin={false}
                           label={`${state.name || 'Your pet'} is here`}
-                          className="absolute -top-3 h-16 w-14"
-                          style={{ left: nodeX(i) + 14 }}
+                          className="game-bob absolute -top-4 z-10 h-16 w-14"
+                          style={{ left: `calc(${x}% - 28px)` }}
                         />
                       )}
-                      <div className="absolute top-3 text-xs leading-snug text-muted-foreground" style={{ left: nodeX(i) + (now ? 74 : 36), right: trophy ? 76 : 12 }}>
-                        <span className={cn('block text-[13.5px] font-semibold', done || now ? 'text-foreground' : 'text-muted-foreground')}>
+                      <div
+                        className={cn('absolute top-1 border-2 border-(--ink) px-2 py-1 text-xs leading-snug', done || now ? 'bg-white text-[#1B2A41]' : 'bg-[#E6EBF2] text-[#4A5A74]')}
+                        style={right ? { left: `calc(${x}% + 36px)`, maxWidth: `calc(${100 - x}% - 112px)` } : { right: `calc(${100 - x}% + 36px)`, maxWidth: `calc(${x}% - 44px)` }}
+                      >
+                        {land && <span className="block font-heading text-sm leading-tight text-[#0066CC]">{land.name}</span>}
+                        <span className="block text-[13px] font-semibold">
                           Level {n}
-                          {now ? " · you're here" : ''}
+                          {now ? ' · here' : ''}
                         </span>
-                        <span className="line-clamp-2">{rewards.join(' · ')}</span>
-                        <span className="block opacity-70">{xp} XP</span>
+                        <span className="line-clamp-2">{rewards.join(', ')}</span>
+                        <span className="block">{xp} XP</span>
                       </div>
                       {trophy && (
-                        <div className="absolute right-2 top-0 w-16 text-center" aria-label={`Trophy, ${trophy.name}: ${got ? 'earned' : `locked, ${trophy.how}`}`} role="img">
-                          <PixelPet piece={trophy.id} locked={!got} spin={false} className={cn('h-12 w-full', !got && 'opacity-40')} />
-                          <span className={cn('block truncate text-[10.5px] font-medium', got ? 'text-foreground' : 'text-muted-foreground')}>{trophy.name}</span>
+                        <div
+                          className="absolute top-1 w-16 text-center"
+                          style={{ right: 4 }}
+                          aria-label={`Trophy, ${trophy.name}: ${got ? 'earned' : `locked, ${trophy.how}`}`}
+                          role="img"
+                        >
+                          <PixelPet piece={trophy.id} locked={!got} spin={false} className={cn('h-11 w-full', !got && 'opacity-50')} />
+                          <span className="block truncate bg-white/85 px-0.5 text-[10.5px] font-medium text-[#1B2A41]">{trophy.name}</span>
                         </div>
                       )}
                     </li>
@@ -389,7 +452,7 @@ export function PetMilestonesPage() {
                       <span key={a.id} className={cn('flex-1 rounded-xl px-1 py-1.5 text-center text-[11.5px]', got ? 'bg-gold/15 text-gold' : 'bg-secondary text-muted-foreground')}>
                         {a.streak} days
                         <br />
-                        {c.em} {c.name}
+                        <PixelEmoji emoji={c.em} /> {c.name}
                       </span>
                     )
                   })}
@@ -411,14 +474,14 @@ export function PetMilestonesPage() {
                   const body = (
                     <>
                       <span aria-hidden="true" className={cn('grid size-[38px] shrink-0 place-items-center rounded-xl text-lg', got ? 'bg-gold/15' : 'bg-secondary opacity-60 grayscale')}>
-                        {a.em}
+                        <PixelEmoji emoji={a.em} className="size-8" />
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block text-sm font-semibold text-foreground">{a.name}</span>
                         <span className="block text-xs leading-snug text-muted-foreground">
                           {a.how}
                           {prog}
-                          {c ? ` · unlocks ${c.em} ${c.name}` : ''}
+                          {c ? ` · unlocks ${c.name}` : ''}
                         </span>
                       </span>
                       <span className={cn('shrink-0 text-right text-[12.5px] font-semibold', got ? 'text-gold' : 'text-muted-foreground')}>

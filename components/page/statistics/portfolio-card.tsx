@@ -1,7 +1,8 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { AlertTriangle, LineChart } from 'lucide-react'
+import { Plate } from '@/components/pet/game-ui'
+import { AlertTriangle } from '@/components/ui/icons'
 import { Skeleton } from '@/components/ui/skeleton'
 import { investmentType } from '@/components/page/investments/investment-meta'
 import { useInvestmentValuePoints } from '@/queries/user/investment/value-points'
@@ -74,12 +75,7 @@ export function PortfolioCard({
 
   return (
     <article id="portfolio" className="scroll-mt-28 rounded-2xl border border-border bg-card p-4 shadow-ios">
-      <div className="flex items-center gap-2.5">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-success/15 text-success">
-          <LineChart className="h-4 w-4" />
-        </span>
-        <h3 className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">Portfolio returns</h3>
-      </div>
+      <Plate title="Portfolio returns" icon="plant" tight />
 
       <div role="radiogroup" aria-label="Return period" className="mt-3 flex gap-1 rounded-full bg-secondary p-1">
         {RETURN_PERIODS.map((p) => (
@@ -103,7 +99,7 @@ export function PortfolioCard({
         <Skeleton className="mt-3 h-12 w-40" />
       ) : (
         <div className="mt-3">
-          <p className="flex flex-wrap items-baseline gap-x-2 font-heading text-2xl font-semibold tabular-nums text-foreground">
+          <p className="flex flex-wrap items-baseline gap-x-2 text-3xl leading-tight tabular-nums text-foreground">
             <span>
               {up ? '+' : '-'}
               {money(Math.abs(result.gain))}
@@ -145,7 +141,7 @@ export function PortfolioCard({
             </div>
           </div>
 
-          <div className="mt-2 flex h-2.5 overflow-hidden rounded-full bg-secondary" aria-hidden="true">
+          <div className="mt-2 flex h-4 overflow-hidden border-2 border-(--ink) bg-secondary" aria-hidden="true">
             {shown.map((s, i) => (
               <span key={s.key} className={cn('h-full', SLICE_COLORS[Math.min(i, SLICE_COLORS.length - 1)])} style={{ width: `${s.share * 100}%` }} />
             ))}

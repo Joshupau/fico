@@ -7,6 +7,7 @@ import { useEffect, useMemo } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
 import toast from 'react-hot-toast'
+import { playSound } from '@/lib/sound'
 import { useHistory } from 'react-router-dom'
 import { PixelPet } from '@/components/pet/pixel-pet'
 import { celebrate, type Celebration } from '@/store/celebration-store'
@@ -72,6 +73,7 @@ export function usePetGame({ drive = false }: { drive?: boolean } = {}): PetGame
         const trophies = state.fresh.filter(isTrophy).map((id) => trophyById(id)!)
         const achievements = state.fresh.filter((id) => !isTrophy(id)).map((id) => achievementById(id)!)
 
+        if (achievements.length || trophies.length) playSound('badge')
         // Small news: a toast.
         const shown = achievements
         if (shown.length === 1) {
@@ -127,8 +129,12 @@ export function usePetGame({ drive = false }: { drive?: boolean } = {}): PetGame
             onAction: () => history.push(unlocked.length ? '/pet/dress' : '/pet'),
           }
           // Growing up fills the screen: let the coin or the chest that caused it be seen first.
+          // The evolution scene plays its own sounds.
           if (grew) setTimeout(() => celebrate(news), 1800)
-          else celebrate(news)
+          else {
+            celebrate(news)
+            playSound('grow')
+          }
         }
       })
       .catch((e) => {

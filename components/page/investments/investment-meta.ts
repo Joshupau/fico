@@ -1,4 +1,4 @@
-import { Building2, Bitcoin, Landmark, LineChart, PiggyBank, TrendingUp, Wallet, type LucideIcon } from 'lucide-react'
+import { Building2, Bitcoin, Landmark, LineChart, PiggyBank, TrendingUp, Wallet, type LucideIcon } from '@/components/ui/icons'
 import type { InvestmentType } from '@/types/investment'
 
 export const INVESTMENT_TYPES: { value: InvestmentType; label: string; icon: LucideIcon; color: string }[] = [

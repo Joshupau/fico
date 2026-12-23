@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import { chipClass, Field, FormSheet, fieldClass, MoneyField, scrollRowClass } from '@/components/ui/form-sheet'
 import { useCreateWishlistItem, useUpdateWishlistItem } from '@/queries/user/wishlist/wishlist'
-import { PRIORITIES } from '@/components/page/wishlist/wishlist-item-card'
+import { PRIORITIES } from '@/components/page/wishlist/wishlist-meta'
 import type { WishlistItem, WishlistPriority } from '@/types/wishlist'
 
 interface WishlistItemSheetProps {

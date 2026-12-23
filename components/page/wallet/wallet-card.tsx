@@ -1,6 +1,6 @@
 'use client'
 
-import { Archive, ArrowDownLeft, ArrowUpRight, Banknote, CreditCard, GitMerge, MoreHorizontal, Pencil, PiggyBank, Smartphone, Trash2, Wallet } from 'lucide-react'
+import { Archive, ArrowDownLeft, ArrowUpRight, Banknote, CreditCard, GitMerge, MoreHorizontal, Pencil, PiggyBank, Smartphone, Trash2, Wallet } from '@/components/ui/icons'
 import { useState } from 'react'
 import { HpBar } from '@/components/pet/hp-bar'
 import { useSettingsStore } from '@/store/settings-store'

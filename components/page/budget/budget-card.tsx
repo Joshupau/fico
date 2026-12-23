@@ -1,10 +1,11 @@
 'use client'
 
-import { Trash2, Edit2, RotateCcw, AlertTriangle, MoreHorizontal } from 'lucide-react'
+import { Trash2, Edit2, RotateCcw, AlertTriangle, MoreHorizontal } from '@/components/ui/icons'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { useSettingsStore } from '@/store/settings-store'
 import { formatMoney } from '@/utils/formatter'
+import { GemSprite, Slot } from '@/components/pet/game-ui'
 import { HpBar } from '@/components/pet/hp-bar'
 
 interface BudgetCardProps {
@@ -55,14 +56,9 @@ export function BudgetCard({
   return (
     <div className="group relative rounded-2xl border border-border bg-card p-4 shadow-ios">
       <div className="flex items-center gap-3">
-        <div
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-base font-bold text-white"
-          style={{ backgroundColor: categories[0]?.color || '#6366f1' }}
-        >
-          {name.charAt(0)}
-        </div>
+        <Slot><GemSprite color={categories[0]?.color || '#6366f1'} className="size-7" /></Slot>
         <div className="min-w-0 flex-1">
-          <h3 className="truncate font-semibold leading-tight text-foreground">{name}</h3>
+          <h3 className="truncate text-lg leading-tight text-foreground">{name}</h3>
           <p className="mt-0.5 truncate text-xs text-muted-foreground">
             {categories.length > 0 ? categories.map((c) => c.name).join(', ') : period}
             {period === 'yearly' ? ' · yearly' : ''}
@@ -113,8 +109,8 @@ export function BudgetCard({
       </div>
 
       {/* HP: full at the start of the period, drained as it is spent. */}
-      <HpBar pct={isOverBudget ? 0 : 100 - percentageUsed} className="mt-3" />
-      <div className="mt-1.5 flex items-center justify-between gap-2 text-xs">
+      <HpBar pct={isOverBudget ? 0 : 100 - percentageUsed} className="mt-3 h-5" />
+      <div className="mt-1.5 flex items-center justify-between gap-2 text-sm">
         <span className="tabular-nums text-muted-foreground">
           <span className={`font-semibold ${isOverBudget ? 'text-destructive' : 'text-foreground'}`}>{formatValue(spent)}</span> of {formatValue(amount)}
           {monthSpent !== undefined ? ` · ${monthLabel}: ${formatValue(monthSpent)}` : ''}

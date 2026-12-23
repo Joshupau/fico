@@ -7,7 +7,7 @@ import {
   Sun, Moon, LayoutDashboard, ArrowLeftRight, Wallet, Receipt, PieChart,
   ChevronLeft, Check, Calendar, Eye, EyeOff, AlignJustify, AlignCenter,
   Sparkles,
-} from 'lucide-react'
+} from '@/components/ui/icons'
 import { useSettingsStore } from '@/store/settings-store'
 import { useThemeStore } from '@/store/theme-store'
 import { useAuthStore } from '@/store/auth-store'
@@ -379,7 +379,7 @@ export function OnboardingPage() {
                   value={`${CURRENCIES.find(c => c.code === currency)?.flag ?? ''} ${currency} · ${CURRENCIES.find(c => c.code === currency)?.name ?? ''}`}
                 />
                 <SummaryDivider />
-                <SummaryRow label="Theme"   value={isDarkMode ? '🌙 Dark mode' : '☀️ Light mode'} />
+                <SummaryRow label="Theme"   value={isDarkMode ? 'Dark mode' : 'Light mode'} />
                 <SummaryRow label="Layout"  value={compactLayout ? 'Compact' : 'Standard'} />
                 <SummaryDivider />
                 <SummaryRow

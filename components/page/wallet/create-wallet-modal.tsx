@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { Banknote, Check, CreditCard, Landmark, PiggyBank, Search, Smartphone, Wallet, X, type LucideIcon } from 'lucide-react'
+import { Banknote, Check, CreditCard, Landmark, PiggyBank, Search, Smartphone, Wallet, X, type LucideIcon } from '@/components/ui/icons'
 import toast from 'react-hot-toast'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { InstitutionLogo } from '@/components/ui/institution-logo'

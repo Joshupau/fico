@@ -3,7 +3,7 @@
 // One battle on screen: the field from Home, a monster across from the pet, a text box that tells what
 // happens, and four cards. The rules are in utils/battle.ts; this plays back the steps of each turn.
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { BookCard, MoveButton } from '@/components/pet/battle-card'
 import { FieldArt } from '@/components/pet/home-field'
 import { HpBar } from '@/components/pet/hp-bar'
@@ -13,12 +13,15 @@ import { TextBox } from '@/components/pet/text-box'
 import { CARDS, FLAP, KIND_NAME, cardById, outOfCards, playTurn, startBattle, type Monster, type Step } from '@/utils/battle'
 import { XP_PER_MONSTER, XP_PER_WIN_DAY, type PetState } from '@/utils/pet'
 import { skyFor } from '@/utils/pet-scene'
+import { playSound, type SoundName } from '@/lib/sound'
 import { cn } from '@/lib/utils'
 
 /** Turned toward the monster. */
 const FACING = -0.95
 /** How long a step stays: time to type it out (22 ms a letter) and read it. A tap moves on at once. */
 const stepMs = (text: string) => 650 + text.length * 26
+
+const STEP_SOUND: Partial<Record<NonNullable<Step['act']>, SoundName>> = { 'hit-foe': 'hit', 'hit-pet': 'hurt', heal: 'heal', block: 'block', 'pet-rests': 'rest' }
 
 interface BattleViewProps {
   monster: Monster
@@ -29,17 +32,21 @@ interface BattleViewProps {
   onWin: () => void
   onAgain: () => void
   onLeave: () => void
+  /** Called once when the pet loses (friend battles keep a score). */
+  onLose?: () => void
+  /** A friend battle (utils/pvp.ts): the friend's pet in place of a monster sprite, and its own lines. */
+  rival?: { art: ReactNode; prizeXp: number; intro: string; lost: string }
 }
 
-export function BattleView({ monster, hand, state, loggedToday, onWin, onAgain, onLeave }: BattleViewProps) {
+export function BattleView({ monster, hand, state, loggedToday, onWin, onAgain, onLeave, onLose, rival }: BattleViewProps) {
   const name = state.name || 'Fico'
   const [battle, setBattle] = useState(() => startBattle(monster, hand, state.level, loggedToday))
   const [steps, setSteps] = useState<Step[]>([])
   const [at, setAt] = useState(0)
   // What the win is worth is read at the start: once it is saved, the state says "already counted".
   const [prize] = useState(() => ({
-    xp: (state.beaten.includes(monster.id) ? 0 : XP_PER_MONSTER) + (state.wonToday ? 0 : XP_PER_WIN_DAY),
-    card: state.beaten.includes(monster.id) ? null : (CARDS.find((c) => c.monster === monster.id) ?? null),
+    xp: rival ? rival.prizeXp : (state.beaten.includes(monster.id) ? 0 : XP_PER_MONSTER) + (state.wonToday ? 0 : XP_PER_WIN_DAY),
+    card: rival || state.beaten.includes(monster.id) ? null : (CARDS.find((c) => c.monster === monster.id) ?? null),
   }))
   const [sky] = useState(() => skyFor(new Date().getHours()))
 
@@ -58,6 +65,14 @@ export function BattleView({ monster, hand, state, loggedToday, onWin, onAgain, 
     return () => clearTimeout(t)
   }, [playing, step])
 
+  useEffect(() => {
+    const sound = act && STEP_SOUND[act]
+    if (sound) playSound(sound)
+  }, [act, at])
+  useEffect(() => {
+    if (over && battle.result === 'won') playSound('win')
+  }, [over, battle.result])
+
   // Saved after the last line, so a level-up scene doesn't cut in. Leaving early still counts the win.
   const win = useRef<(() => void) | null>(null)
   useEffect(() => {
@@ -67,11 +82,19 @@ export function BattleView({ monster, hand, state, loggedToday, onWin, onAgain, 
     }
   }, [over])
   useEffect(() => () => win.current?.(), [])
+  const lost = useRef(false)
+  useEffect(() => {
+    if (over && battle.result === 'lost' && !lost.current) {
+      lost.current = true
+      onLose?.()
+    }
+  }, [over, battle.result, onLose])
 
   const play = (id: string) => {
     if (playing || battle.result !== 'on') return
-    const turn = playTurn(battle, id, name, Math.random)
+    const turn = playTurn(battle, id, name, Math.random, monster)
     if (!turn.steps.length) return
+    playSound('card')
     if (turn.battle.result === 'won') win.current = onWin
     setBattle(turn.battle)
     setSteps(turn.steps)
@@ -81,12 +104,16 @@ export function BattleView({ monster, hand, state, loggedToday, onWin, onAgain, 
   const text = over
     ? battle.result === 'won'
       ? `${name} won!${prize.xp ? ` +${prize.xp} XP.` : ''}${prize.card ? ` ${monster.name} dropped a card.` : ''}`
-      : `${name} is resting. ${monster.name}\u2019s weak spot is ${KIND_NAME[monster.weak]} cards.`
+      : rival
+        ? rival.lost
+        : `${name} is resting. ${monster.name}\u2019s weak spot is ${KIND_NAME[monster.weak]} cards.`
     : playing && step
       ? step.text
       : steps.length
         ? `What will ${name} do?`
-        : `${monster.name} blocks the path! What will ${name} do?`
+        : rival
+          ? rival.intro
+          : `${monster.name} blocks the path! What will ${name} do?`
 
   const moves = outOfCards(battle) ? [FLAP] : hand.map((id) => cardById(id)!)
   return (
@@ -95,7 +122,7 @@ export function BattleView({ monster, hand, state, loggedToday, onWin, onAgain, 
         <FieldArt sky={sky} />
         <div className="absolute inset-y-0 left-1/2 w-full max-w-[26rem] -translate-x-1/2">
           <div key={`foe-${at}-${steps.length}`} className={cn('absolute right-[6%] top-[13%] h-26', act === 'hit-foe' && 'bt-hit', act === 'hit-pet' && 'bt-lunge-left', foeGone && 'bt-gone')}>
-            <MonsterSprite id={monster.id} label={monster.name} className="h-full w-auto" />
+            {rival ? rival.art : <MonsterSprite id={monster.id} label={monster.name} className="h-full w-auto" />}
           </div>
           <div className="game-window absolute left-3 top-3 w-[46%] px-2.5 py-1.5">
             <p className="truncate font-heading text-base leading-tight text-foreground">{monster.name}</p>

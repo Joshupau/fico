@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useHiddenOnOpen } from '@/hooks/use-amount-reveal'
 import toast from 'react-hot-toast'
-import { Check } from 'lucide-react'
+import { Check } from '@/components/ui/icons'
 import { chipClass, Field, FormSheet, fieldClass, MoneyField } from '@/components/ui/form-sheet'
 import { useCreateGoal, useUpdateGoal } from '@/queries/user/goal/goals'
 import { useListWallets } from '@/queries/user/wallet/wallets'

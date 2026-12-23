@@ -1,8 +1,9 @@
 'use client'
 
+import { PixelEmoji } from '@/components/ui/pixel-emoji'
 import { useState } from 'react'
 import { format } from 'date-fns'
-import { ChevronLeft, Sparkles } from 'lucide-react'
+import { ChevronLeft, Sparkles } from '@/components/ui/icons'
 import { formatMoney } from '@/utils/formatter'
 import { goalForecast } from '@/utils/goal-forecast'
 
@@ -58,7 +59,7 @@ export function GoalStep({ currency, initial, onNext, onBack }: { currency: stri
                 active ? 'border-gray-900 bg-gray-900/5 text-gray-900 dark:border-white dark:bg-white/10 dark:text-white' : 'border-gray-200 bg-white text-gray-700 dark:border-zinc-700 dark:bg-zinc-800/60 dark:text-zinc-300'
               }`}
             >
-              {idea.emoji} {idea.label}
+              <PixelEmoji emoji={idea.emoji} /> {idea.label}
             </button>
           )
         })}

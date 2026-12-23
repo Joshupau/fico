@@ -1,9 +1,10 @@
 'use client'
+import { PixelEmoji } from '@/components/ui/pixel-emoji'
 import { EmptyState } from '@/components/peacock-mascot'
 import React, { useState, useMemo } from 'react'
 import toast from 'react-hot-toast'
 import { Button } from '@/components/ui/button'
-import { Plus, Hash, LayoutGrid, List } from 'lucide-react'
+import { Plus, Hash, LayoutGrid, List } from '@/components/ui/icons'
 import CategoryModal from './category-modal'
 import {
   useListCategories,
@@ -15,6 +16,8 @@ import { useTopCategories } from '@/queries/user/transaction/transaction'
 import { CategoryCard, CategoryActions } from '@/components/page/categories/category-card'
 import { DeleteCategoryDialog } from '@/components/page/categories/delete-category-dialog'
 import { PlaceCategoriesSheet } from '@/components/page/categories/place-categories-sheet'
+import { HpBar } from '@/components/pet/hp-bar'
+import { entryNo, filledEntries } from '@/utils/page-scenes'
 import { groupCategories, hasMainCategories, isMainCategory, unplacedCategories } from '@/lib/category-groups'
 
 interface CategoryViewModel {
@@ -79,8 +82,8 @@ export default function CategoryList({ searchQuery = '' }: { searchQuery?: strin
   const { mutate: archiveCategory } = useArchiveCategory()
   const { mutate: unarchiveCategory } = useUnarchiveCategory()
   const { mutate: deleteCategory, isPending: isDeleting } = useDeleteCategory()
-  const { data: expenseBreakdownResponse } = useTopCategories({ period: 'all', type: 'expense' })
-  const { data: incomeBreakdownResponse } = useTopCategories({ period: 'all', type: 'income' })
+  const { data: expenseBreakdownResponse, isSuccess: expenseCounted } = useTopCategories({ period: 'all', type: 'expense' })
+  const { data: incomeBreakdownResponse, isSuccess: incomeCounted } = useTopCategories({ period: 'all', type: 'income' })
 
   const transactionCountByCategoryId = useMemo(() => {
     const rows = [
@@ -133,12 +136,23 @@ export default function CategoryList({ searchQuery = '' }: { searchQuery?: strin
   const unplaced = useMemo(() => unplacedCategories(activeCategories), [activeCategories])
   const mains = useMemo(() => activeCategories.filter((c) => c.isMain), [activeCategories])
 
+  // The index: numbers follow the order on screen, and stay with their entry while searching.
+  const filled = useMemo(() => filledEntries(activeCategories), [activeCategories])
+  const counted = expenseCounted && incomeCounted
+  const numbers = useMemo(() => {
+    const order = hasMainCategories(activeCategories) ? groupCategories(activeCategories).flatMap((g) => (g.main ? [g.main, ...g.subs] : g.subs)) : activeCategories
+    return new Map(order.map((c, i) => [c.id, entryNo(i)]))
+  }, [activeCategories])
+
   const renderCategory = (c: CategoryViewModel, inGroup = false) =>
     viewMode === 'grid' ? (
       <CategoryCard
         key={c.id}
         {...c}
         parentName={inGroup ? undefined : c.parentName}
+        no={numbers.get(c.id)}
+        // Until the counts are in, nothing is shown as unused.
+        filled={!counted || c.status === 'archived' || filled.has(c.id)}
         {...actions}
       />
     ) : (
@@ -153,7 +167,7 @@ export default function CategoryList({ searchQuery = '' }: { searchQuery?: strin
             className="w-10 h-10 shrink-0 rounded-xl flex items-center justify-center text-white"
             style={{ backgroundColor: c.color }}
           >
-            {c.icon || <Hash className="w-5 h-5" />}
+            {c.icon ? <PixelEmoji emoji={c.icon} className="size-8" /> : <Hash className="w-5 h-5" />}
           </div>
           <div className="min-w-0">
             <div className="font-semibold text-foreground truncate">{c.name}</div>
@@ -167,7 +181,7 @@ export default function CategoryList({ searchQuery = '' }: { searchQuery?: strin
       </div>
     )
 
-  const listClass = viewMode === 'grid' ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4' : 'space-y-3'
+  const listClass = viewMode === 'grid' ? 'grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-3 lg:grid-cols-5' : 'space-y-3'
 
   const handleArchive = (categoryId: string) => {
     archiveCategory(
@@ -241,6 +255,19 @@ export default function CategoryList({ searchQuery = '' }: { searchQuery?: strin
         </div>
       </div>
 
+      {statusView === 'active' && counted && activeCategories.length > 0 && (
+        <div className="game-window px-4 py-3">
+          <p className="flex items-baseline justify-between gap-3">
+            <span className="font-heading text-lg leading-tight text-foreground">Index</span>
+            <span className="text-sm font-semibold tabular-nums text-foreground">
+              {filled.size} of {activeCategories.length} filled in
+            </span>
+          </p>
+          <HpBar kind="exp" tag="" pct={(filled.size / activeCategories.length) * 100} className="mt-2" />
+          <p className="mt-1.5 text-xs text-muted-foreground">An entry fills in the first time you log with it.</p>
+        </div>
+      )}
+
       {statusView === 'active' && unplaced.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/30 bg-primary/5 p-4">
           <div>
@@ -256,17 +283,22 @@ export default function CategoryList({ searchQuery = '' }: { searchQuery?: strin
       )}
 
       {isLoading ? (
-        <div className={viewMode === 'grid' ? "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" : "space-y-3"}>
+        <div className={viewMode === 'grid' ? "grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-3 lg:grid-cols-5" : "space-y-3"}>
           {[...Array(6)].map((_, index) => (
             <div key={index} className="h-32 rounded-xl bg-card border border-border animate-pulse" />
           ))}
+        </div>
+      ) : grouped && viewMode === 'grid' && categories.length > 0 ? (
+        // The index runs straight through: each main category, then the ones under it.
+        <div className={listClass}>
+          {groups.flatMap((g) => (g.main ? [g.main, ...g.subs] : g.subs)).map((c) => renderCategory(c))}
         </div>
       ) : grouped && categories.length > 0 ? (
         <div className="space-y-8">
           {groups.map((g) => (
             <section key={g.main?.id ?? 'unplaced'} aria-label={g.main ? g.main.name : 'Not placed yet'}>
               <h2 className="mb-3 text-sm font-semibold text-muted-foreground">
-                {g.main ? `${g.main.icon ? `${g.main.icon} ` : ''}${g.main.name}` : 'Not placed yet'}
+                {g.main ? <>{g.main.icon && <PixelEmoji emoji={g.main.icon} />} {g.main.name}</> : 'Not placed yet'}
                 {g.main && <span className="ml-2 text-xs font-normal capitalize">{g.main.type}</span>}
               </h2>
               <div className={listClass}>

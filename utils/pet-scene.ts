@@ -102,3 +102,31 @@ export function envelopeState(bill: { type?: string; settled: boolean; dueDays: 
   if (bill.dueDays !== null && bill.dueDays <= 3) return 'soon'
   return 'later'
 }
+
+/** Something standing on the road to payday. `at` is 0 (today) to 1 (payday). */
+export interface RoadStop {
+  at: number
+  kind: 'bill' | 'plan'
+  /** How many are due around here: close ones share a spot so they never overlap. */
+  count: number
+  late: boolean
+}
+/** Safe to spend: the days left as a road, with the bills and plans on the way. */
+export function roadTo(safe: Pick<SafeToSpend, 'days' | 'billsDue' | 'plansDue'>, today: string, gap = 0.17): { days: number; stops: RoadStop[] } {
+  const days = Math.max(1, Math.round(safe.days))
+  const place = (date: string) => Math.max(0, Math.min(1, daysBetween(today, date) / days))
+  const all: RoadStop[] = [
+    ...safe.billsDue.map((b) => ({ at: place(b.dueDate), kind: 'bill' as const, count: 1, late: daysBetween(today, b.dueDate) < 0 })),
+    ...safe.plansDue.map((p) => ({ at: place(p.date), kind: 'plan' as const, count: 1, late: false })),
+  ].sort((a, b) => a.at - b.at)
+  const stops: RoadStop[] = []
+  for (const s of all) {
+    const last = stops.at(-1)
+    if (last && s.at - last.at < gap) {
+      last.count += s.count
+      last.late ||= s.late
+      if (s.kind === 'bill') last.kind = 'bill'
+    } else stops.push({ ...s })
+  }
+  return { days, stops }
+}

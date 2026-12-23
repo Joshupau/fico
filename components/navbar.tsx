@@ -11,7 +11,7 @@ import {
   Settings as SettingsIcon,
   ArrowLeft,
   Plus,
-} from 'lucide-react'
+} from '@/components/ui/icons'
 import { format } from 'date-fns'
 import { useQuestStore } from '@/store/quest-store'
 import { useThemeStore } from '@/store/theme-store'
@@ -60,7 +60,7 @@ export default function DNavbar() {
 
   const pageTitle = getPageTitle(location.pathname)
   const showBack = isManageSubRoute(location.pathname)
-  const back = backTarget(location.pathname)
+  const back = backTarget(location.pathname, location.search)
 
   const go = (href: string) => {
     history.push(href)

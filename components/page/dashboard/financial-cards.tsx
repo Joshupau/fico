@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo } from 'react'
-import { TrendingUp, Wallet, ShoppingCart, Zap } from 'lucide-react'
+import { TrendingUp, Wallet, ShoppingCart, Zap } from '@/components/ui/icons'
 import { useListWallets } from '@/queries/user/wallet/wallets'
 import { useQuickStats } from '@/queries/user/transaction/transaction'
 import { useSettingsStore } from '@/store/settings-store'

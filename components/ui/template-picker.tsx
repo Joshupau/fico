@@ -1,7 +1,8 @@
 'use client'
 
+import { PixelEmoji } from '@/components/ui/pixel-emoji'
 import { useState, type ReactNode } from 'react'
-import { Check, ChevronDown, Loader2, Plus } from 'lucide-react'
+import { Check, ChevronDown, Loader2, Plus } from '@/components/ui/icons'
 import { cn } from '@/lib/utils'
 
 export type TemplateStatus = 'ready' | 'added' | 'unavailable'
@@ -43,8 +44,8 @@ export function TemplatePicker({ items, onAdd, addingId = null, addLabel = 'Add'
         return (
           <li key={item.id} className={cn(item.status !== 'ready' && 'bg-secondary/20')}>
             <div className="flex items-center gap-3 px-4 py-3">
-              <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-lg">
-                {item.emoji}
+              <span aria-hidden className="game-slot size-11">
+                <PixelEmoji emoji={item.emoji} className="size-8" />
               </span>
               <button
                 type="button"

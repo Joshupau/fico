@@ -30,7 +30,7 @@ import {
   useSetCategoryParent,
   useUpdateCategory,
 } from '@/queries/user/category/categories'
-import { Loader2 } from 'lucide-react'
+import { Loader2 } from '@/components/ui/icons'
 import { categoryId, groupCategories, isMainCategory, type CategoryLike } from '@/lib/category-groups'
 
 const categorySchema = z.object({

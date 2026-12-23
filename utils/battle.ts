@@ -180,10 +180,9 @@ const WEAK = 0.6
 export const FLAP: Card = { id: 'flap', name: 'Little Flap', kind: 'calm', power: 3, uses: Infinity }
 export const outOfCards = (b: Battle) => Object.values(b.uses).every((n) => n <= 0)
 
-/** Plays a card and lets the monster answer. `rng` returns 0 to 1. */
-export function playTurn(b: Battle, cardId: string, name: string, rng: () => number): { battle: Battle; steps: Step[] } {
+/** Plays a card and lets the monster answer. `rng` returns 0 to 1. A friend's pet (utils/pvp.ts) is passed as `foe`. */
+export function playTurn(b: Battle, cardId: string, name: string, rng: () => number, foe: Monster | undefined = monsterById(b.monster)): { battle: Battle; steps: Step[] } {
   const card = cardId === FLAP.id ? FLAP : cardById(cardId)
-  const foe = monsterById(b.monster)
   if (!card || !foe || b.result !== 'on' || (card !== FLAP && !(b.uses[cardId] > 0))) return { battle: b, steps: [] }
   const steps: Step[] = []
   const next: Battle = { ...b, uses: card === FLAP ? b.uses : { ...b.uses, [cardId]: b.uses[cardId] - 1 } }

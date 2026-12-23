@@ -2,7 +2,7 @@
 
 import { EmptyState } from '@/components/peacock-mascot'
 import { useEffect, useMemo, useRef } from 'react'
-import { Clock, MoreVertical, WalletMinimal, X } from 'lucide-react'
+import { Clock, MoreVertical, WalletMinimal, X } from '@/components/ui/icons'
 import { PixelIcon, type PixelIconName } from '@/components/pet/pixel-icons'
 import { format, isToday, isYesterday } from 'date-fns'
 import { Button } from '@/components/ui/button'
@@ -207,17 +207,17 @@ export function TransactionList({
                         onClick={() => onTransactionClick?.(transaction)}
                         className="flex min-w-0 flex-1 items-center gap-3 text-left"
                       >
-                        <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${style.tile}`}>
+                        <span className={`game-slot size-11 ${style.tile}`}>
                           <PixelIcon name={style.icon} className="h-6 w-6" />
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-semibold text-foreground">{transaction.title}</span>
+                          <span className="block truncate text-base leading-tight text-foreground">{transaction.title}</span>
                           <span className="block truncate text-xs text-muted-foreground">
                             {[kind, timeLabel(transaction.date), note].filter(Boolean).join(' · ')}
                           </span>
                         </span>
                         <span className="flex shrink-0 flex-col items-end gap-1">
-                          <span className={`text-sm font-bold tabular-nums ${style.amount}`}>
+                          <span className={`text-lg leading-tight tabular-nums ${style.amount}`}>
                             {style.sign}
                             {formatMoney(Math.abs(transaction.amount), currency, false)}
                           </span>

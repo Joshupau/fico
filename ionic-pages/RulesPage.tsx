@@ -2,7 +2,7 @@
 
 import { useMemo } from 'react'
 import { IonContent, IonPage } from '@ionic/react'
-import { ArrowDown, ArrowUp, Plus, Wand2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Plus, Wand2 } from '@/components/ui/icons'
 import { EmptyState } from '@/components/peacock-mascot'
 import { ManageHeader } from '@/components/page/manage-header'
 import { useRuleSheet } from '@/components/page/rules/rule-sheet'

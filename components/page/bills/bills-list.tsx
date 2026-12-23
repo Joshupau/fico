@@ -25,9 +25,10 @@ import {
   MinusCircle,
   CalendarCheck,
   ArchiveRestore,
-} from 'lucide-react'
+} from '@/components/ui/icons'
 import { formatDate, formatDueDateLabel, getDaysFromToday, formatMoney } from '@/utils/formatter'
 import { useSettingsStore } from '@/store/settings-store'
+import { Slot } from '@/components/pet/game-ui'
 import { EnvelopeSprite } from '@/components/pet/pixel-sprites'
 import { envelopeState } from '@/utils/pet-scene'
 
@@ -138,11 +139,11 @@ export function BillsList({
         const markUrgent = showMarkPaid && typeof dueDays === 'number' && dueDays <= 3
         const markActionLabel = isIncome ? (showMarkPaid ? 'Mark Received' : 'Mark Unreceived') : (showMarkPaid ? 'Mark Paid' : 'Mark Unpaid')
         const cardTone = isOverdue
-          ? 'border-warning/40 bg-gradient-to-br from-warning/15 via-warning/6 to-transparent shadow-sm shadow-warning/10'
+          ? 'border-warning bg-warning/12'
           : isIncome
-            ? 'border-success/30 bg-gradient-to-br from-success/12 via-success/5 to-transparent'
-            : 'border-destructive/20 bg-gradient-to-br from-destructive/8 via-destructive/4 to-transparent'
-        const statusTone = isOverdue ? 'text-warning' : isIncome ? 'text-success' : 'text-destructive'
+            ? 'border-success/60 bg-success/10'
+            : 'border-(--window-line) bg-card'
+        const statusTone = isOverdue ? 'text-warning' : isIncome ? 'text-success' : 'text-foreground'
         const walletName = bill.wallet?.name || bill.walletId
         const envelope = envelopeState({ type: bill.type, settled: isSettled, dueDays: typeof dueDays === 'number' ? dueDays : null })
         const categoryName = bill.category?.name || bill.categoryId
@@ -155,15 +156,17 @@ export function BillsList({
             <CardContent className="p-4 sm:p-5">
               <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
                 <div className="flex min-w-0 items-start gap-3">
-                {/* Each bill is an envelope: sealed while due, tilted forward when due within 3 days,
+                {/* Each bill is an envelope: sealed while due,
                     an amber tab when late, opened and stamped once paid; income carries a coin. */}
+                <Slot className="h-14 w-16">
                 <EnvelopeSprite
                   state={envelope}
-                  className={`mt-0.5 h-10 w-auto shrink-0 ${envelope === 'soon' ? '-rotate-6 -translate-y-0.5' : ''} ${isSettled ? 'opacity-80' : ''}`}
+                  className={`h-9 w-auto shrink-0 ${isSettled ? 'opacity-80' : ''}`}
                 />
+                </Slot>
                 <div className="space-y-3 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <p className="text-base font-semibold text-foreground truncate">{bill.name}</p>
+                    <p className="truncate text-lg leading-tight text-foreground">{bill.name}</p>
                     {isIncome && (
                       <Badge variant="outline" className="gap-1 border-success/40 text-success">
                         <TrendingUp className="w-3.5 h-3.5" />
@@ -224,7 +227,7 @@ export function BillsList({
                 </div>
 
                 <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5">
-                  <p className={`text-xl font-bold ${statusTone}`}>
+                  <p className={`text-3xl leading-none tabular-nums ${statusTone}`}>
                     <Amount value={bill.amount} />
                   </p>
                   <div className="flex items-center gap-2">

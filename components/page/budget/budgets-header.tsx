@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Calendar, ChevronLeft, ChevronRight } from '@/components/ui/icons'
 import { ManageHeader } from '@/components/page/manage-header'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { isSameMonth } from '@/utils/budget-month'

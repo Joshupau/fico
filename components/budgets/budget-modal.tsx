@@ -26,7 +26,7 @@ import { useCreateBudget, useListBudgets, useBudgetSummary, useUpdateBudget } fr
 import { useListCategories } from '@/queries/user/category/categories'
 import { useSettingsStore } from '@/store/settings-store'
 import { getCurrencySymbol } from '@/types/settings'
-import { Check, Loader2 } from 'lucide-react'
+import { Check, Loader2 } from '@/components/ui/icons'
 import { BudgetPeriod } from '@/types/budget'
 
 const budgetSchema = z.object({

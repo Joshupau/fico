@@ -2,17 +2,19 @@
 
 import { useMemo, useState } from 'react'
 import { IonContent, IonPage } from '@ionic/react'
-import { Plus } from 'lucide-react'
+import { Plus } from '@/components/ui/icons'
 import toast from 'react-hot-toast'
 import { EmptyState } from '@/components/peacock-mascot'
 import { InvestmentActionSheet, type InvestmentAction } from '@/components/page/investments/investment-action-sheet'
 import { InvestmentCard } from '@/components/page/investments/investment-card'
+import { InvestmentGarden } from '@/components/page/investments/investment-garden'
 import { INVESTMENT_TYPES } from '@/components/page/investments/investment-meta'
 import { InvestmentSheet } from '@/components/page/investments/investment-sheet'
 import { useArchiveInvestment, useInvestmentSummary, useListInvestments } from '@/queries/user/investment/investments'
 import { useSettingsStore } from '@/store/settings-store'
 import { ManageHeader } from '@/components/page/manage-header'
 import { formatMoney } from '@/utils/formatter'
+import { gainPctOf } from '@/utils/page-scenes'
 import { useLiveHoldings } from '@/queries/crypto/prices'
 import type { Investment, InvestmentType } from '@/types/investment'
 import { useRevealAll } from '@/hooks/use-amount-reveal'
@@ -49,6 +51,18 @@ export default function InvestmentsPage() {
   const rate = invested > 0 ? (gain / invested) * 100 : Number(summary?.returnRate ?? 0)
   const money = (value: number) => formatMoney(value, currency, !showAmounts)
 
+  const plants = active.map((i) => ({
+    id: i.id,
+    name: i.name,
+    type: i.type,
+    gainPct: gainPctOf(Number(i.principalAmount) || 0, liveById[i.id]?.value ?? (Number(i.currentValue) || 0), Number(i.dividendsReceived) || 0),
+  }))
+  const goToCard = (id: string) => {
+    const el = document.getElementById(`holding-${id}`)
+    el?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+    el?.focus({ preventScroll: true })
+  }
+
   const handleArchive = (investment: Investment) =>
     archive({ id: investment.id }, { onSuccess: () => toast.success('Archived') })
 
@@ -70,7 +84,7 @@ export default function InvestmentsPage() {
         <main className="mx-auto max-w-5xl px-4 pb-10 pt-5 sm:px-6 lg:px-8">
           <ManageHeader
             statsHref="/statistics#investments"
-            eyebrow="Growing your money"
+            eyebrow="Your garden"
             title="Investments"
             loading={summaryLoading}
             summary={all.length > 0 ? `${money(worth)} total · ${gain >= 0 ? '+' : '-'}${money(Math.abs(gain))} (${rate >= 0 ? '+' : ''}${rate.toFixed(1)}%)` : undefined}
@@ -115,6 +129,7 @@ export default function InvestmentsPage() {
               </div>
             ) : (
               <div className="space-y-6">
+                {active.length > 0 && <InvestmentGarden plants={plants} onPick={goToCard} />}
                 {active.length > 0 && <div className="grid gap-3 sm:grid-cols-2">{active.map(card)}</div>}
                 {sold.length > 0 && (
                   <section aria-label="Sold">

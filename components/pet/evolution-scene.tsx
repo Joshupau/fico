@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Dialog as DialogPrimitive } from 'radix-ui'
 import { PixelPet } from '@/components/pet/pixel-pet'
 import { TextBox } from '@/components/pet/text-box'
+import { playSound } from '@/lib/sound'
 import { titleOf, type Celebration, type Evolution } from '@/store/celebration-store'
 import { cn } from '@/lib/utils'
 
@@ -37,6 +38,7 @@ export function EvolutionScene({ celebration, evolution, onClose }: { celebratio
     timers.current = []
     setShape('to')
     setPhase('done')
+    playSound('grow')
   }
 
   useEffect(() => {
@@ -45,7 +47,10 @@ export function EvolutionScene({ celebration, evolution, onClose }: { celebratio
       return
     }
     timers.current = [
-      window.setTimeout(() => setPhase('glow'), TIMING.glow),
+      window.setTimeout(() => {
+        setPhase('glow')
+        playSound('glow')
+      }, TIMING.glow),
       ...TIMING.swaps.map((at, i) => window.setTimeout(() => setShape(i % 2 ? 'from' : 'to'), at)),
       window.setTimeout(finish, TIMING.done),
     ]

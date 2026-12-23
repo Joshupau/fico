@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Check, ChevronDown, Search, SlidersHorizontal, X } from 'lucide-react'
+import { Check, ChevronDown, Search, SlidersHorizontal, X } from '@/components/ui/icons'
 import { useTransactionTags } from '@/queries/user/transaction/transaction'
 import { useListCategories } from '@/queries/user/category/categories'
 

@@ -1,7 +1,8 @@
 'use client'
 
-import { PiggyBank, ArrowDownToLine, CalendarClock, Target } from 'lucide-react'
+import { PiggyBank, ArrowDownToLine, CalendarClock, Target } from '@/components/ui/icons'
 import { useHiddenOnOpen } from '@/hooks/use-amount-reveal'
+import { Plate } from '@/components/pet/game-ui'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useSettingsStore } from '@/store/settings-store'
 import { formatMoney } from '@/utils/formatter'
@@ -55,15 +56,11 @@ export function SavingsCard({ summary, monthLabel, isPastMonth, hasSavingsWallet
   ]
 
   return (
-    <div className="relative mb-8 overflow-hidden rounded-2xl border border-border bg-card p-6 shadow-ios md:p-8">
-      <div className="absolute right-0 top-0 -mr-24 -mt-24 h-48 w-48 rounded-full bg-success/5 blur-3xl" />
+    <div className="relative mb-8 overflow-hidden rounded-2xl border border-border bg-card p-4 shadow-ios sm:p-5">
+      <Plate title={`You can save in ${monthLabel}`} icon="nest" />
       <div className="relative z-10 grid grid-cols-1 items-center gap-6 md:grid-cols-2 md:gap-8">
         <div className="space-y-3">
-          <h3 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-            <PiggyBank className="h-4 w-4 text-success" />
-            You can save in {monthLabel}
-          </h3>
-          <p className={`text-4xl font-black ${short ? 'text-destructive' : 'text-foreground'}`}>{money(canSave)}</p>
+          <p className={`text-3xl leading-none tabular-nums ${short ? 'text-destructive' : 'text-foreground'}`}>{money(canSave)}</p>
           <p className="text-sm text-muted-foreground">
             {money(income)} income − {money(budgeted)} budgets
           </p>
@@ -82,12 +79,12 @@ export function SavingsCard({ summary, monthLabel, isPastMonth, hasSavingsWallet
 
         <div className="grid grid-cols-2 gap-4">
           {tiles.map((tile) => (
-            <div key={tile.label} className="rounded-xl border border-border/50 bg-secondary/40 p-4">
+            <div key={tile.label} className="game-stat">
               <div className="mb-2 flex items-center gap-3">
                 <div className={`rounded-lg p-2 ${tile.bg}`}>
                   <tile.icon className={`h-4 w-4 ${tile.tone}`} />
                 </div>
-                <span className="text-xs font-semibold uppercase text-muted-foreground">{tile.label}</span>
+                <span className="text-xs font-semibold text-muted-foreground">{tile.label}</span>
               </div>
               <p className="break-words text-lg font-bold text-foreground">{tile.value}</p>
             </div>

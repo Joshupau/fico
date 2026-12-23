@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { IonContent, IonPage } from '@ionic/react'
-import { Plus } from 'lucide-react'
+import { Plus } from '@/components/ui/icons'
 import toast from 'react-hot-toast'
 import { EmptyState } from '@/components/peacock-mascot'
 import { GoalCard } from '@/components/page/goals/goal-card'

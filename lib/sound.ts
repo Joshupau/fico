@@ -1,0 +1,285 @@
+// Game sounds, made on the spot with the browser's own synthesizer: no files to download, and every tune
+// here is Fico's own. Browsers only allow sound after a tap, so the first tap anywhere wakes it up; a sound
+// asked for before that is skipped, never played late.
+
+import { useSoundStore } from '@/store/sound-store'
+
+type Wave = 'square' | 'triangle' | 'sawtooth' | 'noise'
+/** [wave, start Hz, end Hz, start s, length s, loudness 0-1] */
+type Note = [Wave, number, number, number, number, number]
+
+/** Note name to Hz: 'A4' is 440, 'C#5' and 'Bb3' work too. */
+export function hz(name: string): number {
+  const m = /^([A-G])([#b]?)(\d)$/.exec(name)
+  if (!m) return 0
+  const step = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1] as 'C'] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0)
+  return 440 * 2 ** ((step + 12 * (Number(m[3]) + 1) - 69) / 12)
+}
+const f = (x: number | string) => (typeof x === 'number' ? x : hz(x))
+const t = (wave: Wave, from: number | string, to: number | string, at: number, len: number, vol: number): Note => [wave, f(from), f(to), at, len, vol]
+/** Notes one after another, `each` seconds apart; '.' is a rest. */
+const run = (wave: Wave, notes: string, each: number, vol: number, len = each, at = 0): Note[] =>
+  notes.split(' ').flatMap((n, i) => (n === '.' ? [] : [t(wave, n, n, at + i * each, len, vol)]))
+
+/* The set the user picked on the sound test page (2026-12-23). Comments name each pick there. */
+export const SOUNDS = {
+  // Menus
+  select: [t('square', 660, 990, 0, 0.05, 0.09)], // Chirp
+  open: run('square', 'G5 C6 G6', 0.04, 0.09), // Sparkle
+  back: [t('triangle', 600, 300, 0, 0.09, 0.25)], // Slide down
+  bump: run('square', 'A3 E3', 0.08, 0.1), // Uh-oh
+  // Map
+  step: [t('triangle', 180, 120, 0, 0.035, 0.18)], // Soft pad
+  travel: run('triangle', 'G4 C5 E5', 0.08, 0.22, 0.1), // Little tune
+  find: [...run('square', 'G5 B5 D6', 0.06, 0.1), t('square', 'G6', 'G6', 0.18, 0.3, 0.1)], // Ta-da
+  // Battles
+  card: [t('triangle', 330, 990, 0, 0.12, 0.25)], // Rise
+  hit: [t('noise', 800, 100, 0, 0.1, 0.35), t('square', 300, 60, 0, 0.1, 0.16)], // Punch
+  crit: [0, 0.07, 0.14].flatMap((at, i) => [t('noise', 2500, 300, at, 0.07, 0.3), t('square', 300 + i * 120, 100, at, 0.07, 0.12)]), // Combo
+  miss: [t('noise', 4000, 2000, 0, 0.12, 0.1)], // Hush
+  hurt: [t('triangle', 500, 80, 0, 0.28, 0.3)], // Deflate
+  block: [t('noise', 1500, 300, 0, 0.08, 0.25), t('triangle', 300, 260, 0, 0.15, 0.3)], // Thump
+  heal: run('triangle', 'G5 B5 D6 G6 B6', 0.05, 0.22, 0.08), // Twinkle
+  win: [...run('square', 'D5 G5 B5 . D6 . B5 D6', 0.09, 0.13, 0.08), t('square', 'G6', 'G6', 0.72, 0.45, 0.12), t('triangle', 'G3', 'G3', 0.72, 0.6, 0.3)], // Hooray
+  rest: run('square', 'G4 F#4 F4 E4', 0.22, 0.08, 0.24), // Wah wah
+  // PvP and friends
+  challenge: [t('square', 'E5', 'E5', 0, 0.07, 0.12), t('square', 'A5', 'A5', 0.09, 0.18, 0.12)], // Call out
+  challenged: [t('sawtooth', 220, 440, 0, 0.3, 0.06), t('square', 'A5', 'A5', 0.3, 0.15, 0.1)], // Siren
+  versus: [
+    ...[0, 0.04, 0.08, 0.12, 0.16, 0.2, 0.24, 0.28, 0.32, 0.36].map((at) => t('noise', 3000, 1200, at, 0.04, 0.08 + at * 0.4)),
+    t('square', 'C5', 'C5', 0.42, 0.4, 0.1),
+    t('square', 'G5', 'G5', 0.42, 0.4, 0.1),
+    t('triangle', 'C3', 'C3', 0.42, 0.5, 0.35),
+  ], // Drum roll
+  pvpWin: [
+    ...run('square', 'C5 E5 G5 C6 . G5 C6', 0.1, 0.13, 0.09),
+    t('square', 'E6', 'E6', 0.7, 0.5, 0.13),
+    t('triangle', 'C3', 'C3', 0, 0.4, 0.3),
+    t('triangle', 'G3', 'G3', 0.4, 0.3, 0.3),
+    t('triangle', 'C4', 'C4', 0.7, 0.6, 0.3),
+  ], // Champion
+  pvpLose: run('triangle', 'C5 E5 D5 C5', 0.14, 0.25, 0.2), // Good game
+  friend: run('triangle', 'E5 G5 C6', 0.08, 0.25, 0.12), // Hello
+  // Money moments
+  coin: [t('triangle', 'G6', 'G6', 0, 0.06, 0.3), t('triangle', 'C7', 'C7', 0.06, 0.25, 0.3)], // Soft coin
+  stamp: [t('noise', 5000, 3000, 0, 0.08, 0.15), t('square', 'G6', 'G6', 0.08, 0.06, 0.1), t('square', 'C7', 'C7', 0.15, 0.3, 0.1)], // Ka-ching
+  chest: [t('square', 200, 900, 0, 0.06, 0.12), t('square', 'C6', 'C6', 0.12, 0.1, 0.12), t('square', 'G6', 'G6', 0.24, 0.35, 0.12)], // Pop open
+  grow: [...run('square', 'C5 E5 G5 C6 E6', 0.1, 0.13, 0.12), t('square', 'G6', 'G6', 0.5, 0.5, 0.13), t('triangle', 'C4', 'C4', 0.5, 0.7, 0.28)], // Level up: Climb
+  glow: [
+    ...[1568, 2093, 1760, 2349, 1976, 2637, 2093, 3136].map((h, i) => t('square', h, h, [0, 0.12, 0.2, 0.35, 0.42, 0.55, 0.6, 0.72][i], 0.06, 0.06)),
+    t('triangle', 262, 1047, 0, 0.9, 0.16),
+  ], // Evolution: Starburst
+  badge: [t('sawtooth', 'C5', 'C5', 0, 0.1, 0.06), t('sawtooth', 'C5', 'C5', 0.12, 0.1, 0.06), t('sawtooth', 'G5', 'G5', 0.24, 0.4, 0.06)], // Trumpet
+} satisfies Record<string, Note[]>
+export type SoundName = keyof typeof SOUNDS
+
+/* Tunes, one step per eighth note, looped. Lead and bass are note names ('.' is a rest); bass() spells a
+   line from one root per bar. Drums: k kick, s snare, h hat. */
+interface Tune {
+  beat: number
+  lead: string
+  bass: string
+  drums?: string
+  /** Lead voice; square unless set. */
+  wave?: Wave
+  /** Lead loudness and note length in beats. */
+  vol?: number
+  hold?: number
+}
+/** One bar of 8 steps per root, from a pattern: R root, 5 its fifth, 8 its octave, '.' rest. */
+function bass(roots: string, pattern: string, steps?: number) {
+  const line = roots.split(' ').flatMap((r) => [...pattern].map((c) => (c === '.' ? '.' : c === 'R' ? r : c === '5' ? String(hz(r) * 1.5) : String(hz(r) * 2))))
+  return line.slice(0, steps ?? line.length).join(' ')
+}
+export const TUNES = {
+  // Night trail: slow and dreamy, D minor.
+  map: {
+    beat: 0.3,
+    wave: 'triangle',
+    vol: 0.16,
+    hold: 1.8,
+    lead: 'D5 . F5 . A5 . . . G5 . F5 . E5 . . . F5 . E5 . D5 . C5 . D5 . . . . . . . A4 . D5 . F5 . . . E5 . D5 . C5 . . . Bb4 . A4 . G4 . A4 . D5 . . . . . . .',
+    bass: bass('D3 C3 Bb2 A2 D3 C3 Bb2 A2', 'R...5...'),
+  },
+  // Morning coffee: laid back with a light beat.
+  home: {
+    beat: 0.26,
+    vol: 0.05,
+    lead: 'E5 . . C5 . . D5 . E5 . G5 . E5 . . . D5 . . B4 . . C5 . D5 . . . . . . . E5 . . C5 . . D5 . E5 . A5 . G5 . . . F5 . E5 . D5 . C5 . . . . . . . . .',
+    bass: bass('C3 G2 A2 F2 C3 G2 F2 C3', 'R..5..8.'),
+    drums: 'k.h.s.h.',
+  },
+  // Coin counter: cheerful shop tune.
+  shop: {
+    beat: 0.17,
+    lead: 'C5 E5 G5 . E5 . C5 . D5 F5 A5 . F5 . D5 . E5 G5 C6 . G5 . E5 . D5 . G4 . . . . . C5 E5 G5 . E5 . C5 . F5 A5 C6 . A5 . F5 . E5 . D5 . G5 . B4 . C5 . . . . . . .',
+    bass: bass('C3 D3 C3 G2 C3 F2 G2 C3', 'R.5.R.5.'),
+    drums: 'k.h.k.s.',
+  },
+  // Spooky cave: low and tense, for monster battles.
+  battle: {
+    beat: 0.18,
+    wave: 'sawtooth',
+    vol: 0.04,
+    lead: 'E4 . F4 . E4 . . . E4 . F4 . G4 . F4 . E4 . F4 . E4 . . . B3 . C4 . D4 . Eb4 .',
+    bass: bass('E2 E2 E2 B2', 'R.R.R.R.'),
+    drums: 'k...s...',
+  },
+  // Final round: big and dramatic, for battles with a friend.
+  pvp: {
+    beat: 0.12,
+    vol: 0.06,
+    lead: 'A4 A4 A4 . C5 . A4 . E5 . D5 . C5 . B4 . A4 A4 A4 . C5 . E5 . A5 . G5 . E5 . . . F5 F5 F5 . E5 . D5 . C5 . B4 . C5 . D5 . E5 E5 E5 . G#5 . B5 . A5 . . . . . . .',
+    bass: bass('A2 A2 A2 C3 F2 G2 E2 A2', 'RRRRRRRR'),
+    drums: 'kkskkksk',
+  },
+} satisfies Record<string, Tune>
+export type TuneName = keyof typeof TUNES
+
+let ctx: AudioContext | null = null
+let out: GainNode | null = null
+let noise: AudioBuffer | null = null
+let tune: { name: TuneName; gain: GainNode; timer: number } | null = null
+/** Who wants music right now, latest last: the screen on top wins. */
+const wanted: { name: TuneName }[] = []
+
+/** Called from a real tap or key press: the only moment a browser lets sound start. */
+function wake() {
+  const { effects, music } = useSoundStore.getState()
+  if (!effects && !music) return stopTune()
+  try {
+    if (!ctx) {
+      // "Ambient" keeps the person's own music playing, and follows the iPhone's silent switch.
+      const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession
+      if (session) session.type = 'ambient'
+      ctx = new AudioContext()
+      out = ctx.createGain()
+      out.gain.value = 0.6
+      out.connect(ctx.destination)
+      noise = ctx.createBuffer(1, ctx.sampleRate / 2, ctx.sampleRate)
+      const d = noise.getChannelData(0)
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
+    }
+    if (ctx.state !== 'running' && !document.hidden) void ctx.resume().then(syncTune, () => {})
+    else syncTune()
+  } catch {
+    ctx = null // no sound on this device: the game goes on without
+  }
+}
+
+function note([wave, from, to, , len, vol]: Note, at: number, dest: AudioNode) {
+  const g = ctx!.createGain()
+  // A tiny fade at both ends, so notes don't click.
+  g.gain.setValueAtTime(0.0001, at)
+  g.gain.linearRampToValueAtTime(vol, at + 0.004)
+  g.gain.setValueAtTime(vol, at + len * 0.6)
+  g.gain.exponentialRampToValueAtTime(0.0001, at + len)
+  g.connect(dest)
+  let src: AudioScheduledSourceNode
+  if (wave === 'noise') {
+    const n = ctx!.createBufferSource()
+    n.buffer = noise
+    const f = ctx!.createBiquadFilter()
+    f.type = 'lowpass'
+    f.frequency.setValueAtTime(from, at)
+    f.frequency.exponentialRampToValueAtTime(to, at + len)
+    n.connect(f).connect(g)
+    src = n
+  } else {
+    const o = ctx!.createOscillator()
+    o.type = wave
+    o.frequency.setValueAtTime(from, at)
+    if (to !== from) o.frequency.exponentialRampToValueAtTime(to, at + len)
+    o.connect(g)
+    src = o
+  }
+  src.start(at)
+  src.stop(at + len + 0.02)
+  src.onended = () => g.disconnect()
+}
+
+export function playSound(name: SoundName) {
+  if (!useSoundStore.getState().effects || !ctx || !out || ctx.state !== 'running' || document.hidden) return
+  for (const n of SOUNDS[name] as Note[]) note(n, ctx.currentTime + 0.005 + n[3], out)
+}
+
+function stopTune() {
+  if (!tune || !ctx) return
+  clearInterval(tune.timer)
+  const g = tune.gain
+  g.gain.cancelScheduledValues(ctx.currentTime)
+  g.gain.setTargetAtTime(0, ctx.currentTime, 0.05)
+  window.setTimeout(() => g.disconnect(), 400)
+  tune = null
+}
+
+/** Starts, switches or stops the tune to match the setting and the screen. */
+function syncTune() {
+  const name = wanted.at(-1)?.name
+  const on = !!name && useSoundStore.getState().music && ctx?.state === 'running' && !document.hidden
+  if (!on) return stopTune()
+  if (tune?.name === name) return
+  stopTune()
+  const song: Tune = TUNES[name]
+  const steps = (s: string) => s.split(' ').map((n) => (n === '.' ? 0 : f(Number(n) || n)))
+  const lead = steps(song.lead)
+  const low = steps(song.bass)
+  const drums = song.drums ? [...song.drums] : []
+  const { beat } = song
+  const gain = ctx!.createGain()
+  gain.gain.value = 0.5
+  gain.connect(out!)
+  let i = 0
+  let at = ctx!.currentTime + 0.08
+  // A little ahead of the clock, so a busy page doesn't make the tune stutter.
+  const fill = () => {
+    if (at < ctx!.currentTime) at = ctx!.currentTime + 0.05
+    while (at < ctx!.currentTime + 0.5) {
+      const l = lead[i % lead.length]
+      const b = low[i % low.length]
+      const d = drums.length ? drums[i % drums.length] : '.'
+      if (l) note([song.wave ?? 'square', l, l, 0, beat * (song.hold ?? 1.4), song.vol ?? 0.07], at, gain)
+      if (b) note(['triangle', b, b, 0, beat * 1.1, 0.24], at, gain)
+      if (d === 'k') note(['triangle', 150, 45, 0, 0.12, 0.35], at, gain)
+      else if (d === 's') note(['noise', 3000, 800, 0, 0.1, 0.12], at, gain)
+      else if (d === 'h') note(['noise', 9000, 7000, 0, 0.03, 0.05], at, gain)
+      at += beat
+      i++
+    }
+  }
+  fill()
+  tune = { name, gain, timer: window.setInterval(fill, 150) }
+}
+
+/** Asks for a tune while a screen is open. Returns the way to stop asking. */
+export function requestTune(name: TuneName) {
+  const me = { name }
+  wanted.push(me)
+  syncTune()
+  return () => {
+    wanted.splice(wanted.indexOf(me), 1)
+    syncTune()
+  }
+}
+
+/** Mount once: wakes sound on taps, sleeps with the app, and follows the settings. */
+export function installSound() {
+  const events = ['pointerup', 'touchend', 'keydown'] as const
+  events.forEach((e) => window.addEventListener(e, wake, { passive: true, capture: true }))
+  const hide = () => {
+    if (!ctx) return
+    if (document.hidden) {
+      stopTune()
+      void ctx.suspend().catch(() => {})
+    } else void ctx.resume().then(syncTune, () => {})
+  }
+  document.addEventListener('visibilitychange', hide)
+  // Turning a switch on is itself a tap, so sound may start right there.
+  const off = useSoundStore.subscribe(wake)
+  return () => {
+    events.forEach((e) => window.removeEventListener(e, wake, { capture: true }))
+    document.removeEventListener('visibilitychange', hide)
+    off()
+    stopTune()
+  }
+}

@@ -15,6 +15,7 @@ import { useIsAuthenticated, useAuthLoading, useUser } from '@/store/auth-store'
 import { Capacitor } from '@capacitor/core';
 import { logAppActivity } from '@/queries/user/admin';
 import { signalAppReady } from '@/lib/motion';
+import { installSound, requestTune } from '@/lib/sound';
 
 import SignInPage from '@/ionic-pages/SignInPage';
 import SignUpPage from '@/ionic-pages/SignUpPage';
@@ -40,7 +41,10 @@ import ProfilePage from '@/ionic-pages/ProfilePage';
 import PrivacyPage from '@/ionic-pages/PrivacyPage';
 import AdminPage from '@/ionic-pages/AdminPage';
 import BattlePage from '@/ionic-pages/BattlePage';
+import WorldPage from '@/ionic-pages/WorldPage';
 import PetPage, { PetDressPage, PetMilestonesPage } from '@/ionic-pages/PetPage';
+import FriendsPage from '@/ionic-pages/FriendsPage';
+import { rememberReferral } from '@/utils/referral';
 import { TransactionsPage } from '@/ionic-pages/TransactionsPage';
 import { WalletsPage } from '@/ionic-pages/WalletsPage';
 import { FicoLoading } from '@/components/ui/fico-loading';
@@ -92,8 +96,10 @@ const GuardedWallets = withAuth(WalletsPage);
 const GuardedAdmin = withAuth(AdminPage);
 const GuardedPet = withAuth(PetPage);
 const GuardedBattle = withAuth(BattlePage);
+const GuardedWorld = withAuth(WorldPage);
 const GuardedPetDress = withAuth(PetDressPage);
 const GuardedPetMilestones = withAuth(PetMilestonesPage);
+const GuardedFriends = withAuth(FriendsPage);
 
 setupIonicReact({
   mode: 'md', // Use Material Design by default, auto-switches on iOS
@@ -111,6 +117,11 @@ function AppShellInner() {
   // the on-device database (see utils/onboarding.ts).
   const onCallback = location.pathname === '/auth/callback';
 
+  // The tune under everything: the shop pages have their own, every other signed-in screen gets Home's.
+  // The Map and battles ask for theirs on top, so theirs wins while they are open.
+  const baseTune = !isAuthenticated || hideNav ? null : ['/wishlist', '/investments'].includes(location.pathname) ? 'shop' : 'home';
+  useEffect(() => (baseTune ? requestTune(baseTune) : undefined), [baseTune]);
+
   // The launch splash leaves once we know which screen to show (after the session check), on the
   // frame after that screen has rendered.
   useEffect(() => {
@@ -118,6 +129,9 @@ function AppShellInner() {
     const id = requestAnimationFrame(() => signalAppReady());
     return () => cancelAnimationFrame(id);
   }, [isAuthLoading]);
+
+  // An invite link (…?ref=CODE) opened by someone already signed in still adds the friend (useSocialSync).
+  useEffect(() => rememberReferral(), []);
 
   // One traffic ping per app open (and per account switch).
   useEffect(() => {
@@ -164,16 +178,18 @@ function AppShellInner() {
           <Route exact path="/admin" component={GuardedAdmin} />
           <Route exact path="/pet" component={GuardedPet} />
           <Route exact path="/pet/battle" component={GuardedBattle} />
+          <Route exact path="/pet/world" component={GuardedWorld} />
           <Route exact path="/pet/dress" component={GuardedPetDress} />
           <Route exact path="/pet/milestones" component={GuardedPetMilestones} />
+          <Route exact path="/pet/friends" component={GuardedFriends} />
           <Route exact path="/">
             {!isAuthLoading && <Redirect to={isAuthenticated ? '/dashboard' : '/signin'} />}
           </Route>
         </IonRouterOutlet>
       </div>
       <UpdateBar />
-      {/* The chat button would sit on the cards during a battle. */}
-      {!fullScreen && location.pathname !== '/pet/battle' && <FloatingAgent />}
+      {/* The chat button would sit on the cards during a battle, and on the map's buttons. */}
+      {!fullScreen && !['/pet/battle', '/pet/world'].includes(location.pathname) && <FloatingAgent />}
       {isAuthenticated && !onCallback && <AppBadge />}
     </div>
   );
@@ -182,6 +198,7 @@ function AppShellInner() {
 export default function AppShell() {
   useEffect(() => installViewportFix(), []);
   useEffect(() => registerServiceWorker(), []);
+  useEffect(() => installSound(), []);
   return (
     <Providers>
       <IonApp>

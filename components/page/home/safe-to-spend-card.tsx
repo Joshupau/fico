@@ -2,14 +2,18 @@
 
 import { useState } from 'react'
 import { differenceInCalendarDays, format, parseISO, startOfDay } from 'date-fns'
-import { Pencil } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Slot, StatBox } from '@/components/pet/game-ui'
+import { HpBar } from '@/components/pet/hp-bar'
+import { PaydayRoad } from '@/components/pet/payday-road'
+import { EnvelopeSprite } from '@/components/pet/pixel-sprites'
+import { InstitutionLogo } from '@/components/ui/institution-logo'
+import { getInstitution, matchInstitution } from '@/lib/ph-institutions'
 import { useSettingsStore } from '@/store/settings-store'
 import { walletCounts, type SafeToSpend } from '@/utils/safe-to-spend'
 import { SafeToSpendWalletsSheet } from '@/components/page/home/safe-to-spend-wallets-sheet'
 
-const RING = 2 * Math.PI * 42
 const SHOWN_BILLS = 3
 
 /**
@@ -29,7 +33,7 @@ function BillsBefore({ result, money, payday }: { result: SafeToSpend; money: (n
 
   if (!result.billsDue.length) {
     return (
-      <p className="mt-3 border-t border-border pt-3 text-xs text-muted-foreground">
+      <p className="mt-4 text-sm text-muted-foreground">
         No bills due before {until}.{nextLine && <> {nextLine}</>}
       </p>
     )
@@ -38,32 +42,34 @@ function BillsBefore({ result, money, payday }: { result: SafeToSpend; money: (n
   const shown = result.billsDue.slice(0, SHOWN_BILLS)
   const more = result.billsDue.length - shown.length
   return (
-    <div className="mt-3 border-t border-border pt-3 text-sm">
-      <div className="flex justify-between gap-2">
-        <span className="text-muted-foreground">Bills before {until}</span>
-        <span className="font-semibold tabular-nums text-foreground">{money(Math.round(result.billsBefore))}</span>
+    <div className="mt-4 text-sm">
+      <div className="flex items-baseline justify-between gap-2">
+        <h3 className="text-base text-foreground">Bills on the way</h3>
+        <span className="tabular-nums text-foreground">{money(Math.round(result.billsBefore))}</span>
       </div>
-      <ul className="mt-1.5 space-y-1">
+      <ul className="mt-2 space-y-2">
         {shown.map((bill, i) => {
           const due = parseISO(bill.dueDate)
-          const overdue = differenceInCalendarDays(due, today) < 0
+          const days = differenceInCalendarDays(due, today)
           return (
-            <li key={`${bill.dueDate}-${i}`} className="flex items-baseline justify-between gap-2">
-              <span className="min-w-0 truncate text-foreground">
-                {bill.name || 'Bill'}
-                <span className={overdue ? 'text-destructive' : 'text-muted-foreground'}>
-                  {' · '}
-                  {overdue ? 'overdue' : format(due, 'MMM d')}
+            <li key={`${bill.dueDate}-${i}`} className="flex items-center gap-3">
+              <Slot>
+                <EnvelopeSprite state={days < 0 ? 'late' : days <= 3 ? 'soon' : 'later'} className="h-7 w-auto" />
+              </Slot>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-base leading-tight text-foreground">{bill.name || 'Bill'}</span>
+                <span className={`block text-xs ${days < 0 ? 'text-destructive' : 'text-muted-foreground'}`}>
+                  {days < 0 ? 'Overdue' : days === 0 ? 'Due today' : `${format(due, 'MMM d')}, in ${days} day${days === 1 ? '' : 's'}`}
                 </span>
               </span>
-              <span className="shrink-0 tabular-nums text-foreground">{money(Math.round(bill.amount))}</span>
+              <span className="shrink-0 text-base tabular-nums text-foreground">{money(Math.round(bill.amount))}</span>
             </li>
           )
         })}
       </ul>
       <p className="mt-1.5 text-xs text-muted-foreground">
-        {more > 0 && <>+{more} more · </>}
-        Already taken out of until {until}.
+        {more > 0 && <>{more} more not shown. </>}
+        Already taken out of the money you have until {until}.
         {result.extraBefore > 0 && <> Planned income of {money(Math.round(result.extraBefore))} is added in.</>}
         {nextLine && <> {nextLine}</>}
       </p>
@@ -84,8 +90,8 @@ function PlansBefore({ result, money, payday }: { result: SafeToSpend; money: (n
   const until = payday ? 'payday' : 'month end'
   const ifAll = Math.round(result.usableIfPlans)
   return (
-    <div className="mt-3 border-t border-border pt-3 text-sm">
-      <span className="text-muted-foreground">Planned before {until}</span>
+    <div className="mt-4 text-sm">
+      <h3 className="text-base text-foreground">Planned before {until}</h3>
       <ul className="mt-1.5 space-y-1">
         {result.plansDue.map((plan, i) => (
           <li key={`${plan.date}-${i}`} className="flex items-baseline justify-between gap-2">
@@ -115,7 +121,7 @@ function PlansBefore({ result, money, payday }: { result: SafeToSpend; money: (n
   )
 }
 
-/** Today's allowance as a ring that empties as you spend, with payday and the money kept aside. */
+/** Today's allowance as an HP bar that drains as you spend, and the road to payday with the bills on it. */
 export function SafeToSpendBody({
   result,
   loading,
@@ -134,7 +140,6 @@ export function SafeToSpendBody({
   const [sheetOpen, setSheetOpen] = useState(false)
   const active = wallets.filter((w) => w.status !== 'archived')
   const countedWallets = active.filter((w) => walletCounts(w, rules?.[String(w._id ?? w.id ?? '')]))
-  const counted = countedWallets.map((w) => String(w.name))
   const kept =
     floor +
     countedWallets.reduce((sum, w) => sum + Math.min(Number(w.balance) || 0, Number(rules?.[String(w._id ?? w.id ?? '')]?.min) || 0), 0)
@@ -146,66 +151,36 @@ export function SafeToSpendBody({
   const over = left < 0
   // Share of today's allowance still left. Empty when over pace or short.
   const share = result.perDay > 0 ? Math.min(1, Math.max(0, result.leftToday / result.perDay)) : 0
-  const tone = result.short || over ? 'text-destructive' : share < 0.25 ? 'text-warning' : 'text-success'
-  const centre = money(result.short ? Math.round(Math.abs(result.usable)) : Math.abs(left))
+  const amount = money(result.short ? Math.round(Math.abs(result.usable)) : Math.abs(left))
   const payday = result.nextIncomeDate ? parseISO(result.nextIncomeDate) : null
 
   return (
     <div>
-      <div className="flex items-center gap-4">
-        <div className="relative h-28 w-28 shrink-0">
-          <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90" aria-hidden>
-            <circle cx="50" cy="50" r="42" fill="none" strokeWidth="9" className="stroke-secondary" />
-            <circle
-              cx="50"
-              cy="50"
-              r="42"
-              fill="none"
-              strokeWidth="9"
-              strokeLinecap="round"
-              strokeDasharray={RING}
-              strokeDashoffset={RING * (1 - share)}
-              className={`stroke-current transition-[stroke-dashoffset] duration-500 ${tone}`}
-            />
-          </svg>
-          <div className="absolute inset-0 flex flex-col items-center justify-center text-center leading-tight">
-            <span
-              className={`font-heading font-bold tabular-nums ${centre.length > 9 ? 'text-sm' : 'text-lg'} ${over || result.short ? 'text-destructive' : 'text-foreground'}`}
-            >
-              {centre}
-            </span>
-            <span className="text-[11px] text-muted-foreground">{result.short ? 'short' : over ? 'over today' : 'left today'}</span>
-          </div>
-        </div>
+      <div className="flex items-end justify-between gap-3">
+        <p className={`min-w-0 truncate text-4xl leading-none tabular-nums ${over || result.short ? 'text-destructive' : 'text-foreground'}`}>{amount}</p>
+        <p className="shrink-0 text-sm text-muted-foreground">{result.short ? 'short' : over ? 'over today' : 'left today'}</p>
+      </div>
+      <HpBar pct={share * 100} className="mt-2.5 h-6" />
+      <p className="mt-1.5 flex justify-between gap-3 text-sm tabular-nums text-muted-foreground">
+        <span>Spent {money(spentToday)}</span>
+        <span>{money(Math.round(result.perDay))} a day</span>
+      </p>
 
-        <dl className="min-w-0 flex-1 space-y-1.5 text-sm">
-          <div className="flex justify-between gap-2">
-            <dt className="min-w-0 text-muted-foreground">{payday ? 'Until payday' : 'Until month end'}</dt>
-            <dd className="shrink-0 whitespace-nowrap font-medium tabular-nums text-foreground">{money(Math.max(0, Math.round(result.usable)))}</dd>
-          </div>
-          <div className="flex justify-between gap-2">
-            <dt className="min-w-0 text-muted-foreground">Per day</dt>
-            <dd className="shrink-0 whitespace-nowrap font-medium tabular-nums text-foreground">{money(Math.round(result.perDay))}</dd>
-          </div>
-          <div className="flex justify-between gap-2">
-            <dt className="min-w-0 text-muted-foreground">Spent today</dt>
-            <dd className="shrink-0 whitespace-nowrap font-medium tabular-nums text-foreground">{money(spentToday)}</dd>
-          </div>
-          <div className="flex justify-between gap-2">
-            <dt className="min-w-0 text-muted-foreground">{payday ? 'Next payday' : 'Until'}</dt>
-            <dd className="truncate font-medium text-foreground">
-              {payday ? format(payday, 'MMM d') : 'month end'}
-              <span className="font-normal text-muted-foreground"> · {result.days}d</span>
-            </dd>
-          </div>
-        </dl>
+      <div className="mt-4">
+        <PaydayRoad safe={result} payday={!!payday} />
+      </div>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <StatBox label={payday ? 'Until payday' : 'Until month end'}>{money(Math.max(0, Math.round(result.usable)))}</StatBox>
+        <StatBox label={payday ? `Payday ${format(payday, 'MMM d')}` : 'Month end'}>
+          {result.days} day{result.days === 1 ? '' : 's'} away
+        </StatBox>
       </div>
 
       <BillsBefore result={result} money={money} payday={payday} />
       <PlansBefore result={result} money={money} payday={payday} />
 
       {result.short && (
-        <p className="mt-3 rounded-2xl bg-destructive/10 p-2.5 text-sm font-medium text-destructive">
+        <p className="mt-3 border-2 border-(--ink) bg-destructive/10 p-2.5 text-sm text-destructive">
           Bills before {payday ? 'payday' : 'month end'} are {money(Math.round(Math.abs(result.usable)))} more than your cash.
         </p>
       )}
@@ -213,15 +188,26 @@ export function SafeToSpendBody({
       <button
         type="button"
         onClick={() => setSheetOpen(true)}
-        className="mt-3 flex w-full items-center justify-between gap-2 border-t border-border pt-3 text-left text-sm text-muted-foreground hover:text-foreground"
+        className="game-stat mt-4 flex w-full items-center gap-3 text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
       >
-        <span className="min-w-0">
-          <span className="block truncate">
-            From <span className="font-semibold text-foreground">{counted.length ? counted.join(', ') : 'no wallets'}</span>
+        <span className="min-w-0 flex-1">
+          <span className="flex flex-wrap gap-1.5">
+            {countedWallets.length === 0 && <span className="text-sm text-foreground">No wallets counted</span>}
+            {countedWallets.map((w) => (
+              <span key={String(w._id ?? w.id)} className="flex max-w-full items-center gap-1.5 text-sm text-foreground">
+                <InstitutionLogo
+                  institution={getInstitution(w.institution) ?? matchInstitution(w.name)}
+                  fallbackLabel={String(w.name)}
+                  fallbackColor={w.color?.trim() || undefined}
+                  className="size-6 border-2 border-(--ink) text-[9px]"
+                />
+                <span className="truncate pr-1.5">{w.name}</span>
+              </span>
+            ))}
           </span>
-          {kept > 0 && <span className="block text-xs">Keeping {money(kept)} in minimums and aside</span>}
+          {kept > 0 && <span className="mt-1.5 block text-xs text-muted-foreground">{money(kept)} kept aside, never counted</span>}
         </span>
-        <Pencil className="h-4 w-4 shrink-0" />
+        <span className="shrink-0 text-sm text-primary">Change</span>
       </button>
       <SafeToSpendWalletsSheet open={sheetOpen} onClose={() => setSheetOpen(false)} wallets={wallets} money={money} />
     </div>

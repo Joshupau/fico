@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
-import { TriangleAlert } from 'lucide-react'
+import { TriangleAlert } from '@/components/ui/icons'
 import { chipClass, Field, FormSheet, fieldClass, scrollRowClass } from '@/components/ui/form-sheet'
 import { useAffectsBalanceRangeCount, useSetAffectsBalanceRange } from '@/queries/user/transaction/transaction'
 import type { SetAffectsBalanceRangeData } from '@/types/transaction'
