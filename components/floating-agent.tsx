@@ -608,6 +608,7 @@ export function FloatingAgent() {
   }
 
   const isTransfer = pendingTransaction?.type === 'transfer'
+  const onLeft = cornerRef.current === 'tl' || cornerRef.current === 'bl'
   const showSuggestions = messages.length <= 1 && !isProcessing && !isOcring && !showWalletPicker
   const busy = isProcessing || isOcring
 
@@ -850,16 +851,17 @@ export function FloatingAgent() {
           onPointerCancel={endDrag}
           aria-label={isOpen ? 'Close Fico' : 'Open Fico'}
           aria-expanded={isOpen}
-          style={{ translate: tucked ? `${tucked * 70}% 0` : undefined, opacity: tucked ? 0.55 : undefined }}
-          className={`relative flex h-14 w-14 lg:h-16 lg:w-16 touch-none select-none items-center justify-center rounded-full bg-card shadow-ios-lg ring-2 ring-primary/40 transition-[transform,box-shadow,scale,translate,opacity] duration-(--dur-press) ease-[ease] hover:ring-primary active:scale-[0.96] ${
+          // On phones it rests flush with the screen edge, mostly over the page's side margin (--edge).
+          style={{ translate: tucked ? `${tucked * 70}% 0` : isOpen || dragging ? undefined : `calc(var(--edge) * ${onLeft ? -1 : 1}) 0`, opacity: tucked ? 0.55 : undefined }}
+          className={`relative flex h-12 w-12 [--edge:16px] lg:h-16 lg:w-16 lg:[--edge:0px] touch-none select-none items-center justify-center rounded-full bg-card shadow-ios-lg ring-2 ring-primary/40 transition-[transform,box-shadow,scale,translate,opacity] duration-(--dur-press) ease-[ease] hover:ring-primary active:scale-[0.96] ${
             isOpen ? 'scale-95' : 'scale-100'
           }`}
         >
           {/* Both stay mounted and cross-fade, so the peacock never re-decodes on close. */}
           <X size={24} aria-hidden="true" className={`absolute text-primary transition-[opacity,rotate] duration-200 ${isOpen ? 'rotate-0 opacity-100' : '-rotate-90 opacity-0'}`} />
           <span aria-hidden={isOpen} className={`flex items-center justify-center transition-[opacity,scale] duration-200 ${isOpen ? 'scale-75 opacity-0' : 'scale-100 opacity-100'}`}>
-            <MyPetAvatar className="h-14 w-14" label="Fico, your financial advisor" />
-            <span className="absolute right-0 top-0 h-4 w-4 rounded-full border-2 border-card bg-success" />
+            <MyPetAvatar className="h-12 w-12 lg:h-14 lg:w-14" label="Fico, your financial advisor" />
+            <span className="absolute left-0 top-0 h-3.5 w-3.5 rounded-full border-2 border-card bg-success" />
           </span>
         </button>
 

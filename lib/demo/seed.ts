@@ -73,4 +73,23 @@ export async function seedDemo(engine: LocalEngine, today = new Date()): Promise
   const due = (d: number) => new Date(today.getFullYear(), today.getMonth() + (d < today.getDate() ? 1 : 0), d, 12).toISOString()
   await rpc('bills_create', { p_name: 'Rent (demo)', p_amount: 9000, p_due_date: due(5), p_is_recurring: true, p_type: 'bill', p_category_id: bills, p_recurring_frequency: 'monthly', p_wallet_id: bank })
   await rpc('bills_create', { p_name: 'Phone plan (demo)', p_amount: 999, p_due_date: due(22), p_is_recurring: true, p_type: 'bill', p_category_id: bills, p_recurring_frequency: 'monthly', p_wallet_id: ewallet })
+
+  // Something on each shelf of the wishlist, and a few holdings that grew by different amounts.
+  const inDays = (n: number) => new Date(today.getFullYear(), today.getMonth(), today.getDate() + n, 12).toISOString().slice(0, 10)
+  for (const [name, price, priority, target_date] of [
+    ['Running shoes (demo)', 3200, 'need', inDays(20)],
+    ['Backpack (demo)', 1500, 'need', null],
+    ['Headphones (demo)', 4500, 'want', inDays(60)],
+    ['New phone (demo)', 68000, 'want', null],
+    ['Family trip (demo)', 260000, 'someday', null],
+  ] as const) await insert('wishlist_items', { name, price, priority, target_date })
+  for (const [name, type, put, value] of [
+    ['Demo index fund', 'mutual_funds', 10000, 11600],
+    ['Demo bank shares', 'stocks', 8000, 10800],
+    ['Demo coin', 'crypto', 5000, 4100],
+    ['Demo bond', 'bonds', 12000, 12500],
+  ] as const) {
+    const row = (await rpc('investments_create', { p_name: name, p_type: type, p_principal_amount: put, p_start_date: day(3, 5), p_currency: 'PHP', p_platform: null, p_wallet_id: null, p_category_id: null, p_maturity_date: null, p_expected_return_rate: null, p_notes: null, p_tags: [] })).data
+    await rpc('investments_update_value', { p_id: row.id, p_value: value, p_date: null, p_notes: null })
+  }
 }

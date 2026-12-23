@@ -11,7 +11,7 @@ export default function CategoriesPage() {
   return (
     <IonPage>
       <IonContent className="bg-background text-foreground transition-colors duration-300">
-        <div className="p-6 max-w-7xl mx-auto">
+        <div className="mx-auto max-w-5xl px-4 pb-10 pt-5 sm:px-6 lg:px-8">
           <CategoriesHeader 
             onAddCategory={() => setIsModalOpen(true)}
             searchQuery={searchQuery}
