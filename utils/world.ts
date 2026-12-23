@@ -4,6 +4,7 @@
 // Nothing here costs anything or blocks a page: a closed land only means "come back at this level".
 
 import { MONSTERS, monsterById, monsterState } from './battle'
+import { BOSSES, bossById, bossState } from './bosses'
 import { LANDS, landAt, type Growth, type Land } from './page-scenes'
 import { TROPHIES, type TrophyId } from './pet'
 import type { InvestmentType } from '@/types/investment'
@@ -84,11 +85,11 @@ export const TILES: Record<Land, string[]> = {
 }
 const SOLID = new Set(['T', '^', '~'])
 
-export type PlaceId = 'bank' | 'shop' | 'post' | 'garden' | 'nest' | 'bridge' | 'barn'
+export type PlaceId = 'bank' | 'shop' | 'post' | 'garden' | 'nest' | 'bridge' | 'barn' | 'camp'
 export interface Thing {
   id: string
   land: Land
-  kind: 'place' | 'monster' | 'trophy' | 'sign'
+  kind: 'place' | 'monster' | 'boss' | 'trophy' | 'sign'
   x: number
   y: number
   w: number
@@ -105,6 +106,7 @@ export const THINGS: Thing[] = [
   place('nest', 7, 6, 2, 2),
   place('bridge', 13, 6, 3, 2),
   place('barn', 3, 10, 3, 3),
+  place('camp', 8, 10, 2, 2),
   one('sign', 'meadow', 'town', 15, 5),
   one('monster', 'meadow', 'imp', 12, 11),
   one('monster', 'meadow', 'flea', 15, 12),
@@ -125,6 +127,10 @@ export const THINGS: Thing[] = [
   one('monster', 'summit', 'dragon', 9, 1),
   one('trophy', 'summit', 'chest', 6, 3),
   one('trophy', 'summit', 'peacock', 11, 3),
+  one('boss', 'meadow', 'golem', 15, 9),
+  one('boss', 'grove', 'ogre', 16, 3),
+  one('boss', 'lake', 'leech', 1, 8),
+  one('boss', 'summit', 'colossus', 15, 4),
 ]
 
 export interface Spot {
@@ -238,6 +244,7 @@ export const PLACES: Record<PlaceId, { name: string; page: string; href: string;
   garden: { name: 'Garden', page: 'Investments', href: '/investments', line: (f) => (f.plants === null ? 'Your investments grow here.' : f.plants.length ? `${n(f.plants.length, 'plant')} growing.` : 'Nothing planted yet.') },
   nest: { name: 'Nest', page: 'Goals', href: '/goals', line: (f) => (f.goals === null ? 'Your savings goals are built here.' : f.goals ? `${n(f.goals, 'goal')}, ${Math.floor(f.goalPct ?? 0)}% built.` : 'No goal yet. Start a nest.') },
   bridge: { name: 'Bridge', page: 'Debts & loans', href: '/debts', line: (f) => (f.debts === null ? 'Each payment lays a plank.' : f.debts ? `${Math.floor(f.debtPct ?? 0)}% built. Each payment lays a plank.` : 'Nothing owed. The way is clear.') },
+  camp: { name: 'Camp', page: 'Raids & loot', href: '/pet/raids', line: () => 'Fight a boss with friends, and look through your loot bag.' },
   barn: { name: 'Barn', page: 'Budgets', href: '/budgets', line: (f) => (f.budgets === null ? 'Budgets are stored here.' : f.budgets ? `${n(f.budgets, 'budget')} stored here.` : 'No budget yet. Fill the first sack.') },
 }
 
@@ -262,9 +269,17 @@ const SIGNS: Record<string, string> = {
 export interface Talk {
   title: string
   line: string
-  action?: { label: string; href?: string; fight?: string }
+  action?: { label: string; href?: string; fight?: string; boss?: string }
 }
-export function talk(t: Thing, facts: WorldFacts, beaten: string[], earned: Set<string>): Talk {
+/** `bosses` is the list of bosses beaten. */
+export function talk(t: Thing, facts: WorldFacts, beaten: string[], earned: Set<string>, bosses: string[] = []): Talk {
+  if (t.kind === 'boss') {
+    const b = bossById(t.id)!
+    const s = bossState(b, beaten, new Set(bosses.map((id) => `boss:${id}`)))
+    if (s === 'asleep') return { title: '???', line: `Something huge is asleep here. Beat ${monsterById(b.after)!.name} to wake it.` }
+    if (s === 'beaten') return { title: b.name, line: `${b.friendLine} Fight it again for loot, or bring friends from the Camp.`, action: { label: 'Fight for loot', boss: b.id } }
+    return { title: b.name, line: `${b.about} The boss of ${landInfo(b.land).name} is awake!`, action: { label: 'Fight the boss', boss: b.id } }
+  }
   if (t.kind === 'place') {
     const p = PLACES[t.id as PlaceId]
     return { title: p.name, line: p.line(facts), action: { label: `Open ${p.page}`, href: p.href } }
@@ -284,3 +299,15 @@ export function talk(t: Thing, facts: WorldFacts, beaten: string[], earned: Set<
   return { title: 'Sign', line: SIGNS[t.id] }
 }
 export const landOf = (monster: string): Land => THINGS.find((t) => t.kind === 'monster' && t.id === monster)?.land ?? landAt(1).id
+
+// --- wild fights ----------------------------------------------------------------------------------------
+
+/** Chance of a wild fight on each step through tall grass. */
+export const WILD_CHANCE = 0.08
+/** A monster already beaten in this land that jumps out of the tall grass, or null. `r` is 0 to 1. */
+export function wildFoe(land: Land, beaten: string[], r: number): string | null {
+  if (r >= WILD_CHANCE) return null
+  const here = THINGS.filter((t) => t.land === land && t.kind === 'monster' && beaten.includes(t.id)).map((t) => t.id)
+  return here.length ? here[Math.floor((r / WILD_CHANCE) * here.length) % here.length] : null
+}
+export const bossThings = () => THINGS.filter((t) => t.kind === 'boss' && BOSSES.some((b) => b.id === t.id))

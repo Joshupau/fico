@@ -30,6 +30,7 @@ import {
   LEVELS,
   LOOK_NAME,
   PET_COLORS,
+  colorLock,
   SLOTS,
   TROPHIES,
   lockText,
@@ -124,6 +125,10 @@ export default function PetPage() {
                 <PixelIcon name="signpost" className="h-4 w-4" />
                 Walk the map
               </Link>
+              <Link to="/pet/raids" className={cn(linkButton, 'mt-3 w-full border border-border bg-secondary text-foreground')}>
+                <PixelIcon name="crown" className="h-4 w-4" />
+                Raids with friends & loot bag
+              </Link>
               <div className="mt-3 grid grid-cols-2 gap-3">
                 <Link to="/pet/dress" className={cn(linkButton, 'border border-border bg-secondary text-foreground')}>
                   <Shirt className="h-4 w-4" />
@@ -193,22 +198,27 @@ export function PetDressPage() {
               <div role="group" aria-labelledby="pet-color" className="mt-2 grid grid-cols-4 gap-2 sm:grid-cols-8">
                 {PET_COLORS.map((c) => {
                   const on = state.color === c.id
+                  const lock = state.colors.includes(c.id) ? null : colorLock(c.id)
                   return (
                     <button
                       key={c.id}
                       type="button"
                       aria-pressed={on}
+                      disabled={!!lock}
+                      aria-label={lock ? `${c.name}, locked: ${lock}` : undefined}
                       onClick={() => save({ wearing: outfit(state.wearing, c.id) })}
                       className={cn(
                         'grid min-h-16 justify-items-center gap-1 rounded-2xl border px-1 py-2 transition-transform duration-(--dur-press) active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
-                        on ? 'border-gold bg-gold/10' : 'border-border bg-card'
+                        on ? 'border-gold bg-gold/10' : 'border-border bg-card',
+                        lock && 'opacity-60'
                       )}
                     >
-                      <span aria-hidden="true" className="grid size-7 grid-cols-[2fr_1fr] border-2 border-(--ink)">
+                      <span aria-hidden="true" className={cn('grid size-7 grid-cols-[2fr_1fr] border-2 border-(--ink)', lock && 'grayscale')}>
                         <span style={{ backgroundColor: c.body }} />
                         <span style={{ backgroundColor: c.accent }} />
                       </span>
                       <span className={cn('text-xs font-semibold leading-tight', on ? 'text-gold' : 'text-foreground')}>{c.name}</span>
+                      {lock && <span className="text-[10px] leading-tight text-muted-foreground">{lock}</span>}
                     </button>
                   )
                 })}
