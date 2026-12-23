@@ -39,6 +39,16 @@ const STEP_MS = 170
 const TURN: Record<Dir, number> = { down: 0, right: -Math.PI / 2, left: Math.PI / 2, up: Math.PI }
 const KEYS: Record<string, Dir> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right' }
 
+/** Game pages that used to sit on Manage. The map is now their one way in. */
+const PET_PAGES = [
+  { name: 'Pet', href: '/pet', line: 'Level up, dress up and see your trophies.' },
+  { name: 'Battle', href: '/pet/battle', line: 'Collect cards and beat the money monsters.' },
+  { name: 'Trail', href: '/pet/milestones', line: 'Every level, the clothes on the way, and your streak.' },
+  { name: 'Friends', href: '/pet/friends', line: 'See friends\u2019 pets, and invite one for a Friendship scarf.' },
+  { name: 'Most active', href: '/pet/ranks', line: 'Who used Fico on the most days. No money shown.' },
+  { name: 'With friends', href: '/together', line: 'Save together, or plan and split a trip.' },
+]
+
 export default function WorldPage() {
   const game = usePetGame()
   return (
@@ -351,7 +361,18 @@ function World({ state }: { state: PetState }) {
       {list && (
         <section aria-label="Places and lands" className="absolute inset-x-0 bottom-0 top-14 z-10 overflow-y-auto overscroll-contain border-2 border-(--ink) bg-background p-3">
           <SoundButtons className="mb-3 sm:hidden" />
-          <h2 className="px-1 font-heading text-lg text-foreground">Places</h2>
+          <h2 className="px-1 font-heading text-lg text-foreground">Your pet</h2>
+          <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+            {PET_PAGES.map((p) => (
+              <li key={p.href}>
+                <Link to={p.href} className="flex min-h-14 flex-col justify-center border border-border bg-card px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary rounded-2xl">
+                  <span className="text-sm font-semibold text-foreground">{p.name}</span>
+                  <span className="text-xs text-muted-foreground">{p.line}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <h2 className="mt-6 px-1 font-heading text-lg text-foreground">Places</h2>
           <ul className="mt-2 grid gap-2 sm:grid-cols-2">
             {(Object.keys(PLACES) as PlaceId[]).map((id) => (
               <li key={id}>
