@@ -13,12 +13,15 @@ import { TextBox } from '@/components/pet/text-box'
 import { CARDS, FLAP, KIND_NAME, cardById, outOfCards, playTurn, startBattle, type Monster, type Step } from '@/utils/battle'
 import { XP_PER_MONSTER, XP_PER_WIN_DAY, type PetState } from '@/utils/pet'
 import { skyFor } from '@/utils/pet-scene'
+import { playSound, type SoundName } from '@/lib/sound'
 import { cn } from '@/lib/utils'
 
 /** Turned toward the monster. */
 const FACING = -0.95
 /** How long a step stays: time to type it out (22 ms a letter) and read it. A tap moves on at once. */
 const stepMs = (text: string) => 650 + text.length * 26
+
+const STEP_SOUND: Partial<Record<NonNullable<Step['act']>, SoundName>> = { 'hit-foe': 'hit', 'hit-pet': 'hurt', heal: 'heal', block: 'block', 'pet-rests': 'rest' }
 
 interface BattleViewProps {
   monster: Monster
@@ -62,6 +65,14 @@ export function BattleView({ monster, hand, state, loggedToday, onWin, onAgain, 
     return () => clearTimeout(t)
   }, [playing, step])
 
+  useEffect(() => {
+    const sound = act && STEP_SOUND[act]
+    if (sound) playSound(sound)
+  }, [act, at])
+  useEffect(() => {
+    if (over && battle.result === 'won') playSound('win')
+  }, [over, battle.result])
+
   // Saved after the last line, so a level-up scene doesn't cut in. Leaving early still counts the win.
   const win = useRef<(() => void) | null>(null)
   useEffect(() => {
@@ -83,6 +94,7 @@ export function BattleView({ monster, hand, state, loggedToday, onWin, onAgain, 
     if (playing || battle.result !== 'on') return
     const turn = playTurn(battle, id, name, Math.random, monster)
     if (!turn.steps.length) return
+    playSound('card')
     if (turn.battle.result === 'won') win.current = onWin
     setBattle(turn.battle)
     setSteps(turn.steps)

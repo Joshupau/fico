@@ -2,7 +2,8 @@
 
 import { useState } from 'react'
 import { format, parseISO } from 'date-fns'
-import { Archive, MoreHorizontal, Pencil } from 'lucide-react'
+import { Archive, MoreHorizontal, Pencil } from '@/components/ui/icons'
+import { Slot } from '@/components/pet/game-ui'
 import { NestSprite } from '@/components/pet/pixel-sprites'
 import { nestStage } from '@/utils/pet-scene'
 import { useSettingsStore } from '@/store/settings-store'
@@ -42,12 +43,12 @@ export function GoalCard({ goal, progress, hideAmounts, onEdit, onArchive }: Goa
         : `By ${format(parseISO(goal.deadline), 'MMM d, yyyy')}`
 
   return (
-    <article className={`rounded-3xl border border-border bg-card p-4 shadow-ios ${reached ? 'opacity-90' : ''}`}>
+    <article className={`min-w-0 rounded-3xl border border-border bg-card p-4 shadow-ios ${reached ? 'opacity-90' : ''}`}>
       <div className="flex items-start gap-3">
         {/* The nest your pet is building: twigs fill in with the saved share; a reached goal gets an egg and a feather. */}
-        <NestSprite pct={pct} stage={nestStage(pct)} reached={reached} className="h-11 w-auto shrink-0" />
+        <Slot className="h-14 w-18"><NestSprite pct={pct} stage={nestStage(pct)} reached={reached} className="h-9 w-auto" /></Slot>
         <div className="min-w-0 flex-1">
-          <h3 className="truncate text-base font-semibold text-foreground">{goal.name}</h3>
+          <h3 className="truncate text-lg leading-tight text-foreground">{goal.name}</h3>
           <p className="truncate text-xs text-muted-foreground">{fundedBy}</p>
         </div>
         {reached && <span className="rounded-full bg-success/15 px-2.5 py-1 text-xs font-semibold text-success">Reached</span>}
@@ -75,9 +76,9 @@ export function GoalCard({ goal, progress, hideAmounts, onEdit, onArchive }: Goa
 
       <div className="mt-4 flex items-end justify-between gap-3">
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Saved so far</p>
+          <p className="text-xs text-muted-foreground">Saved so far</p>
           <TapReveal reveal={reveal} label={`${goal.name} amounts`}>
-            <p className="font-heading text-2xl font-bold tabular-nums text-foreground">{money(saved)}</p>
+            <p className="text-3xl leading-none tabular-nums text-foreground">{money(saved)}</p>
           </TapReveal>
         </div>
         <p className="pb-1 text-xs tabular-nums text-muted-foreground">of {money(Number(goal.targetAmount) || 0)}</p>
@@ -94,12 +95,12 @@ export function GoalCard({ goal, progress, hideAmounts, onEdit, onArchive }: Goa
 
       {!reached && (
         <div className="mt-4 grid grid-cols-2 gap-2">
-          <div className="rounded-2xl bg-secondary/60 p-3">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Left to save</p>
+          <div className="game-stat min-w-0">
+            <p className="text-xs text-muted-foreground">Left to save</p>
             <p className="mt-0.5 truncate text-sm font-semibold tabular-nums text-foreground">{money(remaining)}</p>
           </div>
-          <div className="rounded-2xl bg-secondary/60 p-3">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Per month</p>
+          <div className="game-stat min-w-0">
+            <p className="text-xs text-muted-foreground">Per month</p>
             <p className="mt-0.5 truncate text-sm font-semibold tabular-nums text-foreground">{monthlyNeeded === null ? '—' : money(monthlyNeeded)}</p>
           </div>
         </div>

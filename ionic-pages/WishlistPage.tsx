@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import { IonContent, IonPage } from '@ionic/react'
 import { format, differenceInCalendarDays, parseISO } from 'date-fns'
-import { Plus } from 'lucide-react'
+import { Plus } from '@/components/ui/icons'
 import toast from 'react-hot-toast'
 import { EmptyState } from '@/components/peacock-mascot'
 import { ConfirmSheet } from '@/components/ui/confirm-sheet'

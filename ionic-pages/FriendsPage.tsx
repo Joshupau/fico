@@ -9,7 +9,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
 import { IonContent, IonPage } from '@ionic/react'
 import toast from 'react-hot-toast'
-import { Copy, Share2, Swords, UserPlus } from 'lucide-react'
+import { Copy, Share2, Swords, UserPlus } from '@/components/ui/icons'
+import { PixelEmoji } from '@/components/ui/pixel-emoji'
 import { EmptyState } from '@/components/peacock-mascot'
 import { PixelPet } from '@/components/pet/pixel-pet'
 import { FlameSprite } from '@/components/pet/pixel-sprites'
@@ -122,7 +123,7 @@ function InviteCard() {
         </button>
       </div>
       <p className="mt-4 text-sm text-foreground">
-        <span aria-hidden="true">{REWARD.em} </span>
+        <PixelEmoji emoji={REWARD.em} className="mr-1" />
         When a friend joins Fico with your link, you both get the <strong>{REWARD.name}</strong> and +100 XP.
       </p>
       {(me.invited > 0 || me.wasInvited) && (

@@ -436,7 +436,7 @@ const getBillCalendar = async (params: BillCalendarParams) => {
       stats.totalBillsInRange++;
 
       const event = toCamelCase({
-        id: bill.id, name: bill.name, amount: bill.amount, dueDate: dateKey,
+        id: bill.id, name: bill.name, type: bill.type, amount: bill.amount, dueDate: dateKey,
         paymentStatus: bill.payment_status, isRecurring: bill.is_recurring,
         recurringFrequency: bill.recurring_frequency,
         categoryName: bill.category?.name, categoryColor: bill.category?.color,

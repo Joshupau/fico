@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { formatDistanceToNowStrict } from 'date-fns'
 import toast from 'react-hot-toast'
-import { Redo2, Undo2 } from 'lucide-react'
+import { Redo2, Undo2 } from '@/components/ui/icons'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useUndoStore } from '@/store/undo-store'
 import { handleApiError } from '@/utils/error-handler'

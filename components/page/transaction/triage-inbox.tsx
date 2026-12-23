@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useHiddenOnOpen } from '@/hooks/use-amount-reveal'
 import { format } from 'date-fns'
-import { ArrowLeft, ArrowRight, ArrowUp, Check, Wallet } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ArrowUp, Check, Wallet } from '@/components/ui/icons'
 import toast from 'react-hot-toast'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'

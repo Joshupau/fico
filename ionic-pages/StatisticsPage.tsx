@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, LineChart, Wallet } from 'lucide-react'
+import { ChevronLeft, ChevronRight, LineChart, Wallet } from '@/components/ui/icons'
 import { IonContent, IonPage } from '@ionic/react'
 import { Link, useHistory, useLocation } from 'react-router-dom'
 import { useListWallets } from '@/queries/user/wallet/wallets'
@@ -15,6 +15,7 @@ import { useSettingsStore } from '@/store/settings-store'
 import { formatMoney } from '@/utils/formatter'
 import { safeToSpend } from '@/utils/safe-to-spend'
 import { describePeriod, isShiftablePeriod } from '@/queries/user/transaction/period-range'
+import { Plate } from '@/components/pet/game-ui'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
@@ -44,8 +45,8 @@ const ANCHOR_SECTION: Record<string, string> = {
 function Tile({ label, value, loading, tone }: { label: string; value: string; loading?: boolean; tone?: string }) {
   return (
     <div className="min-w-0 rounded-2xl border border-border bg-card px-4 py-3 shadow-ios">
-      <p className="truncate text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{label}</p>
-      {loading ? <Skeleton className="mt-2 h-6 w-24" /> : <p className={cn('mt-1 truncate text-lg font-semibold tabular-nums', tone ?? 'text-foreground')}>{value}</p>}
+      <p className="truncate text-sm text-muted-foreground">{label}</p>
+      {loading ? <Skeleton className="mt-2 h-6 w-24" /> : <p className={cn('mt-0.5 truncate text-xl leading-tight tabular-nums', tone ?? 'text-foreground')}>{value}</p>}
     </div>
   )
 }
@@ -272,7 +273,8 @@ export default function StatisticsPage() {
 
             <InsightSectionBlock id="forecast" title="Forecast" hint="What you can spend until payday, after bills and what you keep aside.">
               {backendHasBills && (
-                <div className="rounded-2xl border border-border bg-card p-4 shadow-ios">
+                <div className="border border-border bg-card p-4 shadow-ios">
+                  <Plate title="Safe to spend" icon="shield" tight />
                   <SafeToSpendBody result={safeResult} loading={safeLoading} money={money} spentToday={safeInputs?.spentToday ?? 0} wallets={safeWallets} />
                 </div>
               )}

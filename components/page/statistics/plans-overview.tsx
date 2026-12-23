@@ -4,7 +4,8 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { useHiddenOnOpen } from '@/hooks/use-amount-reveal'
 import { Link } from 'react-router-dom'
 import { differenceInCalendarDays, format, parseISO } from 'date-fns'
-import { ChevronRight, CalendarClock, CreditCard, Gift, HandCoins, PiggyBank, TrendingUp, Wallet, type LucideIcon } from 'lucide-react'
+import { CalendarClock, CreditCard, Gift, HandCoins, PiggyBank, TrendingUp, Wallet, type LucideIcon } from '@/components/ui/icons'
+import { StatBox } from '@/components/pet/game-ui'
 import { Skeleton } from '@/components/ui/skeleton'
 import { BudgetOverview } from '@/components/page/budget/budget-overview'
 import { SavingsCard } from '@/components/page/budget/savings-card'
@@ -38,7 +39,6 @@ interface SummaryCardProps {
   title: string
   href: string
   icon: LucideIcon
-  tone: string
   loading?: boolean
   value: string
   /** A few small figures under the main number. */
@@ -47,34 +47,29 @@ interface SummaryCardProps {
 }
 
 /** One area of the app (bills, goals, ...) in a small card that opens its page. */
-function SummaryCard({ id, title, href, icon: Icon, tone, loading, value, details, hint }: Omit<SummaryCardProps, 'section'>) {
+function SummaryCard({ id, title, href, icon: Icon, loading, value, details, hint }: Omit<SummaryCardProps, 'section'>) {
   return (
     <Link
       id={id}
       to={href}
       className="group flex min-w-0 scroll-mt-28 flex-col rounded-2xl border border-border bg-card p-4 shadow-ios transition-colors hover:border-primary/40"
     >
-      <div className="flex items-center gap-2.5">
-        <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${tone}`}>
-          <Icon className="h-4 w-4" />
-        </span>
-        <h3 className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{title}</h3>
-        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+      <div className="game-plate -mx-4 -mt-4 flex min-h-11 items-center gap-2.5 px-4">
+        <Icon className="size-5 shrink-0 text-[#FFD064]" />
+        <h3 className="min-w-0 flex-1 truncate text-lg leading-tight">{title}</h3>
+        <span aria-hidden="true" className="text-[10px]">▶</span>
       </div>
       {loading ? (
-        <Skeleton className="mt-3 h-7 w-32" />
+        <Skeleton className="mt-4 h-8 w-32" />
       ) : (
-        <p className="mt-3 truncate font-heading text-2xl font-semibold tabular-nums text-foreground">{value}</p>
+        <p className="mt-4 truncate text-3xl leading-none tabular-nums text-foreground">{value}</p>
       )}
       {details.length > 0 && (
-        <dl className="mt-2 grid grid-cols-2 gap-2">
+        <div className="mt-3 grid grid-cols-2 gap-2">
           {details.map((d) => (
-            <div key={d.label} className="min-w-0 rounded-xl bg-secondary/40 px-2.5 py-2">
-              <dt className="truncate text-[11px] font-medium text-muted-foreground">{d.label}</dt>
-              <dd className={`truncate text-sm font-semibold tabular-nums ${d.tone ?? 'text-foreground'}`}>{loading ? '…' : d.value}</dd>
-            </div>
+            <StatBox key={d.label} label={d.label} tone={d.tone}>{loading ? '…' : d.value}</StatBox>
           ))}
-        </dl>
+        </div>
       )}
       {hint && !loading && <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">{hint}</p>}
     </Link>
@@ -245,7 +240,6 @@ export function PlansOverview() {
       title: 'Money',
       href: '/wallets',
       icon: Wallet,
-      tone: 'bg-primary/10 text-primary',
       loading: walletsLoading,
       value: money(money_.assets - money_.owed),
       details: [
@@ -261,7 +255,6 @@ export function PlansOverview() {
       title: 'Bills & income',
       href: '/bills',
       icon: CreditCard,
-      tone: 'bg-warning/15 text-warning',
       loading: billsLoading,
       value: money(bills.unpaidAmount),
       details: [
@@ -277,7 +270,6 @@ export function PlansOverview() {
       title: 'Goals',
       href: '/goals',
       icon: PiggyBank,
-      tone: 'bg-success/15 text-success',
       loading: goalsLoading,
       value: money(goals.remaining),
       details: [
@@ -295,7 +287,6 @@ export function PlansOverview() {
       title: 'Debts & loans',
       href: '/debts',
       icon: HandCoins,
-      tone: 'bg-destructive/10 text-destructive',
       loading: debtsLoading,
       value: signed(debts.net),
       details: [
@@ -311,7 +302,6 @@ export function PlansOverview() {
       title: 'Wishlist',
       href: '/wishlist',
       icon: Gift,
-      tone: 'bg-primary/10 text-primary',
       loading: wishlistLoading,
       value: money(wishlist.total),
       details: [
@@ -327,7 +317,6 @@ export function PlansOverview() {
       title: 'Investments',
       href: '/investments',
       icon: TrendingUp,
-      tone: 'bg-success/15 text-success',
       loading: investmentsLoading,
       value: money(invest.worth),
       details: [
@@ -343,7 +332,6 @@ export function PlansOverview() {
       title: 'Planned',
       href: '/planned',
       icon: CalendarClock,
-      tone: 'bg-accent/15 text-accent',
       loading: plannedLoading,
       value: signed(planned.net),
       details: [
@@ -361,7 +349,7 @@ export function PlansOverview() {
     return (
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {list.map((card) => (
-          <SummaryCard key={card.id} id={card.id} title={card.title} href={card.href} icon={card.icon} tone={card.tone} loading={card.loading} value={card.value} details={card.details} hint={card.hint} />
+          <SummaryCard key={card.id} id={card.id} title={card.title} href={card.href} icon={card.icon} loading={card.loading} value={card.value} details={card.details} hint={card.hint} />
         ))}
       </div>
     )

@@ -1,6 +1,6 @@
 'use client'
 
-import { Heart, Sparkles, PiggyBank, Home, HandCoins, ShieldPlus, Utensils, Car, GraduationCap, Plane, Wallet, type LucideIcon } from 'lucide-react'
+import { Heart, Sparkles, PiggyBank, Home, HandCoins, ShieldPlus, Utensils, Car, GraduationCap, Plane, Wallet, type LucideIcon } from '@/components/ui/icons'
 
 export const GROUP_ICONS: { key: string; icon: LucideIcon }[] = [
   { key: 'heart', icon: Heart },

@@ -2,7 +2,7 @@
 
 import Image from 'next/image'
 import { useEffect, useState } from 'react'
-import { Eye, EyeOff, Check, MailCheck } from 'lucide-react'
+import { Eye, EyeOff, Check, MailCheck } from '@/components/ui/icons'
 import { Link } from 'react-router-dom'
 import { useSettingsStore } from '@/store/settings-store'
 import { RegisterFormData, registerSchema } from '@/validation/auth'

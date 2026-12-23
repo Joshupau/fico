@@ -2,7 +2,9 @@
 
 import { useState } from 'react'
 import { format, differenceInCalendarDays, parseISO } from 'date-fns'
-import { ArrowDownLeft, ArrowUpRight, CheckCircle2, MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
+import { CheckCircle2, MoreHorizontal, Pencil, Trash2 } from '@/components/ui/icons'
+import { Slot } from '@/components/pet/game-ui'
+import { PixelIcon } from '@/components/pet/pixel-icons'
 import toast from 'react-hot-toast'
 import { useUpdatePlannedItem } from '@/queries/user/planned/planned-items'
 import { useSettingsStore } from '@/store/settings-store'
@@ -47,11 +49,9 @@ export function PlannedItemCard({ item, hideAmounts, onEdit, onDelete }: Planned
   return (
     <article className={`min-w-0 rounded-3xl border border-border bg-card p-4 shadow-ios ${passed || done ? 'opacity-70' : ''}`}>
       <div className="flex items-start gap-3">
-        <span className={`flex size-11 shrink-0 items-center justify-center rounded-2xl ${accent}`}>
-          {isIncome ? <ArrowDownLeft className="h-5 w-5" /> : <ArrowUpRight className="h-5 w-5" />}
-        </span>
+        <Slot className={accent}><PixelIcon name={isIncome ? 'moneyIn' : 'moneyOut'} className="size-7" /></Slot>
         <div className="min-w-0 flex-1">
-          <h3 className="truncate text-base font-semibold text-foreground">{item.name}</h3>
+          <h3 className="truncate text-lg leading-tight text-foreground">{item.name}</h3>
           <p className="truncate text-xs text-muted-foreground">
             {isIncome ? 'Coming in' : 'Going out'}
             {item.category?.name ? ` · ${item.category.name}` : ''}
@@ -90,8 +90,8 @@ export function PlannedItemCard({ item, hideAmounts, onEdit, onDelete }: Planned
 
       <div className="mt-4 flex items-end justify-between gap-3">
         <TapReveal reveal={reveal} label={`${item.name} amount`} className="min-w-0">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{item.amountLow === item.amountHigh ? 'Amount' : 'Between'}</p>
-          <p className={`truncate font-heading text-xl font-bold tabular-nums ${isIncome ? 'text-success' : 'text-foreground'}`}>
+          <p className="text-xs text-muted-foreground">{item.amountLow === item.amountHigh ? 'Amount' : 'Between'}</p>
+          <p className={`truncate text-2xl leading-tight tabular-nums ${isIncome ? 'text-success' : 'text-foreground'}`}>
             {formatRange(item.amountLow, item.amountHigh, currency, reveal.hidden)}
           </p>
         </TapReveal>

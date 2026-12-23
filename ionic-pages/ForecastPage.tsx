@@ -1,7 +1,8 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { ChevronLeft, History, RotateCcw, TrendingUp, TriangleAlert } from 'lucide-react'
+import { Plate } from '@/components/pet/game-ui'
+import { ChevronLeft, History, RotateCcw, TrendingUp, TriangleAlert } from '@/components/ui/icons'
 import { IonContent, IonPage } from '@ionic/react'
 import { useHistory } from 'react-router-dom'
 import { addDays, format, parseISO, subDays } from 'date-fns'
@@ -86,7 +87,7 @@ function LoadError({ error }: { error: unknown }) {
 function Stat({ label, value, tone }: { label: string; value: string; tone?: string }) {
   return (
     <div className="min-w-0 rounded-2xl border border-border bg-card px-4 py-3">
-      <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">{label}</p>
+      <p className="text-xs font-semibold text-muted-foreground">{label}</p>
       <p className={`mt-2 break-words text-base font-black leading-tight sm:text-lg ${tone ?? 'text-foreground'}`}>{value}</p>
     </div>
   )
@@ -223,7 +224,7 @@ function FutureView() {
       </div>
 
       {includeTypical && usual && (
-        <div className="rounded-2xl border border-border bg-card p-4">
+        <div className="border border-border bg-card p-4 shadow-ios">
           <div className="flex items-center justify-between gap-3">
             <label htmlFor="what-if-spend" className="text-sm font-semibold">
               What if I spend <span className="text-primary">{money(Math.round(dailySpend ?? usual.dailySpend))}</span> a day?
@@ -273,25 +274,19 @@ function FutureView() {
         <Stat label="Net change" value={`${change >= 0 ? '+' : '-'}${money(Math.abs(change))}`} tone={change >= 0 ? 'text-success' : 'text-destructive'} />
       </div>
 
-      <div className="rounded-2xl border border-border bg-card p-4">
-        <p className="mb-3 text-sm font-semibold">Projected cash</p>
+      <div className="border border-border bg-card p-4 shadow-ios">
+        <Plate title="Projected cash" icon="chart" tight />
         <div className="h-64 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={forecast.points} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
-              <defs>
-                <linearGradient id="gradForecast" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#0066CC" stopOpacity={0.35} />
-                  <stop offset="95%" stopColor="#0066CC" stopOpacity={0.02} />
-                </linearGradient>
-              </defs>
               <CartesianGrid strokeDasharray="3 3" stroke="rgba(128,128,128,0.15)" vertical={false} />
-              <XAxis dataKey="label" tick={{ fontSize: 10, fill: 'currentColor', opacity: 0.5 }} tickLine={false} axisLine={false} minTickGap={32} />
-              <YAxis tick={{ fontSize: 10, fill: 'currentColor', opacity: 0.5 }} tickLine={false} axisLine={false} width={56} tickFormatter={(v) => (hideAmountsOnOpen ? '' : new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(Number(v)))} />
+              <XAxis dataKey="label" tick={{ fontSize: 13, fill: 'currentColor', opacity: 0.5 }} tickLine={false} axisLine={false} minTickGap={32} />
+              <YAxis tick={{ fontSize: 13, fill: 'currentColor', opacity: 0.5 }} tickLine={false} axisLine={false} width={56} tickFormatter={(v) => (hideAmountsOnOpen ? '' : new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(Number(v)))} />
               <ReferenceLine y={0} stroke="#ef4444" strokeDasharray="4 4" />
               <Tooltip formatter={(v) => money(Number(v))} contentStyle={{ borderRadius: 12, fontSize: 12 }} />
               {planned.length > 0 && (
                 <Area
-                  type="monotone"
+                  type="stepAfter"
                   dataKey={(p: { low: number; high: number }) => [p.low, p.high]}
                   name="Planned range"
                   stroke="none"
@@ -301,7 +296,7 @@ function FutureView() {
                   tooltipType="none"
                 />
               )}
-              <Area type="monotone" dataKey="balance" name="Cash" stroke="#0066CC" strokeWidth={2} fill="url(#gradForecast)" dot={false} isAnimationActive={false} />
+              <Area type="stepAfter" dataKey="balance" name="Cash" stroke="var(--exp)" strokeWidth={3} fill="var(--exp)" fillOpacity={0.3} dot={false} isAnimationActive={false} />
             </AreaChart>
           </ResponsiveContainer>
         </div>
@@ -314,8 +309,8 @@ function FutureView() {
       </div>
 
       {(plannedItems ?? []).some((item) => item.date >= todayInput()) && (
-        <div className="rounded-2xl border border-border bg-card p-4">
-          <p className="text-sm font-semibold">Planned items</p>
+        <div className="border border-border bg-card p-4 shadow-ios">
+          <Plate title="Planned items" icon="wand" tight />
           <div className="mb-3 flex items-start justify-between gap-3">
             <p className="text-xs text-muted-foreground">Turn one off, move its date or slide its amount to see what changes. Your plan stays as it is until you save.</p>
             {savable.length > 0 && (
@@ -342,7 +337,7 @@ function FutureView() {
                 const day = whatIf.date ?? item.date
                 const shift = (by: number) => set({ date: format(addDays(parseISO(day), by), 'yyyy-MM-dd') })
                 return (
-                  <li key={item.id} className="rounded-xl bg-secondary/40 p-3">
+                  <li key={item.id} className="game-stat">
                     <div className="flex items-center justify-between gap-3">
                       <div className="min-w-0">
                         <p className={`truncate text-sm font-medium ${on ? '' : 'text-muted-foreground line-through'}`}>{item.name}</p>
@@ -392,8 +387,8 @@ function FutureView() {
       )}
 
       {forecast.budgetSpend.length > 0 && (
-        <div className="rounded-2xl border border-border bg-card p-4">
-          <p className="mb-3 text-sm font-semibold">Budgeted spending in this window</p>
+        <div className="border border-border bg-card p-4 shadow-ios">
+          <Plate title="Budgeted spending in this window" icon="sack" tight />
           <ul className="divide-y divide-border">
             {forecast.budgetSpend.map((b) => (
               <li key={b.name} className="flex items-center justify-between gap-3 py-2.5 text-sm">
@@ -405,8 +400,8 @@ function FutureView() {
         </div>
       )}
 
-      <div className="rounded-2xl border border-border bg-card p-4">
-        <p className="mb-3 text-sm font-semibold">Next on the calendar</p>
+      <div className="border border-border bg-card p-4 shadow-ios">
+        <Plate title="Next on the calendar" icon="calendar" tight />
         {upcoming.length === 0 ? (
           <p className="text-sm text-muted-foreground">No unpaid bills or income in this window.</p>
         ) : (
@@ -478,8 +473,8 @@ function LookBackView() {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-2xl border border-border bg-card p-4">
-        <label className="text-xs font-semibold uppercase tracking-[0.22em] text-muted-foreground" htmlFor="lookback-date">
+      <div className="border border-border bg-card p-4 shadow-ios">
+        <label className="text-xs font-semibold text-muted-foreground" htmlFor="lookback-date">
           Balance at the end of
         </label>
         <input
@@ -509,7 +504,7 @@ function LookBackView() {
             />
           </div>
 
-          <div className="rounded-2xl border border-border bg-card p-4">
+          <div className="border border-border bg-card p-4 shadow-ios">
             <p className="mb-3 text-sm font-semibold">Wallets on {asOf ? format(asOf, 'MMM d, yyyy') : ''}</p>
             {groups.active.length === 0 && groups.archived.length === 0 ? (
               <p className="py-2 text-sm text-muted-foreground">None of your wallets existed yet on this date.</p>
@@ -518,7 +513,7 @@ function LookBackView() {
             )}
             {groups.archived.length > 0 && (
               <>
-                <p className="mt-4 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Archived since</p>
+                <p className="mt-4 text-xs font-semibold text-muted-foreground">Archived since</p>
                 <SnapshotList rows={groups.archived} money={money} />
               </>
             )}

@@ -4,7 +4,7 @@ import { Fragment, useEffect, useMemo, useState } from 'react'
 import { Link, useHistory } from 'react-router-dom'
 import { IonPage, IonContent } from '@ionic/react'
 import { addDays, differenceInCalendarDays, format, parseISO, subDays } from 'date-fns'
-import { BarChart3, ChevronRight, CreditCard, PieChart, Plus, SlidersHorizontal, Tag, type LucideIcon } from 'lucide-react'
+import { BarChart3, ChevronRight, CreditCard, PieChart, Plus, SlidersHorizontal, Tag, type LucideIcon } from '@/components/ui/icons'
 import { EmptyState } from '@/components/peacock-mascot'
 import { FicoBalanceCard, PERIODS, type Period } from '@/components/page/home/fico-balance-card'
 import { useUser } from '@/store/auth-store'
@@ -15,16 +15,20 @@ import { useBillCalendar } from '@/queries/user/bill/bills'
 import { useListObligations } from '@/queries/user/obligation/obligations'
 import { useListInvestments } from '@/queries/user/investment/investments'
 import { useLiveHoldings } from '@/queries/crypto/prices'
-import { coinLabel, formatCoinQuantity, priceAsOf } from '@/utils/crypto-prices'
+import { coinLabel, coinLogoSrc, formatCoinQuantity, priceAsOf } from '@/utils/crypto-prices'
 import type { Investment } from '@/types/investment'
 import { resolveOrder, useHomeWidgets, type WidgetId } from '@/store/home-widgets-store'
 import { usePetGame } from '@/hooks/use-pet-game'
-import { homeScene as buildHomeScene } from '@/utils/pet-scene'
+import { envelopeState, homeScene as buildHomeScene } from '@/utils/pet-scene'
 import { CustomizeWidgetsSheet } from '@/components/page/home/customize-widgets-sheet'
 import { PaydayCard } from '@/components/page/home/payday-card'
 import { getCategoryTotal, normalizeCategoryData } from '@/components/page/statistics/statistics-utils'
 import { formatMoney } from '@/utils/formatter'
 import { Skeleton } from '@/components/ui/skeleton'
+import { BlockBar, GemSprite, PersonSprite, Plate, Slot } from '@/components/pet/game-ui'
+import { CoinSprite, EnvelopeSprite } from '@/components/pet/pixel-sprites'
+import { InstitutionLogo } from '@/components/ui/institution-logo'
+import { getInstitution, matchInstitution } from '@/lib/ph-institutions'
 import { SafeToSpendBody } from '@/components/page/home/safe-to-spend-card'
 import { useSafeToSpendInputs } from '@/hooks/use-safe-to-spend'
 import { safeToSpend } from '@/utils/safe-to-spend'
@@ -69,20 +73,6 @@ function Card({ className = '', children }: { className?: string; children: Reac
   return <section className={`rounded-3xl border border-border bg-card p-4 shadow-ios sm:p-5 ${className}`}>{children}</section>
 }
 
-function CardHeader({ title, to, linkLabel }: { title: string; to?: string; linkLabel?: string }) {
-  return (
-    <div className="mb-3 flex items-center justify-between gap-3">
-      <h2 className="font-heading text-base font-semibold text-foreground">{title}</h2>
-      {to && (
-        <Link to={to} className="hit flex items-center gap-0.5 text-sm font-semibold text-primary hover:underline">
-          {linkLabel ?? 'See all'}
-          <ChevronRight className="h-4 w-4" />
-        </Link>
-      )}
-    </div>
-  )
-}
-
 export default function DashboardPage() {
   const [period, setPeriod] = useState<Period>('month')
   const [customizeOpen, setCustomizeOpen] = useState(false)
@@ -116,6 +106,8 @@ export default function DashboardPage() {
           name: String(w.name ?? 'Wallet'),
           balance: Number(w.balance ?? w.currentBalance ?? 0),
           isCard: w.type === 'credit_card',
+          color: String(w.color ?? '').trim() || '#0066CC',
+          brand: getInstitution(w.institution) ?? matchInstitution(String(w.name ?? '')),
         })),
     [walletsResponse]
   )
@@ -169,6 +161,7 @@ export default function DashboardPage() {
               name: String(bill.name || 'Bill'),
               amount: Number(bill.amount || 0),
               due: parseISO(dateKey),
+              income: bill.type === 'income',
               paid: String(bill.paymentStatus || bill.status || '').toLowerCase() === 'paid',
             }))
           : []
@@ -228,8 +221,9 @@ export default function DashboardPage() {
     toSort:
       !backendHasBills || toSort.length === 0 ? null : (
         <Card>
-          <CardHeader title="To sort" />
+          <Plate title="To sort" icon="wand" />
           <div className="flex items-center gap-3">
+            <Slot><CoinSprite className="size-7" /></Slot>
             <p className="min-w-0 flex-1 text-sm text-muted-foreground">
               <span className="font-semibold text-foreground">
                 {toSort.length}
@@ -250,24 +244,28 @@ export default function DashboardPage() {
     // Needs open bills, which only the Supabase backend has.
     safeToSpend: !backendHasBills ? null : (
       <Card>
-        <CardHeader title="Safe to spend" to="/bills" linkLabel="Bills" />
+        <Plate title="Safe to spend" icon="shield" to="/bills" linkLabel="Bills" />
         <SafeToSpendBody result={safeResult} loading={safeLoading} money={money} spentToday={safeInputs?.spentToday ?? 0} wallets={safeWallets} />
       </Card>
     ),
     yourMoney: (
                     <Card className="order-3 lg:order-none">
-                <CardHeader title="Your money" to="/wallets" linkLabel="Open" />
+                <Plate title="Your money" icon="pouch" to="/wallets" linkLabel="Open" />
                 <div className="-mx-1 flex snap-x gap-3 overflow-x-auto px-1 pb-1">
                   {walletsLoading &&
-                    [0, 1, 2].map((i) => <Skeleton key={i} className="h-[4.25rem] min-w-[9.5rem] shrink-0 rounded-2xl" />)}
+                    [0, 1, 2].map((i) => <Skeleton key={i} className="h-[4.25rem] min-w-[9.5rem] shrink-0" />)}
                   {wallets.map((wallet) => (
                     <Link
                       key={wallet.id}
                       to="/wallets"
-                      className="min-w-[9.5rem] shrink-0 snap-start rounded-2xl border border-border bg-secondary/40 p-3 transition-colors hover:border-primary/50"
+                      className="game-stat relative flex min-w-[10.5rem] shrink-0 snap-start flex-col pt-4 focus-visible:outline-2 focus-visible:outline-primary"
                     >
-                      <span className="block truncate text-xs font-medium text-muted-foreground">{wallet.name}</span>
-                      <span className="mt-1 block text-lg font-semibold tabular-nums text-foreground">
+                      <span aria-hidden="true" className="absolute inset-x-0 top-0 h-1.5 border-b-2 border-(--ink)" style={{ backgroundColor: wallet.color }} />
+                      <span className="flex items-center gap-2">
+                        <InstitutionLogo institution={wallet.brand} fallbackLabel={wallet.name} fallbackColor={wallet.color} className="size-8 border-2 border-(--ink) text-[11px]" />
+                        <span className="min-w-0 truncate text-sm text-muted-foreground">{wallet.name}</span>
+                      </span>
+                      <span className="mt-2 block text-xl leading-tight tabular-nums text-foreground">
                         {wallet.isCard ? `-${money(wallet.balance)}` : money(wallet.balance)}
                       </span>
                     </Link>
@@ -275,7 +273,7 @@ export default function DashboardPage() {
                   {!walletsLoading && (
                   <Link
                     to="/wallets"
-                    className="flex min-w-[9.5rem] shrink-0 snap-start flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-border p-3 text-sm font-semibold text-primary hover:bg-primary/5"
+                    className="flex min-w-[9.5rem] shrink-0 snap-start flex-col items-center justify-center gap-1 border-2 border-dashed border-(--ink) p-3 text-sm text-primary hover:bg-primary/5"
                   >
                     <Plus className="h-5 w-5" />
                     New wallet
@@ -286,28 +284,31 @@ export default function DashboardPage() {
     ),
     whereItWent: (
                     <Card className="order-4 lg:order-none">
-                <CardHeader title={`Where it went ${periodPhrase}`} to="/statistics#spending" linkLabel="Details" />
+                <Plate title="Where it went" icon="chart" to="/statistics#spending" linkLabel="Details" />
                 {categoriesLoading ? (
                   <Skeleton className="h-24 rounded-2xl" />
                 ) : categories.length > 0 ? (
                   <>
-                    <div className="flex h-3 gap-0.5 overflow-hidden rounded-full" role="img" aria-label="Spending split by category">
-                      {categories.map((c) => (
-                        <span
-                          key={c.id}
-                          style={{ width: `${Math.max((c.amount / categoryTotal) * 100, 3)}%`, backgroundColor: c.color }}
-                        />
-                      ))}
-                    </div>
-                    <ul className="mt-4 space-y-2.5">
-                      {categories.map((c) => (
-                        <li key={c.id} className="flex items-center gap-3 text-sm">
-                          <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: c.color }} />
-                          <span className="min-w-0 flex-1 truncate font-medium text-foreground">{c.name}</span>
-                          <span className="tabular-nums text-muted-foreground">{Math.round((c.amount / categoryTotal) * 100)}%</span>
-                          <span className="w-24 text-right font-semibold tabular-nums text-foreground">{money(c.amount)}</span>
-                        </li>
-                      ))}
+                    <p className="mb-3 text-sm capitalize text-muted-foreground">{periodPhrase}</p>
+                    <ul className="space-y-3">
+                      {categories.map((c) => {
+                        const share = (c.amount / categoryTotal) * 100
+                        return (
+                          <li key={c.id} className="flex items-center gap-3">
+                            <Slot><GemSprite color={c.color} className="size-7" /></Slot>
+                            <span className="min-w-0 flex-1">
+                              <span className="flex items-baseline justify-between gap-3 text-base leading-tight text-foreground">
+                                <span className="min-w-0 truncate">{c.name}</span>
+                                <span className="shrink-0 tabular-nums">{money(c.amount)}</span>
+                              </span>
+                              <span className="mt-1.5 flex items-center gap-2">
+                                <BlockBar pct={share} color={c.color} className="flex-1" />
+                                <span className="w-9 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{Math.round(share)}%</span>
+                              </span>
+                            </span>
+                          </li>
+                        )
+                      })}
                     </ul>
                   </>
                 ) : (
@@ -317,11 +318,11 @@ export default function DashboardPage() {
     ),
     comingUp: (
                     <Card className="order-5 lg:order-none">
-                <CardHeader title="Coming up" to="/bills" linkLabel="All bills" />
+                <Plate title="Coming up" icon="calendar" to="/bills" linkLabel="All bills" />
                 {billsLoading ? (
                   <Skeleton className="h-24 rounded-2xl" />
                 ) : dueBills.length > 0 ? (
-                  <ul className="space-y-2">
+                  <ul className="space-y-3">
                     {dueBills.map((bill) => {
                       const days = differenceInCalendarDays(bill.due, today)
                       const overdue = days < 0
@@ -331,20 +332,13 @@ export default function DashboardPage() {
                           ? 'Due today'
                           : `In ${days} day${days === 1 ? '' : 's'}`
                       return (
-                        <li key={bill.id} className="flex items-center gap-3 rounded-2xl bg-secondary/40 p-2.5">
-                          <span
-                            className={`flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl text-center leading-none ${
-                              overdue ? 'bg-destructive/15 text-destructive' : 'bg-card text-foreground'
-                            }`}
-                          >
-                            <span className="text-[10px] font-semibold uppercase">{format(bill.due, 'MMM')}</span>
-                            <span className="mt-0.5 text-lg font-bold">{format(bill.due, 'd')}</span>
-                          </span>
+                        <li key={bill.id} className="flex items-center gap-3">
+                          <Slot><EnvelopeSprite state={envelopeState({ type: bill.income ? 'income' : 'bill', settled: false, dueDays: days })} className="h-7 w-auto" /></Slot>
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sm font-semibold text-foreground">{bill.name}</span>
-                            <span className={`block text-xs ${overdue ? 'font-semibold text-destructive' : 'text-muted-foreground'}`}>{when}</span>
+                            <span className="block truncate text-base leading-tight text-foreground">{bill.name}</span>
+                            <span className={`block text-xs ${overdue ? 'font-semibold text-destructive' : 'text-muted-foreground'}`}>{format(bill.due, 'MMM d')}, {when.toLowerCase()}</span>
                           </span>
-                          <span className="text-sm font-semibold tabular-nums text-foreground">{money(bill.amount)}</span>
+                          <span className={`text-base tabular-nums ${bill.income ? 'text-success' : 'text-foreground'}`}>{bill.income ? '+' : ''}{money(bill.amount)}</span>
                         </li>
                       )
                     })}
@@ -356,7 +350,7 @@ export default function DashboardPage() {
     ),
     owedToYou: (
       <Card>
-        <CardHeader title="Owed to you" to="/debts" linkLabel="Open" />
+        <Plate title="Owed to you" icon="bridge" to="/debts" linkLabel="Open" />
         {obligationsLoading ? (
           <Skeleton className="h-24 rounded-2xl" />
         ) : owedPeople.length > 0 ? (
@@ -365,14 +359,12 @@ export default function DashboardPage() {
               {owedPeople.length} {owedPeople.length === 1 ? 'person owes' : 'people owe'} you{' '}
               <span className="font-semibold text-foreground">{money(owedTotal)}</span>
             </p>
-            <ul className="divide-y divide-border">
+            <ul className="space-y-3">
               {owedPeople.slice(0, 4).map((person) => (
-                <li key={person.name} className="flex items-center gap-3 py-2.5">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary">
-                    {person.name.charAt(0).toUpperCase()}
-                  </span>
-                  <span className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{person.name}</span>
-                  <span className="text-sm font-semibold tabular-nums text-foreground">{money(person.remaining)}</span>
+                <li key={person.name} className="flex items-center gap-3">
+                  <Slot className="place-items-end justify-items-center overflow-hidden"><PersonSprite name={person.name} className="-mb-0.5 h-9 w-auto" /></Slot>
+                  <span className="min-w-0 flex-1 truncate text-base text-foreground">{person.name}</span>
+                  <span className="text-base tabular-nums text-foreground">{money(person.remaining)}</span>
                 </li>
               ))}
             </ul>
@@ -385,22 +377,20 @@ export default function DashboardPage() {
     crypto:
       coinHoldings.length === 0 ? null : (
         <Card>
-          <CardHeader title="Crypto" to="/investments" linkLabel="Open" />
+          <Plate title="Crypto" icon="plant" to="/investments" linkLabel="Open" />
           {coinsLoading ? (
             <Skeleton className="h-24 rounded-2xl" />
           ) : (
             <>
-              <p className="font-heading text-2xl font-bold tabular-nums text-foreground">{money(coinTotal)}</p>
-              <ul className="mt-3 divide-y divide-border">
+              <p className="text-3xl leading-none tabular-nums text-foreground">{money(coinTotal)}</p>
+              <ul className="mt-4 space-y-3">
                 {coinHoldings.map((h) => {
                   const live = coinLive[h.id]
                   return (
-                    <li key={h.id} className="flex items-center gap-3 py-2.5">
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[11px] font-bold text-primary">
-                        {coinLabel(h.coinId, h.coinSymbol).slice(0, 4)}
-                      </span>
+                    <li key={h.id} className="flex items-center gap-3">
+                      <InstitutionLogo src={coinLogoSrc(h.coinId, h.coinSymbol)} fallbackLabel={coinLabel(h.coinId, h.coinSymbol)} className="game-slot size-11" />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-semibold text-foreground">{h.name}</span>
+                        <span className="block truncate text-base leading-tight text-foreground">{h.name}</span>
                         <span className="block text-xs text-muted-foreground">
                           {formatCoinQuantity(Number(h.quantity))} {coinLabel(h.coinId, h.coinSymbol)}
                           {live?.stale && <> · {priceAsOf(live.at)}</>}
@@ -413,7 +403,7 @@ export default function DashboardPage() {
                           )}
                         </span>
                       </span>
-                      <span className="text-sm font-semibold tabular-nums text-foreground">{money(live ? live.value : Number(h.currentValue) || 0)}</span>
+                      <span className="text-base tabular-nums text-foreground">{money(live ? live.value : Number(h.currentValue) || 0)}</span>
                     </li>
                   )
                 })}
@@ -424,13 +414,13 @@ export default function DashboardPage() {
       ),
     latestActivity: (
       <Card className="order-6 lg:order-none">
-        <CardHeader title="Weekly spending" to="/transactions" />
+        <Plate title="Weekly spending" icon="map" to="/transactions" />
         <WeeklySpendingHeatmap money={money} />
       </Card>
     ),
     quickActions: (
                     <Card className="hidden lg:block">
-                <CardHeader title="Quick actions" />
+                <Plate title="Quick actions" icon="signpost" />
                 <div className="grid grid-cols-2 gap-3">
                   {SHORTCUTS.map(({ label, hint, href, icon: Icon }) => (
                     <Link

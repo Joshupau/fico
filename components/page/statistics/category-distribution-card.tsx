@@ -3,19 +3,11 @@
 import { EmptyState } from '@/components/peacock-mascot'
 import { useHiddenOnOpen } from '@/hooks/use-amount-reveal'
 import { useMemo, useState } from 'react'
-import { ChartPie, Layers3 } from 'lucide-react'
-import {
-  Cell,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip,
-  type TooltipProps,
-} from 'recharts'
+import { BlockBar, GemSprite, Plate, Slot } from '@/components/pet/game-ui'
 import { useTopCategories } from '@/queries/user/transaction/transaction'
 import { useSettingsStore } from '@/store/settings-store'
 import { formatMoney } from '@/utils/formatter'
-import { getCategoryTotal, normalizeCategoryData, type CategoryDatum } from './statistics-utils'
+import { normalizeCategoryData, type CategoryDatum } from './statistics-utils'
 import { SliceTransactionsSheet, type Slice } from './slice-transactions-sheet'
 import { describePeriod, getPeriodRange, isShiftablePeriod } from '@/queries/user/transaction/period-range'
 
@@ -25,31 +17,12 @@ type StatisticsProps = {
   offset?: number
 }
 
-function CategoryTooltip({ active, payload }: TooltipProps<number, string>) {
-  if (!active || !payload?.length) return null
-
-  const { currency, hideAmountsOnOpen } = useSettingsStore.getState()
-  const item = payload[0]?.payload as CategoryDatum | undefined
-
-  if (!item) return null
-
-  return (
-    <div className="rounded-xl border border-border bg-card px-3 py-2 text-xs shadow-ios-lg">
-      <p className="font-semibold text-foreground">{item.name}</p>
-      <p className="text-muted-foreground">
-        {formatMoney(item.amount, currency, hideAmountsOnOpen)} · {item.percentage.toFixed(1)}%
-      </p>
-    </div>
-  )
-}
-
 export function CategoryDistributionCard({ period, walletId, offset = 0 }: StatisticsProps) {
   const { data: topCategoriesResponse, isLoading } = useTopCategories({ period, walletId, offset, type: 'expense' })
   const { currency } = useSettingsStore()
   const hideAmountsOnOpen = useHiddenOnOpen()
 
   const categories = useMemo(() => normalizeCategoryData(topCategoriesResponse?.data), [topCategoriesResponse])
-  const total = useMemo(() => getCategoryTotal(categories), [categories])
 
   const chartData = categories.length > 0 ? categories : []
   const [slice, setSlice] = useState<Slice | null>(null)
@@ -67,75 +40,34 @@ export function CategoryDistributionCard({ period, walletId, offset = 0 }: Stati
   }
 
   return (
-    <div className="bg-card border border-border rounded-2xl p-5 shadow-ios flex flex-col self-start">
-      <div className="flex items-start justify-between gap-4 mb-5">
-        <div>
-          <h3 className="font-semibold text-foreground">Category Mix</h3>
-          <p className="text-xs text-muted-foreground mt-0.5">Top spending categories for the selected period</p>
-        </div>
-        <div className="rounded-lg bg-secondary/70 p-2 text-muted-foreground">
-          <ChartPie className="w-4 h-4" />
-        </div>
-      </div>
-
+    <div className="bg-card border border-border p-4 shadow-ios flex flex-col self-start sm:p-5">
+      <Plate title="Category mix" icon="chart" />
       {isLoading ? (
         <div className="flex-1 min-h-[200px] rounded-lg bg-secondary animate-pulse" />
       ) : chartData.length > 0 ? (
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,260px)_minmax(240px,1fr)] items-start">
-          <div className="relative h-[200px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Tooltip content={<CategoryTooltip />} />
-                <Pie
-                  data={chartData}
-                  dataKey="amount"
-                  nameKey="name"
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={52}
-                  outerRadius={86}
-                  paddingAngle={3}
-                  stroke="transparent"
-                  onClick={(entry: any) => openCategory((entry?.payload ?? entry) as CategoryDatum)}
-                  style={{ cursor: 'pointer' }}
-                >
-                  {chartData.map((entry) => (
-                    <Cell key={entry.id} fill={entry.color} />
-                  ))}
-                </Pie>
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
-
-          <div className="divide-y divide-border">
-            {chartData.slice(0, 5).map((category) => (
+        <ul className="space-y-1">
+          {chartData.map((category) => (
+            <li key={category.id}>
               <button
                 type="button"
-                key={category.id}
                 onClick={() => openCategory(category)}
-                className="block min-h-11 w-full py-3 text-left transition-colors hover:text-primary"
+                className="flex min-h-14 w-full items-center gap-3 py-1.5 text-left focus-visible:outline-2 focus-visible:outline-primary"
               >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex min-w-0 items-start gap-3">
-                    <span className="mt-1.5 h-2.5 w-2.5 rounded-full shrink-0" style={{ backgroundColor: category.color }} />
-                    <div className="min-w-0">
-                      <p className="break-words text-sm font-semibold leading-snug text-foreground">{category.name}</p>
-                    </div>
-                  </div>
-                  <div className="min-w-0 text-right">
-                    <p className="break-words text-sm font-bold leading-snug text-foreground">{formatMoney(category.amount, currency, hideAmountsOnOpen)}</p>
-                    <p className="text-xs text-muted-foreground">{category.percentage.toFixed(1)}%</p>
-                  </div>
-                </div>
+                <Slot><GemSprite color={category.color} className="size-7" /></Slot>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-baseline justify-between gap-3 text-base leading-tight text-foreground">
+                    <span className="min-w-0 truncate">{category.name}</span>
+                    <span className="shrink-0 tabular-nums">{formatMoney(category.amount, currency, hideAmountsOnOpen)}</span>
+                  </span>
+                  <span className="mt-1.5 flex items-center gap-2">
+                    <BlockBar pct={category.percentage} color={category.color} className="flex-1" />
+                    <span className="w-11 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{category.percentage.toFixed(1)}%</span>
+                  </span>
+                </span>
               </button>
-            ))}
-
-            <div className="flex items-center gap-2 pt-3 text-xs text-muted-foreground">
-              <Layers3 className="w-4 h-4" />
-              <span>{chartData.length} categories in the breakdown</span>
-            </div>
-          </div>
-        </div>
+            </li>
+          ))}
+        </ul>
       ) : (
         <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed border-border bg-secondary/20 px-6 py-10 text-center">
           <EmptyState

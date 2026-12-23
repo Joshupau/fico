@@ -2,7 +2,7 @@
 
 import { EmptyState } from '@/components/peacock-mascot'
 import { useMemo } from 'react'
-import { ArrowUpRight, ArrowDownLeft } from 'lucide-react'
+import { ArrowUpRight, ArrowDownLeft } from '@/components/ui/icons'
 import { Link } from 'react-router-dom'
 import { useListTransactions } from '@/queries/user/transaction/transaction'
 import { useSettingsStore } from '@/store/settings-store'

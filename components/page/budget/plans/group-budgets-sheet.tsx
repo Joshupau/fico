@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useHiddenOnOpen } from '@/hooks/use-amount-reveal'
 import toast from 'react-hot-toast'
-import { Check, Plus } from 'lucide-react'
+import { Check, Plus } from '@/components/ui/icons'
 import { FormSheet } from '@/components/ui/form-sheet'
 import { useSetBudgetGroup } from '@/queries/user/budget-plan/budget-plans'
 import { useSettingsStore } from '@/store/settings-store'

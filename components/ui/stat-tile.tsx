@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 import { useState } from 'react'
-import { Eye, EyeOff } from 'lucide-react'
+import { Eye, EyeOff } from '@/components/ui/icons'
 import { useSettingsStore } from '@/store/settings-store'
 import { cn } from '@/lib/utils'
 import { useCardReveal } from '@/components/ui/tap-reveal'
@@ -94,7 +94,7 @@ export function StatTile({
   const showValue = !hideable || visible
 
   return (
-    <div className={cn('min-w-0 rounded-xl border p-3 sm:p-6', styles.card, className)}>
+    <div className={cn('game-outline min-w-0 border-[3px] p-3 sm:p-5', styles.card, className)}>
       <div className="mb-3 flex items-start justify-between gap-2 sm:mb-4">
         <p className="text-xs font-medium text-muted-foreground sm:text-sm">{label}</p>
         <div className="flex shrink-0 items-center gap-2">
@@ -122,7 +122,7 @@ export function StatTile({
         <>
           <p
             className={cn(
-              'truncate text-lg font-bold sm:text-2xl',
+              'truncate text-xl leading-tight tabular-nums sm:text-2xl',
               coloredValue && styles.valueColor ? styles.valueColor : 'text-foreground'
             )}
           >

@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from 'react'
 
-import { CalendarRange, Download, SlidersHorizontal, Upload } from 'lucide-react'
+import { CalendarRange, Download, SlidersHorizontal, Upload } from '@/components/ui/icons'
 import { IonContent, IonPage } from '@ionic/react'
 import { TransactionStats } from '@/components/page/transaction/transaction-stats'
 import { DEFAULT_FILTERS, FilterState, TransactionFilters } from '@/components/page/transaction/transaction-filter'

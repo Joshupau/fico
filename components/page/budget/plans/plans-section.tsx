@@ -6,7 +6,7 @@ import { hpPct } from '@/utils/pet-scene'
 import { useEffect, useState } from 'react'
 import { useHiddenOnOpen } from '@/hooks/use-amount-reveal'
 import toast from 'react-hot-toast'
-import { FolderKanban, ListChecks, Pencil, Trash2 } from 'lucide-react'
+import { FolderKanban, ListChecks, Pencil, Trash2 } from '@/components/ui/icons'
 import { Button } from '@/components/ui/button'
 import { ConfirmSheet } from '@/components/ui/confirm-sheet'
 import BudgetList from '@/components/budgets/budget-list'
@@ -256,7 +256,7 @@ function GroupBlock({
           <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between sm:gap-2">
             <div className="min-w-0">
               <p className="truncate font-bold leading-tight text-foreground">{group.name}</p>
-              <p className="whitespace-nowrap text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+              <p className="whitespace-nowrap text-xs font-medium text-muted-foreground">
                 {isSave ? 'Savings' : 'Spending'}
                 {group.percent !== null ? ` · ${Number(group.percent).toFixed(0)}%` : ''}
               </p>

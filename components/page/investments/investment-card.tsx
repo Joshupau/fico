@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { format } from 'date-fns'
-import { Archive, MoreHorizontal, Pencil } from 'lucide-react'
+import { Archive, MoreHorizontal, Pencil } from '@/components/ui/icons'
 import { investmentType } from '@/components/page/investments/investment-meta'
 import { PlantSprite } from '@/components/pet/page-sprites'
 import { InstitutionLogo } from '@/components/ui/institution-logo'
@@ -58,7 +58,7 @@ export function InvestmentCard({ investment, live, hideAmounts, onAction, onEdit
           />
         </span>
         <div className="min-w-0 flex-1">
-          <h3 className="truncate text-base font-semibold text-foreground">{investment.name}</h3>
+          <h3 className="truncate text-lg leading-tight text-foreground">{investment.name}</h3>
           <p className="truncate text-xs text-muted-foreground">
             {meta.label}
             {investment.platform ? ` · ${investment.platform}` : ''}
@@ -90,11 +90,11 @@ export function InvestmentCard({ investment, live, hideAmounts, onAction, onEdit
 
       <div className="mt-4 flex items-end justify-between gap-3">
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             {sold ? 'Sold for' : live ? (live.stale ? `Worth now · ${priceAsOf(live.at)}` : 'Worth now · live') : 'Worth now'}
           </p>
           <TapReveal reveal={reveal} label={`${investment.name} amounts`}>
-            <p className="font-heading text-2xl font-bold tabular-nums text-foreground">{money(value)}</p>
+            <p className="text-3xl leading-none tabular-nums text-foreground">{money(value)}</p>
           </TapReveal>
         </div>
         <p className={`rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums ${up ? 'bg-success/15 text-success' : 'bg-destructive/10 text-destructive'}`}>
@@ -118,15 +118,15 @@ export function InvestmentCard({ investment, live, hideAmounts, onAction, onEdit
       )}
 
       <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
-        <div className="rounded-2xl bg-secondary/60 px-3 py-2">
+        <div className="game-stat min-w-0">
           <p className="text-muted-foreground">Put in</p>
           <p className="mt-0.5 truncate font-semibold tabular-nums text-foreground">{money(principal)}</p>
         </div>
-        <div className="rounded-2xl bg-secondary/60 px-3 py-2">
+        <div className="game-stat min-w-0">
           <p className="text-muted-foreground">Returns</p>
           <p className="mt-0.5 truncate font-semibold tabular-nums text-foreground">{money(dividends)}</p>
         </div>
-        <div className="rounded-2xl bg-secondary/60 px-3 py-2">
+        <div className="game-stat min-w-0">
           <p className="text-muted-foreground">{up ? 'Gain' : 'Loss'}</p>
           <p className={`mt-0.5 truncate font-semibold tabular-nums ${up ? 'text-success' : 'text-destructive'}`}>{money(Math.abs(gain))}</p>
         </div>

@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { BarChart3, Eye, EyeOff, Plus } from 'lucide-react'
+import { BarChart3, Eye, EyeOff, Plus } from '@/components/ui/icons'
 import { Skeleton } from '@/components/ui/skeleton'
 
 interface ManageHeaderProps {

@@ -32,7 +32,7 @@ const bank = await one(`select balance::numeric b from wallets where name = 'Dem
 check('Demo Bank balance is positive (income covers its spending)', Number(bank.b) > 0, bank)
 const cash = await one(`select balance::numeric b from wallets where name = 'Cash'`)
 check('Cash stays above zero', Number(cash.b) > 0, cash)
-check('a budget, a goal and 2 bills', (await one(`select (select count(*) from budgets)::int b, (select count(*) from goals)::int g, (select count(*) from bills)::int bl`)).bl === 2)
+check('a budget, a goal, 3 bills and a pay day', (await one(`select (select count(*) from budgets)::int b, (select count(*) from goals)::int g, (select count(*) from bills)::int bl`)).bl === 4)
 const names = await one(`select count(*)::int n from transactions where description not like '%(demo)%'`)
 check('every transaction is marked (demo)', names.n === 0, names)
 const owner = await one(`select count(*)::int n from transactions where owner_id <> '${DEMO_USER_ID}'`)

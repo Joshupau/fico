@@ -3,7 +3,7 @@
 import { useMemo } from 'react'
 import { useHiddenOnOpen } from '@/hooks/use-amount-reveal'
 import { format } from 'date-fns'
-import { ArrowDownLeft, ArrowUpRight } from 'lucide-react'
+import { ArrowDownLeft, ArrowUpRight } from '@/components/ui/icons'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useListTransactions } from '@/queries/user/transaction/transaction'
