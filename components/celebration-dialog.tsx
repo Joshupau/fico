@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { Dialog as DialogPrimitive } from 'radix-ui'
-import { PeacockMascot } from '@/components/peacock-mascot'
+import { MyPet } from '@/components/pet/my-pet'
 import { titleOf, useCelebrationStore, type Celebration, type CelebrationKind } from '@/store/celebration-store'
 
 const CONFETTI_COLORS = ['#0066CC', '#00D9CC', '#2ECC71', '#E8A33D', '#FF8FB1', '#7C5CFF']
@@ -87,7 +87,7 @@ function Content({ celebration, onClose }: { celebration: Celebration; onClose: 
     <div className="pointer-events-auto relative w-[min(92vw,22rem)] overflow-hidden rounded-3xl border border-border bg-card px-6 pb-6 pt-7 text-center shadow-ios-lg animate-in fade-in zoom-in-95 duration-300">
       <Particles kind={kind} />
       <div className="relative">
-        {art ?? (kind === 'check' ? <CheckBadge /> : <PeacockMascot pose="happy" className="mx-auto h-28 w-28" label="" />)}
+        {art ?? (kind === 'check' ? <CheckBadge /> : <MyPet className="mx-auto h-28 w-28" label="" />)}
         <DialogPrimitive.Title className="mt-3 font-heading text-2xl font-semibold leading-tight text-foreground">{title}</DialogPrimitive.Title>
         {message ? (
           <DialogPrimitive.Description className="mt-2 text-sm leading-relaxed text-muted-foreground">{message}</DialogPrimitive.Description>
