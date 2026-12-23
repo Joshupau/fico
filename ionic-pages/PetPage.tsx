@@ -21,6 +21,8 @@ import { celebrate } from '@/store/celebration-store'
 import { GREW, usePetGame, type PetGame } from '@/hooks/use-pet-game'
 import { usePetSpinStore } from '@/store/pet-spin-store'
 import { useSavePet } from '@/queries/user/pet/pet'
+import { SubPetSprite } from '@/components/pet/sub-pet-art'
+import { buddyOf } from '@/utils/sub-pets'
 import { LANDS, landAt, type Land } from '@/utils/page-scenes'
 import { cn } from '@/lib/utils'
 import {
@@ -77,12 +79,14 @@ const linkButton =
 function Stage({ state, onName, height = 'h-56', children }: { state: PetState; onName: () => void; height?: string; children?: ReactNode }) {
   const label = `${state.name || 'Fico'}, a ${LOOK_NAME[state.look].toLowerCase()}${state.wearing.length ? ` wearing ${state.wearing.map((id) => CLOTHES.find((c) => c.id === id)?.name.toLowerCase()).join(', ')}` : ''}. Drag or use the arrow keys to turn.`
   const { spin, setSpin } = usePetSpinStore()
+  const buddy = buddyOf(state.drawn)
   return (
     <div className="relative">
       <div className="flex justify-center pt-1">
         <NameTag state={state} onOpen={onName} />
       </div>
       <PixelPet piece={state.look} wear={state.drawn} spin={spin} turnable label={label} className={cn('mt-2 w-full', height)} />
+      {buddy && <SubPetSprite found={buddy} flip={false} label={`${buddy.pet.name}, your sub pet`} className="pointer-events-none absolute bottom-0 right-[14%] h-16 w-20" />}
       {/* With reduced motion the pet never turns on its own, so there is nothing to stop. */}
       <button
         type="button"
@@ -179,7 +183,7 @@ export function PetDressPage() {
           const owned = CLOTHES.filter((c) => owns(c, state.level, state.earned))
           // Unlocked pieces first, then locked ones in the order they unlock (sort is stable).
           const shown = CLOTHES.filter((c) => slot === 'all' || c.slot === slot).sort((a, b) => Number(owns(b, state.level, state.earned)) - Number(owns(a, state.level, state.earned)))
-          const wear = (id: string) => save({ wearing: outfit(toggleWear(state.wearing, id), state.color) })
+          const wear = (id: string) => save({ wearing: outfit(toggleWear(state.wearing, id), state.color, state.buddy) })
           const current = PET_COLORS.find((c) => c.id === state.color) ?? PET_COLORS[0]
           return (
             <>
@@ -187,7 +191,7 @@ export function PetDressPage() {
                 <Stage state={state} onName={() => setNaming(true)} height="h-60" />
                 <button
                   type="button"
-                  onClick={() => save({ wearing: outfit([], state.color) })}
+                  onClick={() => save({ wearing: outfit([], state.color, state.buddy) })}
                   disabled={state.wearing.length === 0}
                   className="absolute bottom-3 right-3 rounded-full bg-background/70 px-3 py-1.5 text-xs font-medium text-muted-foreground transition-opacity hover:text-foreground disabled:opacity-40"
                 >
@@ -230,7 +234,7 @@ export function PetDressPage() {
                           aria-pressed={on}
                           disabled={!!lock}
                           aria-label={lock ? `${c.name}, locked: ${lock}` : undefined}
-                          onClick={() => save({ wearing: outfit(state.wearing, c.id) })}
+                          onClick={() => save({ wearing: outfit(state.wearing, c.id, state.buddy) })}
                           className={cn(
                             'grid min-h-16 justify-items-center gap-1 rounded-2xl border px-1 py-2 transition-transform duration-(--dur-press) active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
                             on ? 'border-gold bg-gold/10' : 'border-border bg-card',

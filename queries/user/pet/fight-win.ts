@@ -1,4 +1,5 @@
-// What a won fight adds to the pet: the monster or boss marked beaten, the day's win, and a loot roll.
+// What a won fight adds to the pet: the monster or boss marked beaten, the day's win, a loot roll and a
+// (very rare) sub pet roll.
 // Used by battles alone (BattlePage) and with others (TeamBattlePage).
 
 import type { QueryClient } from '@tanstack/react-query'
@@ -10,6 +11,7 @@ import { bossById, bossRewards } from '@/utils/bosses'
 import { DAILY_ID, dailyRewards } from '@/utils/daily-foe'
 import { dropLine, rollDrop } from '@/utils/loot'
 import { PET_COLORS, type PetRow, type PetState } from '@/utils/pet'
+import { rollSubPet, subDropLine } from '@/utils/sub-pets'
 
 const today = () => format(new Date(), 'yyyy-MM-dd')
 
@@ -33,8 +35,14 @@ export function saveFightWin(queryClient: QueryClient, state: PetState, id: stri
   const extra = helped ? (day in pet.earned ? {} : { [day]: today() }) : b ? bossRewards(id, pet.earned, today()) : winRewards(id, pet.earned, today())
   // A boss's first win gives its color; after that, bosses roll for loot like monsters.
   const drop = firstBoss ? null : rollDrop(id, today(), pet.earned, state.dayCounted, pet.id)
-  const patch = { ...extra, ...(drop?.patch ?? {}) }
+  // Every win also rolls, very rarely, for the foe's sub pet (utils/sub-pets.ts).
+  const sub = rollSubPet(id, today(), pet.earned, state.dayCounted, pet.id)
+  const patch = { ...extra, ...(drop?.patch ?? {}), ...sub.patch }
   if (Object.keys(patch).length) savePet(queryClient, { earned: { ...pet.earned, ...patch } }).catch(() => toast.error('Could not save the win. Check your connection and try again.'))
-  if (firstBoss) return `The ${PET_COLORS.find((c) => 'from' in c && c.from === `boss:${id}`)?.name} pet color is yours!`
-  return (drop && dropLine(drop, (b ?? monsterById(id))!.name)) ?? undefined
+  const foeName = (b ?? monsterById(id))!.name
+  const lines = [
+    firstBoss ? `The ${PET_COLORS.find((c) => 'from' in c && c.from === `boss:${id}`)?.name} pet color is yours!` : drop && dropLine(drop, foeName),
+    subDropLine(sub, foeName),
+  ].filter(Boolean)
+  return lines.length ? lines.join(' ') : undefined
 }

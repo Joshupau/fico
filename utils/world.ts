@@ -85,7 +85,7 @@ export const TILES: Record<Land, string[]> = {
 }
 const SOLID = new Set(['T', '^', '~'])
 
-export type PlaceId = 'bank' | 'shop' | 'post' | 'garden' | 'nest' | 'bridge' | 'barn' | 'camp'
+export type PlaceId = 'bank' | 'shop' | 'post' | 'garden' | 'nest' | 'bridge' | 'barn' | 'camp' | 'den'
 export interface Thing {
   id: string
   land: Land
@@ -107,6 +107,7 @@ export const THINGS: Thing[] = [
   place('bridge', 13, 6, 3, 2),
   place('barn', 3, 10, 3, 3),
   place('camp', 8, 10, 2, 2),
+  place('den', 10, 1, 2, 2),
   one('sign', 'meadow', 'town', 15, 5),
   one('monster', 'meadow', 'imp', 12, 11),
   one('monster', 'meadow', 'flea', 15, 12),
@@ -247,6 +248,7 @@ export const PLACES: Record<PlaceId, { name: string; page: string; href: string;
   nest: { name: 'Nest', page: 'Goals', href: '/goals', line: (f) => (f.goals === null ? 'Your savings goals are built here.' : f.goals ? `${n(f.goals, 'goal')}, ${Math.floor(f.goalPct ?? 0)}% built.` : 'No goal yet. Start a nest.') },
   bridge: { name: 'Bridge', page: 'Debts & loans', href: '/debts', line: (f) => (f.debts === null ? 'Each payment lays a plank.' : f.debts ? `${Math.floor(f.debtPct ?? 0)}% built. Each payment lays a plank.` : 'Nothing owed. The way is clear.') },
   camp: { name: 'Camp', page: 'Raids & loot', href: '/pet/raids', line: () => 'Fight a boss with friends, and look through your loot bag.' },
+  den: { name: 'Den', page: 'Sub pets', href: '/pet/den', line: () => 'Sub pets you found rest here. Pick one to follow you.' },
   barn: { name: 'Barn', page: 'Budgets', href: '/budgets', line: (f) => (f.budgets === null ? 'Budgets are stored here.' : f.budgets ? `${n(f.budgets, 'budget')} stored here.` : 'No budget yet. Fill the first sack.') },
 }
 

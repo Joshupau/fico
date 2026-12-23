@@ -14,8 +14,10 @@ import { TextBox } from '@/components/pet/text-box'
 import { BRACE, CARDS, FLAP, INTENT_TEXT, KIND_NAME, cardById, outOfCards, playTurn, startBattle, type BattleRules, type Intent, type Monster, type Step } from '@/utils/battle'
 import { XP_PER_MONSTER, XP_PER_WIN_DAY, type PetState } from '@/utils/pet'
 import { skyFor } from '@/utils/pet-scene'
+import { buddyHp, buddyOf } from '@/utils/sub-pets'
 import { playSound, type SoundName } from '@/lib/sound'
 import { cn } from '@/lib/utils'
+import { Follower } from '@/components/pet/sub-pet-art'
 
 /** Turned toward the monster. */
 const FACING = -0.95
@@ -55,7 +57,7 @@ export function BattleView({ monster, hand, state, loggedToday, onWin, onAgain, 
   // Solo fights show the foe's next move and use the tracker's talent perks. Friend battles stay even, and
   // a raid round is scored by the server, so neither reads moves.
   const [battle, setBattle] = useState(() =>
-    startBattle(monster, hand, state.level, loggedToday, rival ? {} : { telegraph: !round, fedHp: state.perks.fedHp, guard: state.perks.guard, rules })
+    startBattle(monster, hand, state.level, loggedToday, rival ? {} : { telegraph: !round, fedHp: state.perks.fedHp + buddyHp(buddyOf(state.drawn)), guard: state.perks.guard, rules })
   )
   const [steps, setSteps] = useState<Step[]>([])
   const [at, setAt] = useState(0)
@@ -186,6 +188,7 @@ export function BattleView({ monster, hand, state, loggedToday, onWin, onAgain, 
 
           <div key={`pet-${at}-${steps.length}`} className={cn('absolute bottom-3 left-[calc(24%-4rem)] h-32 w-32', act === 'hit-pet' && 'bt-hit', act === 'hit-foe' && 'bt-lunge-right', act === 'heal' && 'bt-hop')}>
             <PixelPet piece={state.look} wear={state.drawn} spin={false} facing={FACING} label={name} className="h-full w-full" />
+            <Follower wear={state.drawn} />
           </div>
           <div className="game-window absolute bottom-3.5 right-3 w-[48%] px-2.5 py-1.5">
             <p className="flex items-baseline justify-between gap-2 font-heading text-base leading-tight text-foreground">
