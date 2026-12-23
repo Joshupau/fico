@@ -21,6 +21,21 @@ export interface Runtime {
 const RETRY_AFTER_MS = 30_000
 
 /**
+ * A first download stopped by the connection rather than by the server: fetch failed with no server
+ * error code ("Load failed" on iOS, "Failed to fetch" elsewhere). Not worth an error on screen; it
+ * resumes when the app is back in front or online.
+ */
+export function cutShort(e: unknown): boolean {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return false
+  const code = (e as { code?: unknown } | null)?.code
+  if (code) return false
+  const message = e instanceof Error ? e.message : String((e as { message?: unknown } | null)?.message ?? e)
+  return /failed to fetch|load failed|fetch failed|network ?error|network connection was lost|request timed out|aborted/i.test(message)
+}
+/** Set when a first download was cut short; cleared once it has been restarted. */
+let interruptedFirstSync = false
+
+/**
  * Crash guard. Opening the database (and above all the first download) is the heaviest work the app
  * does; on some phones, such as the in-app browser a confirmation email opens in, it ran out of memory
  * and the browser killed the page, reloaded it, and killed it again ("A problem repeatedly occurred").
@@ -155,10 +170,18 @@ export async function getRuntime(): Promise<Runtime | null> {
       (e) => {
         console.warn('[offline] local database unavailable, using the server directly:', e)
         if (current === entry) {
-          // Shown by the sync badge: without it a failed first download is invisible until the user is offline.
-          syncStatus.set({ error: e instanceof Error ? e.message : String(e) })
           current = null
           failedAt = { userId: session.userId, at: Date.now() }
+          if (cutShort(e)) {
+            // The connection dropped mid-download, most often because the phone put the app in the
+            // background (iOS fails its requests with "Load failed" while still online, e.g. while
+            // the user checks the confirmation email). Nothing is wrong: what arrived is kept, and it
+            // carries on as soon as the app is back in front. No error, or a new account sees one.
+            interruptedFirstSync = true
+          } else {
+            // Shown by the sync badge: without it a failed first download is invisible until the user is offline.
+            syncStatus.set({ error: e instanceof Error ? e.message : String(e) })
+          }
         }
         return null
       }
@@ -349,10 +372,21 @@ export function withOfflineSupport(client: SupabaseClient): SupabaseClient {
   // A start that failed because the device was offline is worth retrying as soon as it is back.
   // The badge reads `online` even when no sync engine is running (the first download never finished).
   syncStatus.set({ online: navigator.onLine })
+  // Back online, or back in front after a first download was cut short: carry on with it now rather
+  // than waiting for the next query after the retry delay.
+  const resume = () => {
+    if (!interruptedFirstSync) return
+    interruptedFirstSync = false
+    failedAt = null
+    void getRuntime()
+  }
   window.addEventListener('online', () => {
     failedAt = null
     syncStatus.set({ online: true })
+    resume()
   })
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && resume())
+  window.addEventListener('pageshow', resume)
   window.addEventListener('offline', () => syncStatus.set({ online: false }))
 
   client.auth.onAuthStateChange((event) => {
