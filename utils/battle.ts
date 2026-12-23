@@ -112,6 +112,7 @@ export function cardLock(c: Card): string {
 
 /** What a card does, in a few words: "6 damage", "Blocks 7 · 3 damage". */
 export function cardText(c: Card): string {
+  if (c.id === 'brace') return `Stops ${Math.round((1 - 0.25) * 100)}% of the next hit`
   const out: string[] = []
   if (c.block) out.push(`Blocks ${c.block}`)
   if (c.power) out.push(`${c.hits ? `${c.hits} × ` : ''}${c.power} damage`)
@@ -171,11 +172,49 @@ export interface Battle {
   /** A boss below half HP hits harder from then on. */
   raged?: boolean
   result: 'on' | 'won' | 'lost'
+  /**
+   * What the foe will do this turn and the next, shown before a card is picked. Only in battles started
+   * with `telegraph`; friend battles and raid rounds play without it.
+   */
+  intents?: Intent[]
+  /** Taken off the foe's first hit (talent perk), then 0. */
+  guard?: number
 }
 
-export function startBattle(monster: Monster, hand: string[], level: number, loggedToday: boolean): Battle {
-  const maxHp = petMaxHp(level, loggedToday)
+/**
+ * The foe's plan for a turn. A big hit lands hard unless it is blocked; while it guards it takes half
+ * damage and hits softly, a good moment to heal or set up. Reading these is what wins harder fights.
+ */
+export type Intent = 'hit' | 'heavy' | 'guard'
+export const INTENT_TEXT: Record<Intent, string> = { hit: 'Attack', heavy: 'Big hit! Block it', guard: 'Guarding' }
+export const HEAVY = 1.6
+export const GUARDED = 0.6
+
+/** Never two big hits in a row, so there is always a turn to answer one. */
+export function rollIntent(prev: Intent | undefined, rng: () => number): Intent {
+  if (prev === 'heavy') return rng() < 0.7 ? 'hit' : 'guard'
+  const r = rng()
+  return r < 0.22 ? 'heavy' : r < 0.37 ? 'guard' : 'hit'
+}
+
+export interface BattleOptions {
+  /** Show the foe's intents (solo battles). */
+  telegraph?: boolean
+  /** More HP on a logged day (talent perk). */
+  fedHp?: number
+  /** Taken off the foe's first hit (talent perk). */
+  guard?: number
+  rng?: () => number
+}
+
+export function startBattle(monster: Monster, hand: string[], level: number, loggedToday: boolean, opts: BattleOptions = {}): Battle {
+  const maxHp = petMaxHp(level, loggedToday) + (loggedToday ? opts.fedHp ?? 0 : 0)
+  const rng = opts.rng ?? Math.random
+  // The first turn is never a big hit, so the fight can be read before it bites.
+  const first: Intent | null = opts.telegraph ? (rng() < 0.75 ? 'hit' : 'guard') : null
   return {
+    ...(first ? { intents: [first, rollIntent(first, rng)] } : {}),
+    ...(opts.guard ? { guard: opts.guard } : {}),
     monster: monster.id,
     level,
     hp: maxHp,
@@ -202,22 +241,29 @@ const WEAK = 0.6
 /** Out of plays on every card: the pet can always do this. */
 export const FLAP: Card = { id: 'flap', name: 'Little Flap', kind: 'calm', power: 3, uses: Infinity }
 export const outOfCards = (b: Battle) => Object.values(b.uses).every((n) => n <= 0)
+/** In battles that show the foe's moves, the pet can always brace: no damage dealt, most of the hit stopped. */
+export const BRACE: Card = { id: 'brace', name: 'Brace', kind: 'plan', uses: Infinity }
+/** The part of a hit that still lands through Brace. */
+export const BRACED = 0.25
 
 /** Plays a card and lets the monster answer. `rng` returns 0 to 1. A friend's pet (utils/pvp.ts) is passed as `foe`. */
 export function playTurn(b: Battle, cardId: string, name: string, rng: () => number, foe: Monster | undefined = monsterById(b.monster)): { battle: Battle; steps: Step[] } {
-  const card = cardId === FLAP.id ? FLAP : cardById(cardId)
-  if (!card || !foe || b.result !== 'on' || (card !== FLAP && !(b.uses[cardId] > 0))) return { battle: b, steps: [] }
+  const free = cardId === FLAP.id ? FLAP : cardId === BRACE.id && b.intents ? BRACE : null
+  const card = free ?? cardById(cardId)
+  if (!card || !foe || b.result !== 'on' || (!free && !(b.uses[cardId] > 0))) return { battle: b, steps: [] }
   const steps: Step[] = []
-  const next: Battle = { ...b, uses: card === FLAP ? b.uses : { ...b.uses, [cardId]: b.uses[cardId] - 1 } }
+  const next: Battle = { ...b, uses: free ? b.uses : { ...b.uses, [cardId]: b.uses[cardId] - 1 } }
   const say = (text: string, act?: Step['act']) => steps.push({ text, hp: next.hp, foeHp: next.foeHp, act })
 
+  const intent = b.intents?.[0]
   if (card.power) {
     const factor = card.kind === foe.weak ? STRONG : card.kind === foe.tough ? WEAK : 1
+    const braced = intent === 'guard' ? GUARDED : 1
     let dealt = 0
-    for (let i = 0; i < (card.hits ?? 1); i++) dealt += Math.max(1, Math.round((card.power + b.level * HIT_PER_LEVEL) * factor * (0.9 + rng() * 0.2)))
+    for (let i = 0; i < (card.hits ?? 1); i++) dealt += Math.max(1, Math.round((card.power + b.level * HIT_PER_LEVEL) * factor * braced * (0.9 + rng() * 0.2)))
     say(`${name} plays ${card.name}!`)
     next.foeHp = Math.max(0, next.foeHp - dealt)
-    say(`${factor > 1 ? 'That\u2019s its weak spot! ' : factor < 1 ? 'It hardly notices. ' : ''}${foe.name} loses ${dealt} HP.`, 'hit-foe')
+    say(`${braced < 1 ? 'It\u2019s guarding! ' : factor > 1 ? 'That\u2019s its weak spot! ' : factor < 1 ? 'It hardly notices. ' : ''}${foe.name} loses ${dealt} HP.`, 'hit-foe')
   } else say(`${name} plays ${card.name}!`)
 
   if (next.foeHp === 0) {
@@ -236,22 +282,27 @@ export function playTurn(b: Battle, cardId: string, name: string, rng: () => num
     say(`${foe.name} will hit softer now.`)
   }
   if (card.block) say(`${name} is covered for the next hit.`, 'block')
+  if (card === BRACE) say(`${name} braces for it.`, 'block')
 
   if (foe.rage && !next.raged && next.foeHp * 2 <= next.foeMaxHp) {
     next.raged = true
     say(`${foe.name} is furious! Its hits get harder.`)
   }
   const [lo, hi] = foe.hit
-  const raw = Math.max(1, lo + Math.floor(rng() * (hi - lo + 1)) + (next.raged ? foe.rage ?? 0 : 0) - next.softened)
-  const hurt = Math.max(0, raw - (card.block ?? 0))
+  const base = Math.max(1, lo + Math.floor(rng() * (hi - lo + 1)) + (next.raged ? foe.rage ?? 0 : 0) - next.softened)
+  const raw = intent === 'heavy' ? Math.round(base * HEAVY) : intent === 'guard' ? Math.max(1, Math.round(base * GUARDED)) : base
+  const guard = next.guard ?? 0
+  const hurt = Math.max(0, (card === BRACE ? Math.floor(raw * BRACED) : raw) - (card.block ?? 0) - guard)
+  if (guard) next.guard = 0
   const move = foe.moves[Math.floor(rng() * foe.moves.length) % foe.moves.length]
-  say(`${foe.name} ${move}!`)
+  say(intent === 'heavy' ? `${foe.name} winds up a big hit!` : intent === 'guard' ? `${foe.name} braces and swipes.` : `${foe.name} ${move}!`)
   next.hp = Math.max(0, next.hp - hurt)
   say(hurt ? `${name} loses ${hurt} HP.` : `${name} blocks all of it!`, hurt ? 'hit-pet' : 'block')
   if (next.hp === 0) {
     next.result = 'lost'
     say(`${name} is tired and needs a rest. Nothing is lost.`, 'pet-rests')
   }
+  if (b.intents) next.intents = [b.intents[1], rollIntent(b.intents[1], rng)]
   return { battle: next, steps }
 }
 

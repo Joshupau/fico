@@ -50,6 +50,7 @@ import TeamBattlePage from '@/ionic-pages/TeamBattlePage';
 import RaidsPage from '@/ionic-pages/RaidsPage';
 import FriendChatPage from '@/ionic-pages/FriendChatPage';
 import RanksPage from '@/ionic-pages/RanksPage';
+import TalentsPage from '@/ionic-pages/TalentsPage';
 import { ChallengeListener } from '@/components/pet/challenge-listener';
 import { rememberReferral } from '@/utils/referral';
 import { TransactionsPage } from '@/ionic-pages/TransactionsPage';
@@ -113,6 +114,7 @@ const GuardedTeamBattle = withAuth(TeamBattlePage);
 const GuardedRaids = withAuth(RaidsPage);
 const GuardedFriendChat = withAuth(FriendChatPage);
 const GuardedRanks = withAuth(RanksPage);
+const GuardedTalents = withAuth(TalentsPage);
 
 setupIonicReact({
   mode: 'md', // Use Material Design by default, auto-switches on iOS
@@ -203,6 +205,7 @@ function AppShellInner() {
           <Route exact path="/pet/raids" component={GuardedRaids} />
           <Route exact path="/pet/chat" component={GuardedFriendChat} />
           <Route exact path="/pet/ranks" component={GuardedRanks} />
+          <Route exact path="/talents" component={GuardedTalents} />
           <Route exact path="/">
             {!isAuthLoading && <Redirect to={isAuthenticated ? '/dashboard' : '/signin'} />}
           </Route>

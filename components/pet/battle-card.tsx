@@ -13,6 +13,7 @@ export const INK = '#0B1020'
 const ART: Record<string, PixelIconName> = {
   peck: 'egg', coin: 'pouch', umbrella: 'shield', merienda: 'gift', list: 'scroll', piggy: 'sack', gust: 'wand', fanflash: 'orb', fullfan: 'plant',
   wall: 'envelope', bell: 'calendar', spark: 'wand', flame: 'flame', payday: 'moneyIn', pockets: 'pouch', net: 'nest', breaker: 'card', rising: 'chart',
+  brace: 'shield',
 }
 
 export function KindTag({ kind, className }: { kind: Kind; className?: string }) {
@@ -58,13 +59,13 @@ export function BookCard({ card, owned, slot, match, onPick }: { card: Card; own
 }
 
 /** A card as a move in battle: big enough to tap, with plays left and whether it hits the weak spot. */
-export function MoveButton({ card, left, note, disabled, onPlay }: { card: Card; left: number; note?: string; disabled: boolean; onPlay: () => void }) {
+export function MoveButton({ card, left, note, disabled, onPlay, className }: { card: Card; left: number; note?: string; disabled: boolean; onPlay: () => void; className?: string }) {
   return (
     <button
       type="button"
       disabled={disabled || left <= 0}
       onClick={onPlay}
-      className="game-outline flex min-h-19 min-w-0 flex-col justify-between px-2.5 py-2 text-left transition-[transform,opacity] duration-(--dur-press) active:scale-[0.97] disabled:opacity-55 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+      className={cn('game-outline flex min-h-19 min-w-0 flex-col justify-between px-2.5 py-2 text-left transition-[transform,opacity] duration-(--dur-press) active:scale-[0.97] disabled:opacity-55 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary', className)}
       style={{ backgroundColor: KIND_BG[card.kind], color: INK }}
     >
       <span className="flex items-start justify-between gap-2">

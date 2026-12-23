@@ -9,7 +9,7 @@ import { supabase, supabaseServer } from '@/utils/supabase-client'
 import { goalProgress } from '@/components/page/goals/goal-progress'
 import type { Goal } from '@/types/goal'
 import { loadSocialFacts } from '@/queries/user/friends/friends'
-import { NO_FACTS, logDays, type PetFacts, type PetRow } from '@/utils/pet'
+import { NO_FACTS, logDays, type PetFacts, type PetRow, type TodayFacts } from '@/utils/pet'
 
 export const PET_KEY = ['pet']
 export const PET_FACTS_KEY = ['pet', 'facts']
@@ -119,7 +119,9 @@ const SAFETY_NET = /emergency|safety|rainy/i
 
 async function loadFacts(since: string): Promise<PetFacts> {
   if (!enabledBackend()) return NO_FACTS
-  const [logged, income, wallets, budgets, bills, chats, goals, milestones, debts, worth, social] = await Promise.all([
+  const midnight = new Date()
+  midnight.setHours(0, 0, 0, 0)
+  const [logged, income, wallets, budgets, bills, chats, goals, milestones, debts, worth, social, todays] = await Promise.all([
     quiet(() => rows(supabase.from('transactions').select('created_at,date').order('created_at', { ascending: false }).limit(5000)), []),
     quiet(() => rows(supabase.from('transactions').select('id').eq('type', 'income').limit(1)), []),
     quiet(() => rows(supabase.from('wallets').select('id,name,type,balance,status')), []),
@@ -133,6 +135,8 @@ async function loadFacts(since: string): Promise<PetFacts> {
     quiet(() => rows(supabase.from('net_worth_snapshots').select('snapshot_date,net_worth').order('snapshot_date', { ascending: true }).limit(1000)), []),
     // Friends live on the server only; offline this just waits for the next look.
     within(1500, loadSocialFacts(), { friendCount: 0, referred: false }),
+    // For the day's challenge: notes, the time and categories of today's entries. Never the amounts.
+    quiet(() => rows(supabase.from('transactions').select('created_at,type,description,category_id').gte('created_at', midnight.toISOString()).limit(200)), []),
   ])
 
   // XP days: entered after the pet arrived. Streak days: from all history, so the
@@ -184,6 +188,18 @@ async function loadFacts(since: string): Promise<PetFacts> {
     allGoalsDone: progress.length > 0 && progress.every((x) => x.reached),
     friendCount: social.friendCount,
     referred: social.referred,
+    hasGoal: liveGoals.length > 0,
+    today: todayFacts(todays),
+  }
+}
+
+function todayFacts(list: any[]): TodayFacts {
+  const priced = list.filter((t) => t.type === 'income' || t.type === 'expense')
+  return {
+    noted: list.some((t) => String(t.description ?? '').trim().length > 0),
+    early: list.some((t) => new Date(t.created_at).getHours() < 12),
+    entries: priced.length,
+    uncategorized: priced.filter((t) => !t.category_id).length,
   }
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
