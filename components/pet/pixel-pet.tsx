@@ -127,7 +127,9 @@ export function PixelPet({ piece, wear = [], locked, spin = true, turnable, clas
         } else if (spin && !reduce) angle += dt * 0.9 * (locked ? 0.3 : 1)
       }
       draw()
-      raf = visible ? requestAnimationFrame(loop) : 0
+      // Stop when nothing can move (a still pet, not being dragged); a drag or arrow key starts it again.
+      const idle = !dragging && Math.abs(vel) <= 0.0005 && !(spin && !reduce)
+      raf = visible && !idle ? requestAnimationFrame(loop) : 0
     }
     const start = () => {
       if (!raf) {

@@ -10,7 +10,7 @@ import { useHistory, useLocation } from 'react-router-dom'
 import { ArrowDownLeft, ArrowUp, ArrowUpRight, Check, Menu, Plus, ScanLine, RotateCw, Shuffle, SquarePen, Trash2, WifiOff, X } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useQueryClient } from '@tanstack/react-query'
-import { PeacockAvatar, PeacockMascot } from '@/components/peacock-mascot'
+import { MyPet, MyPetAvatar } from '@/components/pet/my-pet'
 import { ConfirmSheet } from '@/components/ui/confirm-sheet'
 import { CreateTransactionModal } from '@/components/page/transaction/create-transaction-modal'
 import {
@@ -333,7 +333,7 @@ export default function ChatPage() {
             <div className="mx-auto flex min-h-full max-w-2xl flex-col px-4 py-5">
               {empty ? (
                 <div className="flex flex-1 flex-col items-center justify-center pb-8 text-center">
-                  <PeacockMascot pose="happy" className="h-24 w-24" />
+                  <MyPet className="h-24 w-24" />
                   <h2 className="mt-3 font-heading text-xl font-semibold">Hi! What do you want to know?</h2>
                   <p className="mt-1 max-w-xs text-sm text-muted-foreground">
                     Ask about your spending, bills or budgets, or tell me something to log. I&apos;ll show it to you before anything is saved.
@@ -368,7 +368,7 @@ export default function ChatPage() {
                         </div>
                       ) : (
                         <>
-                          <PeacockAvatar className="mt-0.5 h-7 w-7" />
+                          <MyPetAvatar className="mt-0.5 h-7 w-7" />
                           <div className="min-w-0 flex-1 text-[15px]">
                             <FormattedText text={m.content} />
                             {m.actions?.map((a, i) => {
@@ -391,7 +391,7 @@ export default function ChatPage() {
                   ))}
                   {send.isPending && (
                     <li className="flex items-center gap-2.5" aria-label="Fico is thinking">
-                      <PeacockAvatar className="h-7 w-7" />
+                      <MyPetAvatar className="h-7 w-7" />
                       <span className="flex gap-1">
                         {[0, 150, 300].map((d) => (
                           <span key={d} className="h-2 w-2 animate-pulse rounded-full bg-muted-foreground/60" style={{ animationDelay: `${d}ms` }} />
