@@ -80,8 +80,10 @@ function Chat({ friendshipId, here }: { friendshipId: string; here: boolean }) {
 
   const name = friend?.petName || 'Fico'
   return (
-    <div className="flex h-full flex-col">
-      <header className="safe-top flex shrink-0 items-center gap-2 border-b-2 border-(--ink) bg-card px-2 py-2">
+    // The status bar's room goes on the outer box: on the header itself py-2 would override it, and the
+    // header would sit under the clock (same layout as the Fico chat page).
+    <div className="safe-top flex h-full flex-col bg-card">
+      <header className="flex shrink-0 items-center gap-2 border-b-2 border-(--ink) bg-card px-2 py-2">
         <button type="button" onClick={back} aria-label="Back" className="grid h-11 w-11 place-items-center text-foreground">
           <ArrowLeft className="h-5 w-5" aria-hidden="true" />
         </button>
@@ -102,7 +104,7 @@ function Chat({ friendshipId, here }: { friendshipId: string; here: boolean }) {
         )}
       </header>
 
-      <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3" aria-live="polite">
+      <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-background px-3 py-3" aria-live="polite">
         <div className="mx-auto max-w-2xl">
           {isLoading ? (
             <p className="py-10 text-center text-sm text-muted-foreground">Loading&hellip;</p>
