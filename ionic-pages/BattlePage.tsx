@@ -18,6 +18,9 @@ import { Gate, Shell } from '@/ionic-pages/PetPage'
 import { PET_KEY, savePet } from '@/queries/user/pet/pet'
 import { useBattleHand } from '@/store/battle-store'
 import { CARDS, FED_BONUS, HAND_SIZE, MONSTERS, monsterById, monsterState, ownsCard, petMaxHp, validHand, winRewards } from '@/utils/battle'
+import { BOSSES, bossById, bossRewards, bossState } from '@/utils/bosses'
+import { dropLine, rollDrop } from '@/utils/loot'
+import { PET_COLORS, XP_PER_BOSS } from '@/utils/pet'
 import type { PetRow, PetState } from '@/utils/pet'
 import { skyFor } from '@/utils/pet-scene'
 import { cn } from '@/lib/utils'
@@ -43,15 +46,21 @@ function Arena({ state, loggedToday }: { state: PetState; loggedToday: boolean }
   const [fight, setFight] = useState(0)
   const count = useRef(0)
   const top = useRef<HTMLDivElement>(null)
-  const monster = monsterById(picked ?? '') ?? nextUp
+  const monster = monsterById(picked ?? '') ?? bossById(picked ?? '') ?? nextUp
+  const boss = bossById(monster.id)
+  const bossWoken = (id: string) => {
+    const b = bossById(id)
+    return !!b && bossState(b, state.beaten, new Set(state.bosses.map((x) => `boss:${x}`))) !== 'asleep'
+  }
   const name = state.name || 'Fico'
 
   // Walked into a monster on the Map: the fight starts right away, and leaving it goes back there.
   const history = useHistory()
   const { pathname, search } = useLocation()
   const here = pathname === '/pet/battle'
-  const met = here ? monsterById(new URLSearchParams(search).get('fight') ?? '') : undefined
-  const fromMap = !!met && monsterState(met.id, state.beaten) !== 'ahead'
+  const params = new URLSearchParams(search)
+  const met = here ? (monsterById(params.get('fight') ?? '') ?? bossById(params.get('boss') ?? '')) : undefined
+  const fromMap = !!met && (bossById(met.id) ? bossWoken(met.id) : monsterState(met.id, state.beaten) !== 'ahead')
   const arrived = useRef('')
   useEffect(() => {
     if (!here) {
@@ -75,18 +84,25 @@ function Arena({ state, loggedToday }: { state: PetState; loggedToday: boolean }
     setPicked(null)
     if (fromMap) history.replace('/pet/world')
   }
-  const saveWin = (id: string) => {
+  // Saves the win and rolls for loot. Returns a line for the end of the battle.
+  const saveWin = (id: string): string | void => {
     const pet = queryClient.getQueryData<PetRow | null>(PET_KEY)
     if (!pet) return
-    const extra = winRewards(id, pet.earned, today())
-    if (Object.keys(extra).length === 0) return
-    savePet(queryClient, { earned: { ...pet.earned, ...extra } }).catch(() => toast.error('Could not save the win. Check your connection and try again.'))
+    const b = bossById(id)
+    const firstBoss = !!b && !(`boss:${id}` in pet.earned)
+    const extra = b ? bossRewards(id, pet.earned, today()) : winRewards(id, pet.earned, today())
+    // A boss's first win gives its color; after that, bosses roll for loot like monsters.
+    const drop = firstBoss ? null : rollDrop(id, today(), pet.earned, state.dayCounted, pet.id)
+    const patch = { ...extra, ...(drop?.patch ?? {}) }
+    if (Object.keys(patch).length) savePet(queryClient, { earned: { ...pet.earned, ...patch } }).catch(() => toast.error('Could not save the win. Check your connection and try again.'))
+    if (firstBoss) return `The ${PET_COLORS.find((c) => 'from' in c && c.from === `boss:${id}`)?.name} pet color is yours!`
+    return (drop && dropLine(drop, (b ?? monsterById(id))!.name)) ?? undefined
   }
 
   if (fight) {
     return (
       <div ref={top} className="scroll-mt-4">
-        <BattleView key={fight} monster={monster} hand={hand} state={state} loggedToday={loggedToday} onWin={() => saveWin(monster.id)} onAgain={start} onLeave={leave} />
+        <BattleView key={fight} monster={monster} hand={hand} state={state} loggedToday={loggedToday} onWin={() => saveWin(monster.id)} onAgain={start} onLeave={leave} prizeXp={boss ? (state.bosses.includes(boss.id) ? 0 : XP_PER_BOSS) : undefined} />
         <SoundButtons className="mt-3 justify-center" />
       </div>
     )
@@ -122,7 +138,7 @@ function Arena({ state, loggedToday }: { state: PetState; loggedToday: boolean }
             {state.level < monster.level ? `Tough for level ${state.level}. Best from level ${monster.level}.` : `A fair fight for level ${state.level}.`}
           </p>
           <button type="button" onClick={start} className="mt-4 h-12 w-full bg-primary text-base font-semibold text-primary-foreground">
-            {state.beaten.includes(monster.id) ? 'Fight again' : 'Fight'}
+            {state.beaten.includes(monster.id) || state.bosses.includes(monster.id) ? 'Fight again' : 'Fight'}
           </button>
           <p className="mt-3 text-xs text-muted-foreground">
             {name} has {petMaxHp(state.level, loggedToday)} HP
@@ -153,6 +169,35 @@ function Arena({ state, loggedToday }: { state: PetState; loggedToday: boolean }
               >
                 <MonsterSprite id={m.id} hidden={s === 'ahead'} className={cn('h-11 w-auto', s === 'ahead' && 'opacity-50')} />
                 <span className={cn('text-[11px] font-semibold leading-tight', s === 'beaten' ? 'text-success' : 'text-muted-foreground')}>{s === 'beaten' ? '✓ Beaten' : s === 'next' ? 'Next' : '???'}</span>
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+
+      <div className="mt-7 flex items-baseline justify-between gap-3 px-1">
+        <h2 className="font-heading text-lg font-semibold text-foreground">Bosses</h2>
+        <span className="text-sm text-muted-foreground">
+          {state.bosses.length} of {BOSSES.length} beaten
+        </span>
+      </div>
+      <p className="mt-0.5 px-1 text-sm text-muted-foreground">Each land has one. It wakes up when the last monster of its land is beaten.</p>
+      <ul className="mt-3 grid grid-cols-4 gap-3">
+        {BOSSES.map((b) => {
+          const s = bossState(b, state.beaten, new Set(state.bosses.map((x) => `boss:${x}`)))
+          const on = b.id === monster.id
+          return (
+            <li key={b.id} className="min-w-0">
+              <button
+                type="button"
+                disabled={s === 'asleep'}
+                aria-pressed={on}
+                aria-label={s === 'asleep' ? 'Boss, still asleep' : `${b.name}, ${s === 'beaten' ? 'beaten' : 'awake'}`}
+                onClick={() => setPicked(b.id)}
+                className={cn('game-outline flex h-22 w-full flex-col items-center justify-center gap-1 px-1 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary', on ? 'bg-gold/20' : 'bg-card')}
+              >
+                <MonsterSprite id={b.id} hidden={s === 'asleep'} className={cn('h-11 w-auto', s === 'asleep' && 'opacity-50')} />
+                <span className={cn('text-[11px] font-semibold leading-tight', s === 'beaten' ? 'text-success' : s === 'awake' ? 'text-warning' : 'text-muted-foreground')}>{s === 'beaten' ? '✓ Beaten' : s === 'awake' ? 'Awake!' : 'Asleep'}</span>
               </button>
             </li>
           )

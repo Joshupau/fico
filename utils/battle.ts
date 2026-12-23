@@ -46,6 +46,8 @@ export interface Monster {
   moves: string[]
   /** The level it is meant for, shown as a hint only. */
   level: number
+  /** Bosses only: added to each hit once it is down to half its HP. */
+  rage?: number
 }
 
 /** In the order they are met. Each one opens when the one before is beaten. */
@@ -148,6 +150,8 @@ export interface Battle {
   /** Plays left per card in the hand. */
   uses: Record<string, number>
   softened: number
+  /** A boss below half HP hits harder from then on. */
+  raged?: boolean
   result: 'on' | 'won' | 'lost'
 }
 
@@ -215,8 +219,12 @@ export function playTurn(b: Battle, cardId: string, name: string, rng: () => num
   }
   if (card.block) say(`${name} is covered for the next hit.`, 'block')
 
+  if (foe.rage && !next.raged && next.foeHp * 2 <= next.foeMaxHp) {
+    next.raged = true
+    say(`${foe.name} is furious! Its hits get harder.`)
+  }
   const [lo, hi] = foe.hit
-  const raw = Math.max(1, lo + Math.floor(rng() * (hi - lo + 1)) - next.softened)
+  const raw = Math.max(1, lo + Math.floor(rng() * (hi - lo + 1)) + (next.raged ? foe.rage ?? 0 : 0) - next.softened)
   const hurt = Math.max(0, raw - (card.block ?? 0))
   const move = foe.moves[Math.floor(rng() * foe.moves.length) % foe.moves.length]
   say(`${foe.name} ${move}!`)

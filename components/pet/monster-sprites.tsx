@@ -196,6 +196,71 @@ const DRAW: Record<string, (g: Grid) => void> = {
     ball(g, 13, 26, 3.5, 1.8, TEAL)
     ball(g, 21, 26, 3.5, 1.8, TEAL)
   },
+  // --- bosses: bigger, filling the whole frame ---
+  // A blocky stone golem carrying a stack of sale tags.
+  golem(g) {
+    box(g, 9, 22, 13, 27, 'D')
+    box(g, 19, 22, 23, 27, 'D')
+    ball(g, 16, 16, 10, 8, BROWN)
+    for (const [x, y] of [[11, 13], [18, 19], [21, 12]] as const) box(g, x, y, x + 2, y + 1, 'D')
+    ball(g, 14, 7, 7, 5.5, BROWN)
+    line(g, 5, 15, 2, 22, 'E', 3)
+    line(g, 27, 15, 30, 21, 'E', 3)
+    for (const [x, y] of [[24, 2], [26, 6], [23, 9]] as const) {
+      box(g, x, y, x + 5, y + 3, 'H')
+      box(g, x, y, x + 1, y + 1, 'I')
+      put(g, x + 4, y + 2, 'w')
+    }
+    eye(g, 9, 5)
+    eye(g, 15, 5)
+    line(g, 10, 10, 17, 10, 'k')
+  },
+  // A big round ogre peeking over boxes it never opened.
+  ogre(g) {
+    ball(g, 17, 12, 11, 9.5, GREEN)
+    line(g, 8, 3, 6, 0, 'J', 2)
+    line(g, 25, 3, 27, 0, 'J', 2)
+    eye(g, 11, 7)
+    eye(g, 19, 7)
+    line(g, 12, 14, 22, 14, 'k')
+    put(g, 13, 15, 'w')
+    put(g, 21, 15, 'w')
+    for (const [x0, y0, x1, y1] of [[1, 18, 12, 27], [13, 20, 22, 27], [23, 17, 31, 27]] as const) {
+      box(g, x0, y0, x1, y1, 'E')
+      box(g, x0, y0, x1, y0 + 1, 'F')
+      line(g, Math.floor((x0 + x1) / 2), y0, Math.floor((x0 + x1) / 2), y1, 'D')
+    }
+  },
+  // A long violet leech with a straw, sipping from a gold coin.
+  leech(g) {
+    for (let i = 0; i < 6; i++) ball(g, 26 - i * 3.4, 18 - Math.sin(i / 1.6) * 6, 5.5 - i * 0.2, 5, VIOLET)
+    for (let i = 1; i < 6; i++) line(g, 26 - i * 3.4, 14 - Math.sin(i / 1.6) * 6, 26 - i * 3.4, 22 - Math.sin(i / 1.6) * 6, 'M')
+    ball(g, 7, 9, 6, 5.5, VIOLET)
+    eye(g, 4, 6)
+    eye(g, 9, 6)
+    line(g, 3, 12, 0, 20, 'R', 2)
+    ball(g, 3, 24, 4, 3.5, GOLD)
+    put(g, 2, 23, 'U')
+  },
+  // A towering stone figure holding a carved "0%" slab.
+  colossus(g) {
+    box(g, 9, 21, 13, 27, 'P')
+    box(g, 19, 21, 23, 27, 'P')
+    box(g, 8, 9, 24, 22, 'Q')
+    box(g, 8, 9, 10, 22, 'P')
+    box(g, 11, 1, 21, 9, 'Q')
+    box(g, 11, 1, 21, 2, 'R')
+    box(g, 12, 4, 14, 6, 'H')
+    box(g, 18, 4, 20, 6, 'H')
+    line(g, 13, 8, 19, 8, 'k')
+    box(g, 25, 8, 31, 22, 'R')
+    box(g, 25, 8, 31, 9, 'w')
+    line(g, 27, 12, 27, 17, 'k')
+    line(g, 29, 12, 29, 17, 'k')
+    line(g, 26, 18, 30, 11, 'k')
+    line(g, 4, 11, 1, 20, 'Q', 3)
+    for (const y of [12, 16, 20]) line(g, 11, y, 22, y, 'P')
+  },
 }
 
 export function MonsterSprite({ id, hidden, label, className }: { id: string; /** Not met yet: only its shape. */ hidden?: boolean; label?: string; className?: string }) {
