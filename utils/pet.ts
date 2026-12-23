@@ -1,11 +1,12 @@
 // Gamified Fico: a pet that levels up from what you already do in the app. Pure rules, no I/O, so
 // scripts/test-pet.mts can check them. Design source: Joshupau/Skills-Mods showcase/fico-gamified.html.
 //
-// XP comes from four places and is worked out again on every read, never stored as a number:
+// XP comes from five places and is worked out again on every read, never stored as a number:
 // - each day you log at least one transaction after the pet arrived: +10
 // - small achievements (name your pet, first outfit, set a budget, streaks...): +20 to +200
 // - trophies for real money milestones (first income, a goal reached, a debt cleared...): +100
 // - card battles (utils/battle.ts): +25 for each monster beaten, +10 for the first win of a day
+// - the daily quest chest (utils/quests.ts): +15 once a day
 // Achievements and trophies are remembered once earned (the `earned` map on the pets row), so
 // deleting a budget or spending from a goal never takes XP, a level or clothes away. Missing a day
 // only resets the streak.
@@ -21,6 +22,8 @@ export const XP_PER_TROPHY = 100
 /** Once per monster, and once a day for the first win. */
 export const XP_PER_MONSTER = 25
 export const XP_PER_WIN_DAY = 10
+/** The chest behind the day's quests, once a day. */
+export const XP_PER_CHEST = 15
 export const NAME_MAX = 14
 
 export const lookFor = (level: number): Look => (level >= 9 ? 'peacock' : level >= 6 ? 'young' : level >= 3 ? 'chick' : 'egg')
@@ -283,6 +286,8 @@ export interface PetState {
   beaten: string[]
   /** The day's first battle win already counted. */
   wonToday: boolean
+  /** Today's quest chest is open. */
+  chestToday: boolean
   trophyCount: number
   achievementCount: number
 }
@@ -301,6 +306,7 @@ export function evaluate(pet: PetRow, facts: PetFacts, today: string): PetState 
   const beaten = Object.keys(pet.earned).filter((k) => k.startsWith('beat:')).map((k) => k.slice(5))
   xp += beaten.length * XP_PER_MONSTER
   xp += Object.keys(pet.earned).filter((k) => /^win:\d{4}-\d\d-\d\d$/.test(k)).length * XP_PER_WIN_DAY
+  xp += Object.keys(pet.earned).filter((k) => /^quest:\d{4}-\d\d-\d\d$/.test(k)).length * XP_PER_CHEST
   let trophyCount = 0
   let achievementCount = 0
   for (const k of earned) {
@@ -338,6 +344,7 @@ export function evaluate(pet: PetRow, facts: PetFacts, today: string): PetState 
     drawn: outfit(wearing, color),
     beaten,
     wonToday: `win:${today}` in pet.earned,
+    chestToday: `quest:${today}` in pet.earned,
     trophyCount,
     achievementCount,
   }

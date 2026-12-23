@@ -3,6 +3,7 @@
 import { ArrowDownLeft, ArrowUpRight, Eye, EyeOff } from 'lucide-react'
 import { HomeField } from '@/components/pet/home-field'
 import { MyPetAvatar } from '@/components/pet/my-pet'
+import { QuestLog } from '@/components/pet/quest-log'
 import { TextBox } from '@/components/pet/text-box'
 import { usePetGame } from '@/hooks/use-pet-game'
 import { TROPHIES } from '@/utils/pet'
@@ -64,6 +65,7 @@ export function FicoBalanceCard({
         loading={noteLoading}
         pages={[note, scene.line].filter((p): p is string => !!p)}
       />
+      <QuestLog className="mb-5" />
 
       {/* Balance */}
       <div className="relative overflow-hidden rounded-3xl bg-primary px-4 pb-4 text-white shadow-ios-lg">

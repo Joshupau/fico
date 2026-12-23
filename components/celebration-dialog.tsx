@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
+import toast from 'react-hot-toast'
 import { Dialog as DialogPrimitive } from 'radix-ui'
 import { EvolutionScene } from '@/components/pet/evolution-scene'
 import { MyPet } from '@/components/pet/my-pet'
@@ -130,6 +131,8 @@ export function CelebrationHost() {
   const [shown, setShown] = useState<Celebration | null>(null)
   useEffect(() => {
     if (current) setShown(current)
+    // The evolution scene is full screen: toasts would sit on top of the pet.
+    if (current?.evolution) toast.dismiss()
   }, [current])
 
   return (

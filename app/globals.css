@@ -288,6 +288,27 @@ h1, h2, h3, h4, h5, h6,
 @keyframes fed-hop {
   40% { transform: translateY(-6px); }
 }
+/* A paid bill: the sealed envelope is swapped for the stamped one with a thump. */
+.bill-sealed { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .bill-sealed { animation: bill-sealed 1ms linear 640ms both; }
+  .bill-stamped { animation: bill-stamped var(--dur-pop) var(--ease-appear) 640ms both; }
+  .chest-coin { animation: chest-coin 480ms var(--ease-appear) 640ms both; }
+}
+@keyframes bill-sealed {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes bill-stamped {
+  0% { opacity: 0; transform: scale(1.35); }
+  1% { opacity: 1; }
+}
+@keyframes chest-coin {
+  0% { opacity: 0; transform: translateY(20px); }
+  30% { opacity: 1; }
+  100% { transform: translateY(-22px); }
+}
+.chest-coin { transform: translateY(-22px); }
 /* Battles: a hit blinks and shakes, the attacker lunges, a beaten monster sinks away. */
 .bt-gone { opacity: 0; }
 @media (prefers-reduced-motion: no-preference) {
