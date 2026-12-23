@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { useSettingsStore } from '@/store/settings-store'
 import { formatMoney } from '@/utils/formatter'
-import { fillStyle } from '@/lib/motion'
+import { HpBar } from '@/components/pet/hp-bar'
 
 interface BudgetCardProps {
   id: string
@@ -50,12 +50,6 @@ export function BudgetCard({
 
   const formatValue = (val: number) => {
     return formatMoney(val, currency, false)
-  }
-
-  const getProgressColor = () => {
-    if (isOverBudget) return 'bg-destructive'
-    if (isNearThreshold) return 'bg-warning'
-    return 'bg-success'
   }
 
   return (
@@ -118,9 +112,8 @@ export function BudgetCard({
         </div>
       </div>
 
-      <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-secondary">
-        <div className={`fill-bar h-full rounded-full ${getProgressColor()}`} style={fillStyle(percentageUsed)} />
-      </div>
+      {/* HP: full at the start of the period, drained as it is spent. */}
+      <HpBar pct={isOverBudget ? 0 : 100 - percentageUsed} className="mt-3" />
       <div className="mt-1.5 flex items-center justify-between gap-2 text-xs">
         <span className="tabular-nums text-muted-foreground">
           <span className={`font-semibold ${isOverBudget ? 'text-destructive' : 'text-foreground'}`}>{formatValue(spent)}</span> of {formatValue(amount)}

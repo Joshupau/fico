@@ -212,6 +212,7 @@ export default function DashboardPage() {
         name: petState?.name || 'Fico',
         loggedToday: petFacts.activeDays.includes(format(new Date(), 'yyyy-MM-dd')),
         hour: new Date().getHours(),
+        today: format(new Date(), 'yyyy-MM-dd'),
         money,
       }),
     // money changes with the currency and the hide-amounts toggle

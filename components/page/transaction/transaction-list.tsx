@@ -2,7 +2,8 @@
 
 import { EmptyState } from '@/components/peacock-mascot'
 import { useEffect, useMemo, useRef } from 'react'
-import { ArrowDownLeft, ArrowUpRight, Clock, CreditCard, MoreVertical, RotateCcw, Shuffle, WalletMinimal, X } from 'lucide-react'
+import { Clock, MoreVertical, WalletMinimal, X } from 'lucide-react'
+import { PixelIcon, type PixelIconName } from '@/components/pet/pixel-icons'
 import { format, isToday, isYesterday } from 'date-fns'
 import { Button } from '@/components/ui/button'
 import {
@@ -57,9 +58,9 @@ interface TransactionListProps {
 }
 
 const TYPE_STYLE = {
-  income: { tile: 'bg-success/15 text-success', amount: 'text-success', sign: '+', Icon: ArrowDownLeft },
-  expense: { tile: 'bg-warning/15 text-warning', amount: 'text-foreground', sign: '-', Icon: ArrowUpRight },
-  transfer: { tile: 'bg-primary/10 text-primary', amount: 'text-foreground', sign: '', Icon: Shuffle },
+  income: { tile: 'bg-success/15 text-success', amount: 'text-success', sign: '+', icon: 'moneyIn' },
+  expense: { tile: 'bg-warning/15 text-warning', amount: 'text-foreground', sign: '-', icon: 'moneyOut' },
+  transfer: { tile: 'bg-primary/10 text-primary', amount: 'text-foreground', sign: '', icon: 'swap' },
 } as const
 
 /** Entries added with only a date are saved at exactly local noon (older ones at midnight): show no time for those. */
@@ -170,22 +171,23 @@ export function TransactionList({
               </div>
             </header>
 
-            <ul className="space-y-2">
+            {/* One window a day, like a page of a log book. */}
+            <ul className="divide-y-2 divide-dashed divide-border border border-border bg-card shadow-ios">
               {day.items.map((transaction) => {
                 const fromCard = !!transaction.walletId && walletTypes?.[transaction.walletId] === 'credit_card'
                 const toCard = transaction.type === 'transfer' && !!transaction.toWalletId && walletTypes?.[transaction.toWalletId] === 'credit_card'
                 // Card activity reads differently from a normal wallet: a charge adds to what you owe,
                 // a transfer into the card pays it down, and income on a card is a refund.
-                let style: { tile: string; amount: string; sign: string; Icon: typeof ArrowUpRight } = TYPE_STYLE[transaction.type]
+                let style: { tile: string; amount: string; sign: string; icon: PixelIconName } = TYPE_STYLE[transaction.type]
                 let kind = ''
                 if (toCard) {
-                  style = { tile: 'bg-success/15 text-success', amount: 'text-success', sign: '', Icon: CreditCard }
+                  style = { tile: 'bg-success/15 text-success', amount: 'text-success', sign: '', icon: 'card' }
                   kind = 'Card payment'
                 } else if (fromCard && transaction.type === 'expense') {
-                  style = { tile: 'bg-primary/10 text-primary', amount: 'text-foreground', sign: '-', Icon: CreditCard }
+                  style = { tile: 'bg-primary/10 text-primary', amount: 'text-foreground', sign: '-', icon: 'card' }
                   kind = 'Charged to card'
                 } else if (fromCard && transaction.type === 'income') {
-                  style = { tile: 'bg-success/15 text-success', amount: 'text-success', sign: '+', Icon: RotateCcw }
+                  style = { tile: 'bg-success/15 text-success', amount: 'text-success', sign: '+', icon: 'undo' }
                   kind = 'Card refund'
                 } else if (fromCard && transaction.type === 'transfer') {
                   kind = 'Cash advance'
@@ -197,7 +199,7 @@ export function TransactionList({
                 return (
                   <li
                     key={transaction.id}
-                    className="rounded-2xl border border-border bg-card p-3 shadow-ios transition-colors hover:border-primary/40"
+                    className="p-3 transition-colors hover:bg-secondary/40"
                   >
                     <div className="flex items-center gap-1">
                       <button
@@ -206,7 +208,7 @@ export function TransactionList({
                         className="flex min-w-0 flex-1 items-center gap-3 text-left"
                       >
                         <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${style.tile}`}>
-                          <style.Icon className="h-5 w-5" />
+                          <PixelIcon name={style.icon} className="h-6 w-6" />
                         </span>
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm font-semibold text-foreground">{transaction.title}</span>

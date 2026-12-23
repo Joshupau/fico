@@ -334,7 +334,7 @@ export function QuickAddSheet({
     // The first thing logged today earns the pet its day of XP: say so, so logging feels like feeding it.
     const petLine =
       pet.state && !pet.facts.loggedDays.includes(new Date().toLocaleDateString('en-CA'))
-        ? `${pet.state.name || 'Your pet'} got +${XP_PER_DAY} XP for today.`
+        ? `${pet.state.name || 'Your pet'} gained ${XP_PER_DAY} XP for today!`
         : null
     createTransaction(payload, {
       onSuccess: () => {

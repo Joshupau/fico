@@ -39,6 +39,11 @@
      pixel out so every card gets a stepped pixel corner (see `.shadow-ios` below). */
   --radius: 0.25rem;
   --ink: #1B2A41;
+  --window-line: #7FA8D9;
+  --hp-high: #2FB457;
+  --hp-mid: #E0A100;
+  --hp-low: #E0492F;
+  --exp: #2F8FE8;
   --drop: #B4C2D6;
   --shadow-ios: 0 -2px 0 var(--ink), 0 2px 0 var(--ink), -2px 0 0 var(--ink), 2px 0 0 var(--ink), 0 6px 0 var(--drop);
   --shadow-ios-lg: 0 -2px 0 var(--ink), 0 2px 0 var(--ink), -2px 0 0 var(--ink), 2px 0 0 var(--ink), 0 8px 0 var(--drop);
@@ -92,6 +97,7 @@
   --chart-5: #A78BFA;
   /* Near-black disappears on dark cards, so the outline turns lighter than the card. */
   --ink: #53668A;
+  --window-line: #2E4C78;
   --drop: #05080C;
   --shadow-ios: 0 -2px 0 var(--ink), 0 2px 0 var(--ink), -2px 0 0 var(--ink), 2px 0 0 var(--ink), 0 6px 0 var(--drop);
   --shadow-ios-lg: 0 -2px 0 var(--ink), 0 2px 0 var(--ink), -2px 0 0 var(--ink), 2px 0 0 var(--ink), 0 8px 0 var(--drop);
@@ -236,6 +242,35 @@ h1, h2, h3, h4, h5, h6,
   border-radius: 0;
   box-shadow: 0 -2px 0 var(--ink), 0 2px 0 var(--ink), -2px 0 0 var(--ink), 2px 0 0 var(--ink);
 }
+/* Text box and status boxes: outline, a coloured line inside it, then the paper. */
+.game-window {
+  border: 3px solid var(--window-line);
+  background-color: var(--card);
+  box-shadow: 0 -2px 0 var(--ink), 0 2px 0 var(--ink), -2px 0 0 var(--ink), 2px 0 0 var(--ink), 0 6px 0 var(--drop);
+}
+/* The outline alone, for cards whose colour says something (a late bill). */
+.game-outline {
+  border-radius: 0;
+  box-shadow: 0 -2px 0 var(--ink), 0 2px 0 var(--ink), -2px 0 0 var(--ink), 2px 0 0 var(--ink), 0 6px 0 var(--drop);
+}
+/* Every raised card is one of those windows. Small raised controls (chips, buttons) are not. */
+:is(.shadow-ios, .shadow-ios-lg).bg-card:not(button, a, nav, .rounded-full) {
+  border: 3px solid var(--window-line);
+}
+/* The "more" arrow and the menu cursor: a hard two-step blink, like the old handhelds. */
+@keyframes game-blink {
+  50% { opacity: 0; }
+}
+.game-blink {
+  animation: game-blink 1s steps(1, end) infinite;
+}
+@keyframes game-bob {
+  50% { transform: translateY(2px); }
+}
+.game-bob {
+  animation: game-bob 1.2s steps(1, end) infinite;
+}
+
 /* Filled buttons are game buttons: outlined, with an edge below that goes down when pressed. */
 .game-btn,
 button.bg-primary:not(.shadow-ios-lg),

@@ -2,6 +2,7 @@
 
 import { Archive, ArrowDownLeft, ArrowUpRight, Banknote, CreditCard, GitMerge, MoreHorizontal, Pencil, PiggyBank, Smartphone, Trash2, Wallet } from 'lucide-react'
 import { useState } from 'react'
+import { HpBar } from '@/components/pet/hp-bar'
 import { useSettingsStore } from '@/store/settings-store'
 import { formatMoney } from '@/utils/formatter'
 import { TapReveal, useCardReveal } from '@/components/ui/tap-reveal'
@@ -26,6 +27,8 @@ interface WalletCardProps {
   maturityDate?: string
   totalInterestEarned?: number
   status: 'active' | 'archived'
+  /** This wallet's part of all your money, 0-100. Fills the bar when there is no credit limit. */
+  sharePct?: number
   /** Overrides the "hide amounts on open" setting, so a page-level toggle can control every card. */
   hideAmounts?: boolean
   onEdit?: (id: string) => void
@@ -76,6 +79,7 @@ export function WalletCard({
   interestTaxRate,
   totalInterestEarned = 0,
   status,
+  sharePct,
   hideAmounts,
   onEdit,
   onArchive,
@@ -99,8 +103,6 @@ export function WalletCard({
   const dark = isLight(color)
   const text = dark ? 'text-[#0F1419]' : 'text-white'
   const soft = dark ? 'text-[#0F1419]/65' : 'text-white/75'
-  const track = dark ? 'bg-black/15' : 'bg-white/30'
-  const fill = dark ? 'bg-[#0F1419]/70' : 'bg-white'
 
   const isCard = type === 'credit_card'
   const hasLimit = isCard && !!creditLimit && creditLimit > 0
@@ -122,21 +124,23 @@ export function WalletCard({
 
   return (
     <div
-      className={`group relative flex min-h-[10.5rem] flex-col overflow-hidden rounded-3xl p-4 shadow-ios transition-shadow hover:shadow-ios-lg ${text}`}
+      className={`group relative flex flex-col rounded-3xl p-3 shadow-ios ${text}`}
       style={{ backgroundColor: color }}
     >
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/20 via-transparent to-black/15" aria-hidden="true" />
+      {/* Party slot: a lit top edge, a dark lower band, no gradient. */}
+      <div className="pointer-events-none absolute inset-0 border-x-[3px] border-b-[3px] border-t-[3px] border-b-black/25 border-l-white/25 border-r-black/15 border-t-white/40" aria-hidden="true" />
+      <div className="pointer-events-none absolute inset-x-[3px] bottom-[3px] h-[45%] bg-black/12" aria-hidden="true" />
 
       <div className="relative flex items-start gap-2.5">
         {known ? (
-          <InstitutionLogo institution={known} variant="glass" className="size-10 rounded-xl" />
+          <InstitutionLogo institution={known} variant="glass" className="size-11 rounded-xl" />
         ) : (
-          <span className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${dark ? 'bg-black/10' : 'bg-white/20'}`}>
+          <span className={`flex size-11 shrink-0 items-center justify-center rounded-xl ${dark ? 'bg-black/10' : 'bg-white/20'}`}>
             <TypeIcon className="h-5 w-5" />
           </span>
         )}
         <div className="min-w-0 flex-1 pt-0.5">
-          <h3 className="line-clamp-2 break-words text-sm font-semibold leading-tight">{name}</h3>
+          <h3 className="truncate text-lg font-semibold leading-tight">{name}</h3>
           <p className={`mt-0.5 truncate text-[11px] ${soft}`}>{subtitle}</p>
         </div>
 
@@ -192,26 +196,26 @@ export function WalletCard({
         )}
       </div>
 
-      <div className="relative mt-auto pt-5">
-        {hasLimit ? (
-          <>
-            <div className="flex items-center gap-2">
-              <span className={`text-[10px] font-semibold uppercase tracking-wider ${soft}`}>Used credit</span>
-              <div className={`h-1.5 flex-1 overflow-hidden rounded-full ${track}`}>
-                <div className={`h-full rounded-full ${fill}`} style={{ width: `${usedPct}%` }} />
-              </div>
-            </div>
-            <div className={`mt-1 flex justify-between text-[11px] ${soft}`}>
-              <span>{usedPct.toFixed(0)}% used</span>
-              <span className="tabular-nums">{money(Math.max(0, (creditLimit as number) - balance))} left</span>
-            </div>
-          </>
-        ) : (
-          <p className={`text-[10px] font-semibold uppercase tracking-wider ${soft}`}>{isCard ? 'Used credit' : 'Balance'}</p>
-        )}
-        <TapReveal reveal={reveal} label={`${name} amounts`}>
-          <p className="mt-0.5 truncate font-heading text-xl font-bold tabular-nums">{money(balance)}</p>
-        </TapReveal>
+      {/* The bar: what is left of the limit on a credit card, this wallet's part of your money otherwise. */}
+      <div className="relative mt-2 pl-[3.375rem]">
+        {hasLimit ? <HpBar pct={100 - usedPct} /> : sharePct !== undefined && !archived && <HpBar pct={sharePct} kind="exp" tag="SHARE" />}
+        <div className="mt-1 flex items-end justify-between gap-3">
+          <span className={`min-w-0 truncate pb-0.5 text-[11px] tabular-nums ${soft}`}>
+            {hasLimit
+              ? `${money(Math.max(0, (creditLimit as number) - balance))} of limit left`
+              : isCard
+                ? 'Used credit'
+                : sharePct !== undefined && !archived
+                  ? `${sharePct > 0 && sharePct < 1 ? 'under 1' : Math.round(sharePct)}% of your money`
+                  : 'Balance'}
+          </span>
+          <TapReveal reveal={reveal} label={`${name} amounts`}>
+            <p className="truncate font-heading text-xl font-bold leading-tight tabular-nums">
+              {hasLimit && <span className={`mr-1 font-sans text-[11px] font-semibold ${soft}`}>owed</span>}
+              {money(balance)}
+            </p>
+          </TapReveal>
+        </div>
         {isSavings && totalInterestEarned > 0 && (
           <p className={`mt-0.5 truncate text-[11px] tabular-nums ${soft}`}>
             Put in {money(putIn)} · Earned {money(totalInterestEarned)}
