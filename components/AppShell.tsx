@@ -44,6 +44,8 @@ import BattlePage from '@/ionic-pages/BattlePage';
 import WorldPage from '@/ionic-pages/WorldPage';
 import PetPage, { PetDressPage, PetMilestonesPage } from '@/ionic-pages/PetPage';
 import FriendsPage from '@/ionic-pages/FriendsPage';
+import LiveBattlePage from '@/ionic-pages/LiveBattlePage';
+import { ChallengeListener } from '@/components/pet/challenge-listener';
 import { rememberReferral } from '@/utils/referral';
 import { TransactionsPage } from '@/ionic-pages/TransactionsPage';
 import { WalletsPage } from '@/ionic-pages/WalletsPage';
@@ -100,6 +102,7 @@ const GuardedWorld = withAuth(WorldPage);
 const GuardedPetDress = withAuth(PetDressPage);
 const GuardedPetMilestones = withAuth(PetMilestonesPage);
 const GuardedFriends = withAuth(FriendsPage);
+const GuardedLiveBattle = withAuth(LiveBattlePage);
 
 setupIonicReact({
   mode: 'md', // Use Material Design by default, auto-switches on iOS
@@ -182,6 +185,7 @@ function AppShellInner() {
           <Route exact path="/pet/dress" component={GuardedPetDress} />
           <Route exact path="/pet/milestones" component={GuardedPetMilestones} />
           <Route exact path="/pet/friends" component={GuardedFriends} />
+          <Route exact path="/pet/live" component={GuardedLiveBattle} />
           <Route exact path="/">
             {!isAuthLoading && <Redirect to={isAuthenticated ? '/dashboard' : '/signin'} />}
           </Route>
@@ -189,8 +193,9 @@ function AppShellInner() {
       </div>
       <UpdateBar />
       {/* The chat button would sit on the cards during a battle, and on the map's buttons. */}
-      {!fullScreen && !['/pet/battle', '/pet/world'].includes(location.pathname) && <FloatingAgent />}
+      {!fullScreen && !['/pet/battle', '/pet/world', '/pet/live'].includes(location.pathname) && <FloatingAgent />}
       {isAuthenticated && !onCallback && <AppBadge />}
+      {isAuthenticated && !onCallback && <ChallengeListener />}
     </div>
   );
 }

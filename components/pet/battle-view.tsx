@@ -5,6 +5,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { BookCard, MoveButton } from '@/components/pet/battle-card'
+import { BattleScreen } from '@/components/pet/battle-screen'
 import { FieldArt } from '@/components/pet/home-field'
 import { HpBar } from '@/components/pet/hp-bar'
 import { MonsterSprite } from '@/components/pet/monster-sprites'
@@ -118,7 +119,7 @@ export function BattleView({ monster, hand, state, loggedToday, onWin, onAgain, 
 
   const moves = outOfCards(battle) ? [FLAP] : hand.map((id) => cardById(id)!)
   return (
-    <div>
+    <BattleScreen label={`Battle with ${monster.name}`}>
       <div className="relative h-64 overflow-hidden border-2 border-(--ink)">
         <FieldArt sky={sky} />
         <div className="absolute inset-y-0 left-1/2 w-full max-w-[26rem] -translate-x-1/2">
@@ -192,6 +193,6 @@ export function BattleView({ monster, hand, state, loggedToday, onWin, onAgain, 
           </button>
         </>
       )}
-    </div>
+    </BattleScreen>
   )
 }

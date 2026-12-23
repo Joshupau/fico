@@ -32,6 +32,7 @@ export async function generateStaticParams() {
     { all: ['pet', 'milestones'] },
     { all: ['pet', 'world'] },
     { all: ['pet', 'friends'] },
+    { all: ['pet', 'live'] },
     { all: ['onboarding'] },
     { all: ['privacy'] },
     { all: ['auth', 'callback'] },
