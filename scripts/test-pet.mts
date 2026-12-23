@@ -1,6 +1,6 @@
 // Gamified pet rules. Run: npx tsx scripts/test-pet.mts
 import { dailyQuests } from '../utils/quests'
-import { XP_PER_CHEST, feed, lookBefore, CLOTHES, NO_FACTS, evaluate, levelFor, lockText, cleanName, streaks, toggleWear, clothesBetween, owns, type PetRow } from '../utils/pet'
+import { OLD_RULES_UNTIL, XP_PER_CHEST, XP_PER_DAY, XP_PER_WIN_DAY, canSayNoSpend, logDays, noSpendDays, feed, lookBefore, CLOTHES, NO_FACTS, evaluate, levelFor, lockText, cleanName, streaks, toggleWear, clothesBetween, owns, type PetRow } from '../utils/pet'
 
 let failures = 0
 const check = (label: string, ok: boolean, extra?: unknown) => {
@@ -33,11 +33,39 @@ check('naming + outfit: 90 XP, level 2', named.xp === 90 && named.level === 2, n
 
 // Earned stays earned even when the facts change.
 const kept = evaluate({ ...pet, earned: { budget: '2026-12-02', coin: '2026-12-02' } }, NO_FACTS, today)
-check('earned budget and trophy stay after the budget is deleted', kept.xp === 140 && kept.fresh.length === 0, kept)
+check('an achievement and a trophy from before the new rules keep their XP', kept.xp === 140 && kept.fresh.length === 0, kept)
 
 // Trophies.
 const rich = evaluate(pet, { ...NO_FACTS, hasIncome: true, walletCount: 3, savedTotal: 100_000 }, today)
-check('three trophies = 300 XP', rich.xp === 300 && rich.trophyCount === 3, rich)
+check('money milestones give badges, no XP', rich.xp === 0 && rich.level === 1 && rich.trophyCount === 3, rich)
+const newTrophies = evaluate({ ...pet, earned: Object.fromEntries(['coin', 'chest', 'peacock'].map((k) => [k, OLD_RULES_UNTIL])) }, NO_FACTS, today)
+check('trophies saved under the new rules give no XP', newTrophies.xp === 0 && newTrophies.trophyCount === 3, newTrophies)
+const TEN = Array.from({ length: 10 }, (_, i) => `2026-12-${String(i + 1).padStart(2, '0')}`)
+const poor = evaluate(pet, { ...NO_FACTS, loggedDays: TEN }, today)
+const wealthy = evaluate(pet, { ...NO_FACTS, loggedDays: TEN, hasIncome: true, walletCount: 9, savedTotal: 9_000_000, goalReached: true, safetyNetFilled: true, debtCleared: true, netWorthHigh: true, allGoalsDone: true }, today)
+check('same habits, same level, however much money', poor.xp === wealthy.xp && poor.level === wealthy.level, [poor.xp, wealthy.xp])
+
+// Faked entries don't pay.
+const e = (made: string, dated: string | null = made) => ({ made, dated })
+check('many entries in a day count once', logDays(Array.from({ length: 50 }, () => e(today))).length === 1)
+check('a late entry fills its day', logDays([e('2026-12-21', '2026-12-19')]).sort().join() === '2026-12-19,2026-12-21')
+check('a streak cannot be typed in afterwards', streaks(logDays(Array.from({ length: 30 }, (_, i) => e(today, `2026-11-${String(i + 1).padStart(2, '0')}`))), today).best === 1)
+check('dates in the future count for today only', logDays([e('2026-12-21', '2026-12-25')]).join() === '2026-12-21')
+const NEW = '2026-12-28'
+const idle = evaluate({ ...pet, earned: { [`win:${NEW}`]: NEW, [`quest:${NEW}`]: NEW } }, NO_FACTS, NEW)
+check('playing without logging gives no daily XP', idle.xp === 0 && !idle.dayCounted, idle)
+const later = evaluate({ ...pet, earned: { [`win:${NEW}`]: NEW, firstlog: NEW } }, { ...NO_FACTS, loggedDays: [NEW] }, NEW)
+check('logging later that day brings the win XP back', later.xp === XP_PER_DAY + 30 + XP_PER_WIN_DAY, later)
+check('a clean budget needs a logged week', !evaluate(pet, { ...NO_FACTS, budgetWeekClean: true }, today).earned.has('under') && evaluate(pet, { ...NO_FACTS, budgetWeekClean: true, loggedDays: ['2026-12-18', '2026-12-19', '2026-12-20'] }, today).earned.has('under'))
+
+// A day with nothing spent is fine.
+const none = (...days: string[]) => Object.fromEntries(days.map((d) => [`none:${d}`, d]))
+const frugal = evaluate({ ...pet, earned: none(today) }, { ...NO_FACTS, activeDays: ['2026-12-19', '2026-12-20'] }, today)
+check('nothing spent pays like an entry and keeps the streak', frugal.xp === XP_PER_DAY && frugal.streak === 2 && frugal.dayCounted, frugal)
+check('a run goes on across a day with nothing spent', JSON.stringify(streaks(['2026-12-18', '2026-12-19', '2026-12-21'], today, ['2026-12-20'])) === '{"streak":3,"best":3}')
+check('only saying nothing was spent is no streak', streaks([], today, ['2026-12-20', '2026-12-21']).streak === 0)
+const five = none('2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19')
+check('four of those in seven days at most', noSpendDays(five).length === 4 && !canSayNoSpend(none('2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18'), today) && canSayNoSpend(none('2026-12-14', '2026-12-16', '2026-12-17', '2026-12-18'), today))
 
 // Streak achievements count the best run since the pet arrived.
 const run = Array.from({ length: 7 }, (_, i) => `2026-12-0${i + 1}`)
@@ -54,7 +82,7 @@ check('pet days and history join into one run', mixed.streak === 3, mixed)
 
 // Levels.
 check('levels', levelFor(0) === 1 && levelFor(49) === 1 && levelFor(50) === 2 && levelFor(1650) === 12 && levelFor(99999) === 12)
-const maxed = evaluate({ ...pet, earned: Object.fromEntries(['coin', 'wallet', 'piggy', 'shield', 'card', 'growth', 'chest', 'peacock', 's30', 's14', 's7', 's3', 'under', 'budget', 'bill', 'ask', 'named', 'dressed', 'firstlog'].map((k) => [k, today])) }, { ...NO_FACTS, loggedDays: Array.from({ length: 30 }, (_, i) => `2026-11-${String(i + 1).padStart(2, '0')}`) }, today)
+const maxed = evaluate({ ...pet, earned: Object.fromEntries(['d10', 'd25', 'coin', 'wallet', 'piggy', 'shield', 'card', 'growth', 'chest', 'peacock', 's30', 's14', 's7', 's3', 'under', 'budget', 'bill', 'ask', 'named', 'dressed', 'firstlog'].map((k) => [k, today])) }, { ...NO_FACTS, loggedDays: Array.from({ length: 30 }, (_, i) => `2026-11-${String(i + 1).padStart(2, '0')}`) }, today)
 check('max level shows 100%', maxed.isMax && maxed.pct === 100, maxed)
 
 // Feeding: the first log of a day fills the bar, later ones leave it.
@@ -65,10 +93,10 @@ check('max level keeps a full bar', feed({ pct: 100, levelSpan: 0, isMax: true }
 check('shape before', lookBefore('egg') === null && lookBefore('young') === 'chick' && lookBefore('peacock') === 'young')
 
 // Daily quests.
-const q0 = dailyQuests({ loggedToday: false, wonToday: false, marks: [] })
+const q0 = dailyQuests({ loggedToday: false, noSpendToday: false, wonToday: false, marks: [] })
 check('three quests, none done', q0.quests.length === 3 && !q0.allDone && q0.quests.every((q) => !q.done))
-check('nothing spent counts as logged', dailyQuests({ loggedToday: false, wonToday: false, marks: ['none-spent'] }).quests[0].done)
-check('all three open the chest', dailyQuests({ loggedToday: true, wonToday: true, marks: ['saw-bills'] }).allDone && !dailyQuests({ loggedToday: true, wonToday: true, marks: [] }).allDone)
+check('nothing spent counts as logged', dailyQuests({ loggedToday: false, noSpendToday: true, wonToday: false, marks: [] }).quests[0].done)
+check('all three open the chest', dailyQuests({ loggedToday: true, noSpendToday: false, wonToday: true, marks: ['saw-bills'] }).allDone && !dailyQuests({ loggedToday: true, noSpendToday: false, wonToday: true, marks: [] }).allDone)
 const chest = evaluate({ ...pet, earned: { [`quest:${today}`]: today, 'quest:bad': today } }, NO_FACTS, today)
 check('the chest pays once a day', chest.xp === XP_PER_CHEST && chest.chestToday && chest.fresh.length === 0, chest)
 

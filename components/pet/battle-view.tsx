@@ -46,7 +46,7 @@ export function BattleView({ monster, hand, state, loggedToday, onWin, onAgain, 
   const [at, setAt] = useState(0)
   // What the win is worth is read at the start: once it is saved, the state says "already counted".
   const [prize] = useState(() => ({
-    xp: rival ? rival.prizeXp : (state.beaten.includes(monster.id) ? 0 : XP_PER_MONSTER) + (state.wonToday ? 0 : XP_PER_WIN_DAY),
+    xp: rival ? rival.prizeXp : (state.beaten.includes(monster.id) ? 0 : XP_PER_MONSTER) + (state.wonToday || !state.dayCounted ? 0 : XP_PER_WIN_DAY),
     card: rival || state.beaten.includes(monster.id) ? null : (CARDS.find((c) => c.monster === monster.id) ?? null),
   }))
   const [sky] = useState(() => skyFor(new Date().getHours()))

@@ -133,7 +133,7 @@ export default function PetPage() {
                   {state.trophyCount} of {TROPHIES.length}
                 </span>
               </div>
-              <p className="mt-0.5 px-1 text-sm text-muted-foreground">Won once, by real money milestones. Tap one to see its story.</p>
+              <p className="mt-0.5 px-1 text-sm text-muted-foreground">Won once, by real money milestones. They never make Fico stronger: only levels do.</p>
               <div className="mt-3">
                 <BadgeCase state={state} facts={game.facts} earnedOn={game.pet?.earned ?? {}} />
               </div>
@@ -316,6 +316,7 @@ export function PetMilestonesPage() {
       <Gate game={game}>
         {(state) => {
           const logged = new Set([...game.facts.loggedDays, ...game.facts.activeDays])
+          const rested = new Set(state.noSpend)
           const last7 = Array.from({ length: 7 }, (_, i) => subDays(new Date(), 6 - i))
           const streakGoals = ACHIEVEMENTS.filter((a) => a.streak && a.streak <= 14)
           return (
@@ -431,11 +432,12 @@ export function PetMilestonesPage() {
                   </p>
                   <ol className="flex gap-1.5" aria-label="Last 7 days">
                     {last7.map((d, i) => {
-                      const on = logged.has(format(d, 'yyyy-MM-dd'))
+                      const key = format(d, 'yyyy-MM-dd')
+                      const on = logged.has(key) || rested.has(key)
                       return (
                         <li
                           key={i}
-                          aria-label={`${format(d, 'EEEE')}: ${on ? 'logged' : 'not logged'}`}
+                          aria-label={`${format(d, 'EEEE')}: ${logged.has(key) ? 'logged' : on ? 'nothing spent' : 'not logged'}`}
                           className={cn('grid h-[22px] flex-1 place-items-center rounded-[7px] text-[10px]', on ? 'bg-warning/25 text-warning' : 'bg-secondary text-muted-foreground')}
                         >
                           {i === 6 ? 'Today' : ''}
@@ -457,7 +459,7 @@ export function PetMilestonesPage() {
                     )
                   })}
                 </div>
-                <p className="mt-3 text-xs text-muted-foreground">Missing a day only resets the streak. Levels, clothes and trophies are never taken away.</p>
+                <p className="mt-3 text-xs text-muted-foreground">A day with nothing spent keeps your streak when you say so in Today’s quests. Missing a day only resets the streak.</p>
               </section>
 
               <div className="mt-6 flex items-baseline justify-between gap-3 px-1">
@@ -470,7 +472,7 @@ export function PetMilestonesPage() {
                 {ACHIEVEMENTS.map((a) => {
                   const got = state.earned.has(a.id)
                   const c = CLOTHES.find((x) => x.ach === a.id)
-                  const prog = a.streak && !got ? ` · ${Math.min(state.best, a.streak)}/${a.streak}` : ''
+                  const prog = a.streak && !got ? ` · ${Math.min(state.best, a.streak)}/${a.streak}` : a.days && !got ? ` · ${Math.min(state.days, a.days)}/${a.days}` : ''
                   const body = (
                     <>
                       <span aria-hidden="true" className={cn('grid size-[38px] shrink-0 place-items-center rounded-xl text-lg', got ? 'bg-gold/15' : 'bg-secondary opacity-60 grayscale')}>

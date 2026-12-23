@@ -1,12 +1,19 @@
 // Gamified Fico: a pet that levels up from what you already do in the app. Pure rules, no I/O, so
 // scripts/test-pet.mts can check them. Design source: Joshupau/Skills-Mods showcase/fico-gamified.html.
 //
-// XP comes from five places and is worked out again on every read, never stored as a number:
-// - each day you log at least one transaction after the pet arrived: +10
-// - small achievements (name your pet, first outfit, set a budget, streaks...): +20 to +200
-// - trophies for real money milestones (first income, a goal reached, a debt cleared...): +100
-// - card battles (utils/battle.ts): +25 for each monster beaten, +10 for the first win of a day
-// - the daily quest chest (utils/quests.ts): +15 once a day
+// Two rules from the user hold everywhere (2026-12-23): strength comes from levels, never from having
+// more money, and faked entries must not pay off. So:
+// - XP and battle cards never read an amount, and trophies for money milestones give a badge and
+//   clothes only: no XP, no cards.
+// - a day pays the same once, however many entries it has, and "nothing spent" pays the same as an
+//   entry, so there is never a reason to make one up.
+// - a day counts by when the entry was made. A late entry can fill a day up to LATE_DAYS back.
+//
+// XP is worked out again on every read, never stored as a number:
+// - each day with a real log (or "nothing spent") after the pet arrived: +10
+// - small achievements (name your pet, set a budget, streaks, days logged...): +20 to +200
+// - card battles (utils/battle.ts): +25 for each monster beaten, +10 for the first win of a logged day
+// - the daily quest chest (utils/quests.ts): +15 once a logged day
 // Achievements and trophies are remembered once earned (the `earned` map on the pets row), so
 // deleting a budget or spending from a goal never takes XP, a level or clothes away. Missing a day
 // only resets the streak.
@@ -18,7 +25,16 @@ export type Slot = 'head' | 'face' | 'neck' | 'body' | 'back'
 export const LEVELS = [0, 50, 120, 210, 320, 450, 600, 770, 960, 1170, 1400, 1650]
 export const MAX_LEVEL = LEVELS.length
 export const XP_PER_DAY = 10
-export const XP_PER_TROPHY = 100
+/**
+ * Until this day trophies paid +100 XP, and wins and chests paid on days without a log. What was earned
+ * under those rules is kept, so nobody drops a level.
+ */
+export const OLD_RULES_UNTIL = '2026-12-24'
+const OLD_XP_PER_TROPHY = 100
+/** How many days late an entry can be and still count for the day it is dated. */
+export const LATE_DAYS = 3
+/** "Nothing spent" days that count in any seven, so most of a week is still real logging. */
+export const NO_SPEND_PER_WEEK = 4
 /** Once per monster, and once a day for the first win. */
 export const XP_PER_MONSTER = 25
 export const XP_PER_WIN_DAY = 10
@@ -98,7 +114,7 @@ export const outfit = (clothes: string[], color: PetColor): string[] => [
   ...(color === 'blue' ? [] : [`color:${color}`]),
 ]
 
-export type AchievementId = 'named' | 'dressed' | 'firstlog' | 'budget' | 'bill' | 'ask' | 'under' | 's3' | 's7' | 's14' | 's30' | 'friend' | 'invite'
+export type AchievementId = 'named' | 'dressed' | 'firstlog' | 'budget' | 'bill' | 'ask' | 'under' | 's3' | 's7' | 's14' | 's30' | 'd10' | 'd25' | 'd50' | 'd100' | 'friend' | 'invite'
 
 export interface Achievement {
   id: AchievementId
@@ -109,6 +125,8 @@ export interface Achievement {
   xp: number
   how: string
   streak?: number
+  /** Days logged in all, with no need for a row. */
+  days?: number
   /** Where to go to earn it. */
   href?: string
 }
@@ -126,6 +144,10 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 's7', em: '🔥', name: '7-day streak', xp: 60, how: 'Log 7 days in a row', streak: 7 },
   { id: 's14', em: '🔥', name: '14-day streak', xp: 100, how: 'Log 14 days in a row', streak: 14 },
   { id: 's30', em: '🔥', name: '30-day streak', xp: 200, how: 'Log 30 days in a row', streak: 30 },
+  { id: 'd10', em: '📒', name: '10 days logged', xp: 40, how: 'Any 10 days, no need for a row', days: 10 },
+  { id: 'd25', em: '📚', name: '25 days logged', xp: 80, how: 'Any 25 days, no need for a row', days: 25 },
+  { id: 'd50', em: '📅', name: '50 days logged', xp: 120, how: 'Any 50 days, no need for a row', days: 50 },
+  { id: 'd100', em: '💯', name: '100 days logged', xp: 200, how: 'Any 100 days, no need for a row', days: 100 },
   { id: 'friend', em: '👋', name: 'Add a friend', xp: 30, how: 'Share your friend code', href: '/pet/friends' },
   // Both people get it: the one who shared the link and the one who joined with it.
   { id: 'invite', em: '🤝', name: 'Invite a friend', short: 'Invite a friend', xp: 100, how: 'A friend joins Fico with your link', href: '/pet/friends' },
@@ -142,7 +164,7 @@ export interface Trophy {
   message: string
 }
 
-/** Real money milestones, +100 XP each. The id is also the pixel piece drawn on the shelf. */
+/** Real money milestones. They give a badge and sometimes clothes, never XP or cards. The id is also the pixel piece drawn on the shelf. */
 export const TROPHIES: Trophy[] = [
   { id: 'coin', name: 'First income', how: 'Log your first income', title: 'First income logged!', message: 'Fico can now show where your money comes from.' },
   { id: 'wallet', name: 'Three wallets', how: 'Set up 3 wallets', title: 'Three wallets set up', message: 'Cash, bank and e-wallet are all in one place now.' },
@@ -167,11 +189,10 @@ export const NAME_IDEAS = ['Pip', 'Mango', 'Piso', 'Kiko']
 
 /** What the app knows right now, read from tables the user already fills in. */
 export interface PetFacts {
-  /** Local days (yyyy-MM-dd) with at least one transaction entered since the pet arrived. */
+  /** Local days (yyyy-MM-dd) with a transaction entered (see logDays) since the pet arrived. */
   loggedDays: string[]
   /**
-   * Local days (yyyy-MM-dd) with a transaction entered or dated that day, from all history. Streaks
-   * come from these, so a run that began before the pet arrived (or a day logged the next morning)
+   * The same from all history. Streaks come from these, so a run that began before the pet arrived
    * still counts.
    */
   activeDays: string[]
@@ -227,21 +248,54 @@ export interface PetRow {
 const DAY_MS = 86_400_000
 const dayNum = (d: string) => Math.round(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / DAY_MS)
 
-/** Current streak (alive until today ends, so it counts from yesterday when today isn't logged yet) and best run. */
-export function streaks(days: string[], today: string): { streak: number; best: number } {
+/**
+ * The days a list of entries counts for: the day each was made, plus the day it is dated when that is at
+ * most LATE_DAYS earlier. Older dates don't fill old days, so a streak can't be typed in afterwards.
+ */
+export function logDays(entries: { made: string; dated: string | null }[]): string[] {
+  const out = new Set<string>()
+  for (const { made, dated } of entries) {
+    out.add(made)
+    if (!dated) continue
+    const late = dayNum(made) - dayNum(dated)
+    if (late > 0 && late <= LATE_DAYS) out.add(dated)
+  }
+  return [...out]
+}
+
+const NO_SPEND = /^none:(\d{4}-\d\d-\d\d)$/
+/** "Nothing spent" days that count, oldest first: at most NO_SPEND_PER_WEEK in any seven. */
+export function noSpendDays(earned: Record<string, string>): string[] {
+  const kept: string[] = []
+  for (const day of Object.keys(earned).flatMap((k) => NO_SPEND.exec(k)?.[1] ?? []).sort()) {
+    if (kept.filter((d) => dayNum(day) - dayNum(d) < 7).length < NO_SPEND_PER_WEEK) kept.push(day)
+  }
+  return kept
+}
+/** Whether "nothing spent" can still be said for this day. */
+export const canSayNoSpend = (earned: Record<string, string>, today: string) => noSpendDays({ ...earned, [`none:${today}`]: today }).includes(today)
+
+/**
+ * Current streak (alive until today ends, so it counts from yesterday when today isn't logged yet) and
+ * best run. `rest` days (nothing spent) keep a run going without adding to it.
+ */
+export function streaks(days: string[], today: string, rest: string[] = []): { streak: number; best: number } {
   const set = new Set(days.map(dayNum))
+  const kept = new Set(rest.map(dayNum))
   const nums = [...set].sort((a, b) => a - b)
   let best = 0
   let run = 0
   for (let i = 0; i < nums.length; i++) {
-    run = i > 0 && nums[i] === nums[i - 1] + 1 ? run + 1 : 1
+    let from = nums[i] - 1
+    while (!set.has(from) && kept.has(from)) from--
+    run = i > 0 && nums[i - 1] === from ? run + 1 : 1
     best = Math.max(best, run)
   }
   let at = dayNum(today)
-  if (!set.has(at)) at -= 1
+  if (!set.has(at) && !kept.has(at)) at -= 1
   let streak = 0
-  while (set.has(at)) {
-    streak++
+  while (set.has(at) || kept.has(at)) {
+    if (set.has(at)) streak++
     at--
   }
   return { streak, best }
@@ -250,7 +304,7 @@ export function streaks(days: string[], today: string): { streak: number; best: 
 export const levelFor = (xp: number) => LEVELS.filter((t) => xp >= t).length
 
 /** Achievements and trophies the facts satisfy right now. */
-export function satisfied(pet: Pick<PetRow, 'name' | 'wearing'>, facts: PetFacts, best: number): Set<string> {
+export function satisfied(pet: Pick<PetRow, 'name' | 'wearing'>, facts: PetFacts, best: number, today: string): Set<string> {
   const out = new Set<string>()
   if (pet.name.trim()) out.add('named')
   if (pet.wearing.some((id) => !id.startsWith('color:'))) out.add('dressed')
@@ -258,10 +312,12 @@ export function satisfied(pet: Pick<PetRow, 'name' | 'wearing'>, facts: PetFacts
   if (facts.hasBudget) out.add('budget')
   if (facts.hasBillReminder) out.add('bill')
   if (facts.askedChat) out.add('ask')
-  if (facts.budgetWeekClean) out.add('under')
+  // Staying inside a budget only means something in a week that was logged.
+  if (facts.budgetWeekClean && facts.loggedDays.filter((d) => dayNum(today) - dayNum(d) < 7).length >= 3) out.add('under')
   if (facts.friendCount > 0) out.add('friend')
   if (facts.referred) out.add('invite')
-  for (const a of ACHIEVEMENTS) if (a.streak && best >= a.streak) out.add(a.id)
+  const days = new Set(facts.loggedDays).size
+  for (const a of ACHIEVEMENTS) if ((a.streak && best >= a.streak) || (a.days && days >= a.days)) out.add(a.id)
   if (facts.hasIncome) out.add('coin')
   if (facts.walletCount >= 3) out.add('wallet')
   if (facts.goalReached) out.add('piggy')
@@ -286,6 +342,10 @@ export interface PetState {
   streak: number
   best: number
   days: number
+  /** Today already gave its XP: something is logged, or nothing was spent. */
+  dayCounted: boolean
+  /** "Nothing spent" days that count. */
+  noSpend: string[]
   earned: Set<string>
   /** Earned now but not saved on the pets row yet: save them, then celebrate. */
   fresh: string[]
@@ -308,22 +368,27 @@ const TROPHY_IDS = new Set<string>(TROPHIES.map((t) => t.id))
 const ACH_BY_ID = new Map(ACHIEVEMENTS.map((a) => [a.id as string, a]))
 
 export function evaluate(pet: PetRow, facts: PetFacts, today: string): PetState {
-  const { streak, best } = streaks([...facts.loggedDays, ...facts.activeDays], today)
-  const now = satisfied(pet, facts, best)
+  const noSpend = noSpendDays(pet.earned)
+  const { streak, best } = streaks([...facts.loggedDays, ...facts.activeDays], today, noSpend)
+  const now = satisfied(pet, facts, best, today)
   const earned = new Set<string>([...Object.keys(pet.earned).filter((k) => TROPHY_IDS.has(k) || ACH_BY_ID.has(k)), ...now])
   const fresh = [...now].filter((k) => !(k in pet.earned))
   const days = new Set(facts.loggedDays).size
-  let xp = days * XP_PER_DAY
-  // Battles: a monster beaten for the first time, and the first win of each day.
+  const real = new Set([...facts.loggedDays, ...noSpend])
+  let xp = real.size * XP_PER_DAY
+  // Battles: a monster beaten for the first time, and the first win of each logged day.
   const beaten = Object.keys(pet.earned).filter((k) => k.startsWith('beat:')).map((k) => k.slice(5))
   xp += beaten.length * XP_PER_MONSTER
-  xp += Object.keys(pet.earned).filter((k) => /^win:\d{4}-\d\d-\d\d$/.test(k)).length * XP_PER_WIN_DAY
-  xp += Object.keys(pet.earned).filter((k) => /^quest:\d{4}-\d\d-\d\d$/.test(k)).length * XP_PER_CHEST
+  for (const k of Object.keys(pet.earned)) {
+    const [, what, day] = /^(win|quest):(\d{4}-\d\d-\d\d)$/.exec(k) ?? []
+    // Won first and logged later the same day still counts, because this looks again every time.
+    if (day && (real.has(day) || day < OLD_RULES_UNTIL)) xp += what === 'win' ? XP_PER_WIN_DAY : XP_PER_CHEST
+  }
   let trophyCount = 0
   let achievementCount = 0
   for (const k of earned) {
     if (TROPHY_IDS.has(k)) {
-      xp += XP_PER_TROPHY
+      if (pet.earned[k] < OLD_RULES_UNTIL) xp += OLD_XP_PER_TROPHY
       trophyCount++
     } else {
       xp += ACH_BY_ID.get(k)!.xp
@@ -349,6 +414,8 @@ export function evaluate(pet: PetRow, facts: PetFacts, today: string): PetState 
     streak,
     best,
     days,
+    dayCounted: real.has(today),
+    noSpend,
     earned,
     fresh,
     wearing,

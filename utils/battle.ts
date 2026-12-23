@@ -2,10 +2,11 @@
 // scripts/test-battle.mts can play thousands of them. All names and monsters are Fico's own.
 //
 // The monsters are money habits (an impulse buy, a small fee), never the user's bills, debts or
-// spending: nothing here reads an amount. Cards come from what the user already does (levels,
-// achievements, trophies) and from the monsters beaten. Losing costs nothing.
+// spending: nothing here reads an amount. Cards come from levels, logging habits and the monsters
+// beaten, never from a money milestone, so having more money never makes a pet stronger. Every level
+// adds HP and harder hits. Losing costs nothing.
 
-import { ACHIEVEMENTS, TROPHIES, type AchievementId, type TrophyId } from './pet'
+import { ACHIEVEMENTS, type AchievementId } from './pet'
 
 /** Every card and every monster's weak spot is one of these. */
 export type Kind = 'save' | 'plan' | 'calm'
@@ -28,7 +29,6 @@ export interface Card {
   start?: boolean
   level?: number
   ach?: AchievementId
-  trophy?: TrophyId
   monster?: string
 }
 
@@ -51,13 +51,13 @@ export interface Monster {
 /** In the order they are met. Each one opens when the one before is beaten. */
 export const MONSTERS: Monster[] = [
   { id: 'imp', name: 'Impulse Imp', about: 'Wants it now. Forgets it by Friday.', hp: 30, hit: [5, 8], weak: 'calm', tough: 'plan', moves: ['waves something shiny', 'yells "Add to cart!"'], level: 1 },
-  { id: 'flea', name: 'Fee Flea', about: 'Tiny bites, again and again.', hp: 44, hit: [6, 10], weak: 'save', tough: 'calm', moves: ['nibbles a small fee', 'hops on your transfer'], level: 2 },
-  { id: 'crab', name: 'Cart Crab', about: 'Carries a full cart and never checks out.', hp: 60, hit: [7, 12], weak: 'plan', tough: 'save', moves: ['adds one more thing', 'snaps up a flash sale'], level: 3 },
-  { id: 'snail', name: 'Subsnail', about: 'A forgotten subscription, slow and sticky.', hp: 76, hit: [8, 12], weak: 'plan', tough: 'calm', moves: ['renews by itself', 'leaves a sticky trail'], level: 4 },
-  { id: 'moth', name: 'Midnight Moth', about: 'Shops when everyone is asleep.', hp: 94, hit: [9, 14], weak: 'calm', tough: 'save', moves: ['flutters at the screen light', 'orders at 2 AM'], level: 5 },
-  { id: 'toad', name: 'Hype Toad', about: 'Everyone has one. Why don\u2019t you?', hp: 108, hit: [11, 16], weak: 'calm', tough: 'plan', moves: ['croaks about a trend', 'puffs up with hype'], level: 6 },
-  { id: 'fog', name: 'Forgetful Fog', about: 'Where did the money go? It won\u2019t say.', hp: 110, hit: [10, 14], weak: 'plan', tough: 'calm', moves: ['blurs your memory', 'hides a receipt'], level: 8 },
-  { id: 'dragon', name: 'Splurge Dragon', about: 'One big night, a whole month of pay.', hp: 136, hit: [12, 17], weak: 'save', tough: 'plan', moves: ['breathes a hot deal', 'roars "Treat yourself!"'], level: 10 },
+  { id: 'flea', name: 'Fee Flea', about: 'Tiny bites, again and again.', hp: 50, hit: [9, 13], weak: 'save', tough: 'calm', moves: ['nibbles a small fee', 'hops on your transfer'], level: 2 },
+  { id: 'crab', name: 'Cart Crab', about: 'Carries a full cart and never checks out.', hp: 66, hit: [9, 14], weak: 'plan', tough: 'save', moves: ['adds one more thing', 'snaps up a flash sale'], level: 3 },
+  { id: 'snail', name: 'Subsnail', about: 'A forgotten subscription, slow and sticky.', hp: 84, hit: [10, 14], weak: 'plan', tough: 'calm', moves: ['renews by itself', 'leaves a sticky trail'], level: 4 },
+  { id: 'moth', name: 'Midnight Moth', about: 'Shops when everyone is asleep.', hp: 103, hit: [11, 16], weak: 'calm', tough: 'save', moves: ['flutters at the screen light', 'orders at 2 AM'], level: 5 },
+  { id: 'toad', name: 'Hype Toad', about: 'Everyone has one. Why don\u2019t you?', hp: 130, hit: [12, 17], weak: 'calm', tough: 'plan', moves: ['croaks about a trend', 'puffs up with hype'], level: 6 },
+  { id: 'fog', name: 'Forgetful Fog', about: 'Where did the money go? It won\u2019t say.', hp: 118, hit: [13, 18], weak: 'plan', tough: 'calm', moves: ['blurs your memory', 'hides a receipt'], level: 8 },
+  { id: 'dragon', name: 'Splurge Dragon', about: 'One big night, a whole month of pay.', hp: 163, hit: [17, 22], weak: 'save', tough: 'plan', moves: ['breathes a hot deal', 'roars "Treat yourself!"'], level: 10 },
 ]
 export const monsterById = (id: string) => MONSTERS.find((m) => m.id === id)
 
@@ -75,11 +75,11 @@ export const CARDS: Card[] = [
   { id: 'bell', name: 'Reminder Bell', kind: 'plan', power: 6, soften: 1, uses: 5, ach: 'bill' },
   { id: 'spark', name: 'Streak Spark', kind: 'save', power: 10, uses: 6, ach: 's3' },
   { id: 'flame', name: 'Streak Flame', kind: 'plan', power: 14, uses: 5, ach: 's7' },
-  { id: 'payday', name: 'Payday', kind: 'save', heal: 24, uses: 2, trophy: 'coin' },
-  { id: 'pockets', name: 'Three Pockets', kind: 'save', power: 4, hits: 3, uses: 6, trophy: 'wallet' },
-  { id: 'net', name: 'Safety Net', kind: 'plan', power: 6, block: 20, uses: 3, trophy: 'shield' },
-  { id: 'breaker', name: 'Debt Breaker', kind: 'plan', power: 20, uses: 3, trophy: 'card' },
-  { id: 'rising', name: 'Rising Line', kind: 'save', power: 16, uses: 4, trophy: 'growth' },
+  { id: 'payday', name: 'Payday', kind: 'save', heal: 24, uses: 2, level: 3 },
+  { id: 'pockets', name: 'Three Pockets', kind: 'save', power: 4, hits: 3, uses: 6, level: 6 },
+  { id: 'net', name: 'Safety Net', kind: 'plan', power: 6, block: 20, uses: 3, level: 8 },
+  { id: 'breaker', name: 'Debt Breaker', kind: 'plan', power: 20, uses: 3, level: 11 },
+  { id: 'rising', name: 'Rising Line', kind: 'save', power: 16, uses: 4, level: 10 },
   { id: 'm-imp', name: 'Imp Dash', kind: 'calm', power: 9, uses: 8, monster: 'imp' },
   { id: 'm-flea', name: 'Flea Nips', kind: 'save', power: 3, hits: 4, uses: 6, monster: 'flea' },
   { id: 'm-crab', name: 'Crab Shell', kind: 'plan', power: 6, block: 9, uses: 6, monster: 'crab' },
@@ -100,12 +100,11 @@ export interface Player {
   beaten: string[]
 }
 export const ownsCard = (c: Card, p: Player) =>
-  !!(c.start || (c.level && p.level >= c.level) || (c.ach && p.earned.has(c.ach)) || (c.trophy && p.earned.has(c.trophy)) || (c.monster && p.beaten.includes(c.monster)))
+  !!(c.start || (c.level && p.level >= c.level) || (c.ach && p.earned.has(c.ach)) || (c.monster && p.beaten.includes(c.monster)))
 
 export function cardLock(c: Card): string {
   if (c.level) return `Level ${c.level}`
   if (c.ach) return ACHIEVEMENTS.find((a) => a.id === c.ach)!.name
-  if (c.trophy) return `${TROPHIES.find((t) => t.id === c.trophy)!.name} trophy`
   return `Beat ${monsterById(c.monster!)!.name}`
 }
 
@@ -135,7 +134,9 @@ export const monsterState = (id: string, beaten: string[]): 'beaten' | 'next' | 
 
 /** Logging today makes the pet stronger for the day. */
 export const FED_BONUS = 8
-export const petMaxHp = (level: number, loggedToday: boolean) => 34 + level * 5 + (loggedToday ? FED_BONUS : 0)
+/** Added to each hit for every level. */
+export const HIT_PER_LEVEL = 0.8
+export const petMaxHp = (level: number, loggedToday: boolean) => 32 + level * 7 + (loggedToday ? FED_BONUS : 0)
 
 export interface Battle {
   monster: string
@@ -191,7 +192,7 @@ export function playTurn(b: Battle, cardId: string, name: string, rng: () => num
   if (card.power) {
     const factor = card.kind === foe.weak ? STRONG : card.kind === foe.tough ? WEAK : 1
     let dealt = 0
-    for (let i = 0; i < (card.hits ?? 1); i++) dealt += Math.max(1, Math.round((card.power + b.level * 0.4) * factor * (0.9 + rng() * 0.2)))
+    for (let i = 0; i < (card.hits ?? 1); i++) dealt += Math.max(1, Math.round((card.power + b.level * HIT_PER_LEVEL) * factor * (0.9 + rng() * 0.2)))
     say(`${name} plays ${card.name}!`)
     next.foeHp = Math.max(0, next.foeHp - dealt)
     say(`${factor > 1 ? 'That\u2019s its weak spot! ' : factor < 1 ? 'It hardly notices. ' : ''}${foe.name} loses ${dealt} HP.`, 'hit-foe')
