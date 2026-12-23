@@ -4,41 +4,75 @@ import { useEffect, useRef, useState } from 'react'
 import { RefreshCw, X } from '@/components/ui/icons'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
-import { applyUpdate, onUpdateReady } from '@/utils/register-sw'
+import { onUpdateReady, reloadApp, switchToNewVersion } from '@/utils/register-sw'
+import { HOLD_AT_FULL_MS, MIN_CRAWL_MS, crawlProgress, finishProgress } from '@/utils/update-progress'
 import { fillStyle } from '@/lib/motion'
 
 /**
  * Shown when a new version of Fico has been downloaded. Nothing reloads by itself: tapping the bar
  * asks first, and "Later" hides it until the app is next opened.
+ *
+ * After "Update now" the progress bar starts slow while the new version takes over, then races to
+ * 100% once it has (utils/update-progress.ts). The page reloads only after the full bar is on
+ * screen. The bar is drawn frame by frame here, with no CSS transition, so the number and the bar
+ * always match and 100% really is a full bar.
  */
-
-// Reloading takes well under a second, which looks like the app just blinked. A short progress bar
-// makes the update visible: it eases toward 90%, the real switch starts partway through, and the bar
-// fills right before the reload.
-const START_SWITCH_AFTER_MS = 1200
-const TICK_MS = 40
 export function UpdateBar() {
   const [ready, setReady] = useState(false)
   const [dismissed, setDismissed] = useState(false)
   const [asking, setAsking] = useState(false)
   const [updating, setUpdating] = useState(false)
   const [progress, setProgress] = useState(0)
-  const timers = useRef<number[]>([])
+  const frame = useRef<number | null>(null)
+  const holdTimer = useRef<number | null>(null)
 
   useEffect(() => onUpdateReady(setReady), [])
-  useEffect(() => () => timers.current.forEach((id) => window.clearInterval(id)), [])
+  useEffect(
+    () => () => {
+      if (frame.current !== null) window.cancelAnimationFrame(frame.current)
+      if (holdTimer.current !== null) window.clearTimeout(holdTimer.current)
+    },
+    []
+  )
 
   const startUpdate = () => {
+    if (updating) return
     setUpdating(true)
-    setProgress(4)
-    const tick = window.setInterval(() => setProgress((value) => Math.min(90, value + (92 - value) * 0.05)), TICK_MS)
-    const start = window.setTimeout(() => {
-      applyUpdate(() => {
-        window.clearInterval(tick)
-        setProgress(100)
+    setProgress(0)
+
+    let switched = false
+    switchToNewVersion().then(() => {
+      switched = true
+    })
+
+    const startedAt = performance.now()
+    let finishFrom: number | null = null
+    let finishStartedAt = 0
+
+    const step = (now: number) => {
+      let value: number
+      if (finishFrom === null) {
+        value = crawlProgress(now - startedAt)
+        if (switched && now - startedAt >= MIN_CRAWL_MS) {
+          finishFrom = value
+          finishStartedAt = now
+        }
+      } else {
+        value = finishProgress(finishFrom, now - finishStartedAt)
+      }
+      setProgress(value)
+
+      if (value < 100) {
+        frame.current = window.requestAnimationFrame(step)
+        return
+      }
+      // Let the full bar paint, keep it up for a moment, then reload.
+      frame.current = window.requestAnimationFrame(() => {
+        frame.current = null
+        holdTimer.current = window.setTimeout(reloadApp, HOLD_AT_FULL_MS)
       })
-    }, START_SWITCH_AFTER_MS)
-    timers.current.push(tick, start)
+    }
+    frame.current = window.requestAnimationFrame(step)
   }
 
   if (!ready || dismissed) return null
@@ -94,17 +128,13 @@ export function UpdateBar() {
                 aria-label="Updating Fico"
                 aria-valuemin={0}
                 aria-valuemax={100}
-                aria-valuenow={Math.round(progress)}
+                aria-valuenow={Math.floor(progress)}
                 className="h-2 overflow-hidden rounded-full bg-secondary"
               >
-                <div
-                  data-keep-motion
-                  className="fill-bar h-full rounded-full bg-primary"
-                  style={fillStyle(progress)}
-                />
+                <div className="fill-bar h-full rounded-full bg-primary" style={fillStyle(progress, { transition: 'none' })} />
               </div>
               <p className="mt-2 text-xs tabular-nums text-muted-foreground">
-                {progress >= 100 ? 'Done, reopening...' : `Updating... ${Math.round(progress)}%`}
+                {progress >= 100 ? 'Done, reopening...' : `Updating... ${Math.floor(progress)}%`}
               </p>
             </div>
           ) : (

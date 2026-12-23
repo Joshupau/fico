@@ -5,7 +5,8 @@
  *
  * Every deploy changes sw.js (scripts/build-sw.mjs), so the browser installs the new worker next to
  * the running one, where it waits. The app then shows its update bar (components/update-bar.tsx)
- * and only switches when the user agrees: applyUpdate() activates the waiting worker and reloads.
+ * and only switches when the user agrees: switchToNewVersion() activates the waiting worker, and the
+ * bar calls reloadApp() once its progress bar is full.
  */
 
 type Listener = (updateReady: boolean) => void
@@ -23,27 +24,49 @@ export function onUpdateReady(listener: Listener) {
   }
 }
 
+const SWITCH_TIMEOUT_MS = 8000
+
 /**
- * Switches to the waiting version and reloads once it has taken over. `beforeReload` runs just
- * before the reload, which waits a moment so the caller can show that the update finished.
+ * Hands the page over to the waiting version. Resolves once the new version is in charge, or after
+ * SWITCH_TIMEOUT_MS if the switch never happens (say the waiting worker was replaced): page loads
+ * come from the network, so a reload still lands on the latest version. It never reloads by itself,
+ * so the caller can finish its progress bar first and then call reloadApp().
  */
-export function applyUpdate(beforeReload?: () => void) {
-  let reloaded = false
-  const reload = () => {
-    if (reloaded) return
-    reloaded = true
-    beforeReload?.()
-    window.setTimeout(() => window.location.reload(), beforeReload ? 350 : 0)
-  }
-  if (!waiting) {
-    reload()
-    return
-  }
-  navigator.serviceWorker.addEventListener('controllerchange', reload)
-  waiting.postMessage({ type: 'SKIP_WAITING' })
-  // If the switch never happens (say the waiting worker was replaced), reload anyway: page loads
-  // come from the network, so the user still ends up on the latest version.
-  window.setTimeout(reload, 4000)
+export function switchToNewVersion(): Promise<void> {
+  return new Promise((resolve) => {
+    const worker = waiting
+    if (!worker || !('serviceWorker' in navigator)) {
+      resolve()
+      return
+    }
+    let done = false
+    const finish = () => {
+      if (done) return
+      done = true
+      navigator.serviceWorker.removeEventListener('controllerchange', finish)
+      worker.removeEventListener('statechange', onState)
+      window.clearTimeout(timer)
+      resolve()
+    }
+    // Activated means the old caches are cleared and clients.claim() ran; controllerchange usually
+    // comes first, and either one is enough.
+    const onState = () => {
+      if (worker.state === 'activated' || worker.state === 'redundant') finish()
+    }
+    navigator.serviceWorker.addEventListener('controllerchange', finish)
+    worker.addEventListener('statechange', onState)
+    const timer = window.setTimeout(finish, SWITCH_TIMEOUT_MS)
+    worker.postMessage({ type: 'SKIP_WAITING' })
+    onState()
+  })
+}
+
+/** Reloads into the new version. Safe to call more than once. */
+let reloading = false
+export function reloadApp() {
+  if (reloading) return
+  reloading = true
+  window.location.reload()
 }
 
 // A newer build is only "ready" once installed while an older one still runs this page.
