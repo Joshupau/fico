@@ -74,6 +74,11 @@ export async function seedDemo(engine: LocalEngine, today = new Date()): Promise
   await rpc('bills_create', { p_name: 'Rent (demo)', p_amount: 9000, p_due_date: due(5), p_is_recurring: true, p_type: 'bill', p_category_id: bills, p_recurring_frequency: 'monthly', p_wallet_id: bank })
   await rpc('bills_create', { p_name: 'Phone plan (demo)', p_amount: 999, p_due_date: due(22), p_is_recurring: true, p_type: 'bill', p_category_id: bills, p_recurring_frequency: 'monthly', p_wallet_id: ewallet })
 
+  // A pay day a week away with a bill before it, so Safe to spend has a road to show.
+  const soon = (n: number) => new Date(today.getFullYear(), today.getMonth(), today.getDate() + n, 12).toISOString()
+  await rpc('bills_create', { p_name: 'Water bill (demo)', p_amount: 650, p_due_date: soon(3), p_is_recurring: true, p_type: 'bill', p_category_id: bills, p_recurring_frequency: 'monthly', p_wallet_id: ewallet })
+  await rpc('bills_create', { p_name: 'Next salary (demo)', p_amount: 30000, p_due_date: soon(7), p_is_recurring: true, p_type: 'income', p_category_id: salary, p_recurring_frequency: 'biweekly', p_wallet_id: bank })
+
   // Something on each shelf of the wishlist, and a few holdings that grew by different amounts.
   const inDays = (n: number) => new Date(today.getFullYear(), today.getMonth(), today.getDate() + n, 12).toISOString().slice(0, 10)
   for (const [name, price, priority, target_date] of [

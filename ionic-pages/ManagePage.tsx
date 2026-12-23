@@ -2,7 +2,7 @@
 
 import { IonPage, IonContent } from '@ionic/react'
 import { Link } from 'react-router-dom'
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight } from '@/components/ui/icons'
 import { useState } from 'react'
 import { PixelIcon, type PixelIconName } from '@/components/pet/pixel-icons'
 import { MyPet } from '@/components/pet/my-pet'

@@ -2,8 +2,9 @@
 
 import { useMemo, useState } from 'react'
 import { IonContent, IonPage } from '@ionic/react'
-import { Plus } from 'lucide-react'
+import { Plus } from '@/components/ui/icons'
 import toast from 'react-hot-toast'
+import { PersonSprite, Plate, Slot } from '@/components/pet/game-ui'
 import { EmptyState } from '@/components/peacock-mascot'
 import { ObligationCard } from '@/components/page/debts/obligation-card'
 import { ObligationSheet } from '@/components/page/debts/obligation-sheet'
@@ -97,18 +98,19 @@ export default function DebtsPage() {
 
           {tab === 'lending' && debtors.length > 0 && (
             <section aria-label="Who owes you" className="mt-4 rounded-3xl border border-border bg-card p-4 shadow-ios">
-              <h2 className="mb-2 font-heading text-sm font-semibold text-muted-foreground">Who owes you</h2>
+              <Plate title="Who owes you" icon="bridge" tight />
               <ul className="divide-y divide-border">
                 {debtors.map((d) => (
-                  <li key={d.name} className="flex items-center justify-between gap-3 py-2.5">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-foreground">{d.name}</p>
+                  <li key={d.name} className="flex items-center gap-3 py-2">
+                    <Slot className="place-items-end justify-items-center overflow-hidden"><PersonSprite name={d.name} className="-mb-0.5 h-9 w-auto" /></Slot>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-base leading-tight text-foreground">{d.name}</p>
                       <p className="truncate text-xs text-muted-foreground">
                         {d.count} loan{d.count === 1 ? '' : 's'}
                         {d.contact ? ` · ${d.contact}` : ''}
                       </p>
                     </div>
-                    <p className="shrink-0 text-sm font-semibold tabular-nums text-success">{money(d.remaining)}</p>
+                    <p className="shrink-0 text-lg tabular-nums text-success">{money(d.remaining)}</p>
                   </li>
                 ))}
               </ul>

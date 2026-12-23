@@ -1,7 +1,8 @@
 'use client'
 
-import { ArrowDownLeft, ArrowUpRight, Eye, EyeOff } from 'lucide-react'
+import { Eye, EyeOff } from '@/components/ui/icons'
 import { HomeField } from '@/components/pet/home-field'
+import { PixelIcon } from '@/components/pet/pixel-icons'
 import { MyPetAvatar } from '@/components/pet/my-pet'
 import { QuestLog } from '@/components/pet/quest-log'
 import { TextBox } from '@/components/pet/text-box'
@@ -117,14 +118,14 @@ export function FicoBalanceCard({
           <div className="mt-4 grid grid-cols-2 gap-3">
             <div className="border-2 border-[#003F80] bg-white/12 p-2.5">
               <p className="flex items-center gap-1.5 text-xs font-medium text-white/75">
-                <ArrowDownLeft className="h-3.5 w-3.5 text-[#2ECC71]" />
+                <PixelIcon name="moneyIn" className="size-5 text-[#6FF0A3]" />
                 Money in
               </p>
               <p className="mt-1 text-lg font-semibold tabular-nums">{statsLoading ? <Skeleton className="h-6 w-24 bg-white/20" /> : income}</p>
             </div>
             <div className="border-2 border-[#003F80] bg-white/12 p-2.5">
               <p className="flex items-center gap-1.5 text-xs font-medium text-white/75">
-                <ArrowUpRight className="h-3.5 w-3.5 text-[#FFB08F]" />
+                <PixelIcon name="moneyOut" className="size-5 text-[#FFB08F]" />
                 Money out
               </p>
               <p className="mt-1 text-lg font-semibold tabular-nums">{statsLoading ? <Skeleton className="h-6 w-24 bg-white/20" /> : expenses}</p>

@@ -9,7 +9,7 @@ import { OPEN_PANEL_KEY } from '@/queries/user/chat/chat'
 import { useListTransactions } from '@/queries/user/transaction/transaction'
 import { useListWallets } from '@/queries/user/wallet/wallets'
 import { useListCategories } from '@/queries/user/category/categories'
-import { X, Send, Camera, CheckCircle2, ChevronDown, ArrowDownLeft, ArrowUpRight, Shuffle } from 'lucide-react'
+import { X, Send, Camera, CheckCircle2, ChevronDown, ArrowDownLeft, ArrowUpRight, Shuffle } from '@/components/ui/icons'
 import { CreateTransactionModal } from '@/components/page/transaction/create-transaction-modal'
 import { matchCategory, matchWallet, parseReceiptText, type ParseContext, type ParsedTransaction } from '@/utils/transaction-parser'
 import { parseQuickAdd, warmQuickAdd } from '@/utils/quickadd-hybrid'
@@ -452,7 +452,7 @@ export function FloatingAgent() {
     setSelectedWalletId(fromId)
     setSelectedToWalletId(toId)
 
-    const typeLabel = type === 'income' ? '💰 income' : isTransfer ? '🔄 transfer' : '💸 expense'
+    const typeLabel = type === 'income' ? 'income' : isTransfer ? 'transfer' : 'expense'
     const fromName = walletNameOf(fromId)
     const toName = walletNameOf(toId)
     const detail = [
@@ -587,7 +587,7 @@ export function FloatingAgent() {
     setMessages([{
       id: `a-${Date.now()}`,
       role: 'agent',
-      content: '✅ Transaction saved! Want to log another one?',
+      content: 'Transaction saved! Want to log another one?',
     }])
   }
 

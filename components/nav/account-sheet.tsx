@@ -2,7 +2,7 @@
 
 import { useHistory } from 'react-router-dom'
 import { useRootNavigate } from '@/utils/use-root-navigate'
-import { User, Settings as SettingsIcon, Moon, Sun, LogOut } from 'lucide-react'
+import { User, Settings as SettingsIcon, Moon, Sun, LogOut } from '@/components/ui/icons'
 import { useThemeStore } from '@/store/theme-store'
 import { useAuthStore } from '@/store/auth-store'
 import { useLogout } from '@/queries/auth/auth'

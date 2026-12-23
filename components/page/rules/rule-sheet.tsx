@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
 import { create } from 'zustand'
-import { Trash2 } from 'lucide-react'
+import { Trash2 } from '@/components/ui/icons'
 import { Field, FormSheet, chipClass, fieldClass, scrollBleedClass } from '@/components/ui/form-sheet'
 import { useListCategories } from '@/queries/user/category/categories'
 import { useListWallets } from '@/queries/user/wallet/wallets'

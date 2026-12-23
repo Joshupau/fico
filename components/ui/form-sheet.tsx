@@ -1,7 +1,7 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { X } from 'lucide-react'
+import { X } from '@/components/ui/icons'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { useSettingsStore } from '@/store/settings-store'
 

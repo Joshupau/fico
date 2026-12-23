@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import { IonPage, IonContent } from '@ionic/react'
 import { Link, Redirect } from 'react-router-dom'
-import { Activity, ChevronLeft, Search, ShieldCheck, Users } from 'lucide-react'
+import { Activity, ChevronLeft, Search, ShieldCheck, Users } from '@/components/ui/icons'
 import { UserAvatar } from '@/components/ui/user-avatar'
 import { isAdminEmail } from '@/lib/admin'
 import { useAdminRetention, useAdminTraffic, useAdminUsers, type AdminCohort } from '@/queries/user/admin'

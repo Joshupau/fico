@@ -3,6 +3,7 @@
 import * as React from "react"
 import { Progress as ProgressPrimitive } from "radix-ui"
 
+import { fillStyle } from "@/lib/motion"
 import { cn } from "@/lib/utils"
 
 function Progress({
@@ -17,7 +18,7 @@ function Progress({
     <ProgressPrimitive.Root
       data-slot="progress"
       className={cn(
-        "relative h-2 w-full overflow-hidden rounded-full bg-secondary",
+        "relative h-3 w-full overflow-hidden bg-secondary",
         className
       )}
       {...props}
@@ -25,7 +26,7 @@ function Progress({
       <ProgressPrimitive.Indicator
         data-slot="progress-indicator"
         className={cn(
-          "h-full w-full flex-1 transition-transform duration-(--dur-move) ease-(--ease-move)",
+          "fill-bar h-full flex-1",
           {
             "bg-primary": variant === "default",
             "bg-success": variant === "success",
@@ -33,7 +34,7 @@ function Progress({
             "bg-destructive": variant === "destructive",
           }
         )}
-        style={{ transform: `translateX(-${100 - (value || 0)}%)` }}
+        style={fillStyle(value || 0)}
       />
     </ProgressPrimitive.Root>
   )

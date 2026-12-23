@@ -1,5 +1,5 @@
 // Gamified scene rules. Run: npx tsx scripts/test-pet-scene.mts
-import { envelopeState, fanFor, homeScene, nestStage, hpTone, hpPct, skyFor, daysBetween } from '../utils/pet-scene'
+import { envelopeState, fanFor, homeScene, nestStage, hpTone, hpPct, roadTo, skyFor, daysBetween } from '../utils/pet-scene'
 
 let failures = 0
 const check = (label: string, ok: boolean, extra?: unknown) => {
@@ -50,6 +50,18 @@ check('envelope: late', envelopeState({ settled: false, dueDays: -1 }) === 'late
 check('envelope: soon', envelopeState({ settled: false, dueDays: 3 }) === 'soon')
 check('envelope: later', envelopeState({ settled: false, dueDays: 4 }) === 'later')
 check('envelope: no due date', envelopeState({ settled: false, dueDays: null }) === 'later')
+
+const road = roadTo(
+  {
+    days: 7,
+    billsDue: [{ dueDate: '2026-12-26', amount: 1 }, { dueDate: '2026-12-26', amount: 1 }, { dueDate: '2026-12-20', amount: 1 }],
+    plansDue: [{ date: '2026-12-30', type: 'expense', low: 1, high: 1 }],
+  },
+  '2026-12-23'
+)
+check('road: late bills wait at today, same-day bills share a spot, payday is the end', road.stops.map((s) => [s.at.toFixed(2), s.kind, s.count, s.late].join(':')).join() === '0.00:bill:1:true,0.43:bill:2:false,1.00:plan:1:false', road)
+check('road: spots never overlap', roadTo({ days: 30, billsDue: Array.from({ length: 20 }, (_, i) => ({ dueDate: `2026-12-${i + 11}`, amount: 1 })), plansDue: [] }, '2026-12-11').stops.every((s, i, l) => !i || s.at - l[i - 1].at >= 0.17))
+check('road: at least a day long', roadTo({ days: 0, billsDue: [], plansDue: [] }, '2026-12-23').days === 1)
 
 if (failures) {
   console.log(`\n${failures} failed`)

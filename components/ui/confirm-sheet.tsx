@@ -1,7 +1,7 @@
 'use client'
 
 import * as React from 'react'
-import { AlertTriangle, CheckCircle2, HelpCircle } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, HelpCircle } from '@/components/ui/icons'
 import { Button } from '@/components/ui/button'
 import {
   Sheet,

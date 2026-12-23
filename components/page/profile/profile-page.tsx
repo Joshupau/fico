@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react'
 import { useRootNavigate } from '@/utils/use-root-navigate'
 import toast from 'react-hot-toast'
-import { Camera, IdCard, KeyRound, LogOut, Mail, Shield, Trash2, Upload, User as UserIcon } from 'lucide-react'
+import { Camera, IdCard, KeyRound, LogOut, Mail, Shield, Trash2, Upload, User as UserIcon } from '@/components/ui/icons'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'

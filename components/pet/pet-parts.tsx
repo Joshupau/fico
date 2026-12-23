@@ -1,7 +1,8 @@
 'use client'
 
+import { FlameSprite } from '@/components/pet/pixel-sprites'
 import { useLayoutEffect, useRef, useState, type FormEvent, type RefObject } from 'react'
-import { Pencil } from 'lucide-react'
+import { Pencil } from '@/components/ui/icons'
 import toast from 'react-hot-toast'
 import { Dialog as DialogPrimitive } from 'radix-ui'
 import { fieldClass } from '@/components/ui/form-sheet'
@@ -72,7 +73,7 @@ export function StreakChip({ streak }: { streak: number }) {
       aria-label={`${streak}-day streak`}
       className={cn('inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold', streak ? 'bg-warning/15 text-warning' : 'bg-secondary text-muted-foreground')}
     >
-      <span aria-hidden="true">🔥</span>
+      <FlameSprite lit={streak > 0} className="h-4 w-3.5" />
       {streak}
     </span>
   )

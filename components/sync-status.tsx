@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect } from 'react'
-import { AlertTriangle, CloudOff, RefreshCw } from 'lucide-react'
+import { AlertTriangle, CloudOff, RefreshCw } from '@/components/ui/icons'
 import toast from 'react-hot-toast'
 import { describeChange, SyncDetailsSheet, useSyncSheet } from '@/components/page/settings/sync-debug'
 import { syncStatus, useSyncStatus } from '@/lib/local/status'

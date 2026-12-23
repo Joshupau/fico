@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { format, differenceInCalendarDays, parseISO } from 'date-fns'
-import { ExternalLink } from 'lucide-react'
+import { ExternalLink } from '@/components/ui/icons'
 import { WareSprite } from '@/components/pet/page-sprites'
 import { PRIORITIES, safeUrl } from '@/components/page/wishlist/wishlist-meta'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
