@@ -1,9 +1,9 @@
-import { Home, Wallet, SlidersHorizontal, Receipt, type LucideIcon } from 'lucide-react'
+import type { PixelIconName } from '@/components/pet/pixel-icons'
 
 export interface NavItem {
   label: string
   href: string
-  icon: LucideIcon
+  icon: PixelIconName
   /** Extra route prefixes that keep this item highlighted. */
   alsoActiveFor?: string[]
 }
@@ -13,10 +13,10 @@ export const MANAGE_ROUTES = ['/budgets', '/goals', '/bills', '/planned', '/wish
 
 /** The four main destinations, shared by the bottom tab bar and the desktop top nav. */
 export const NAV_ITEMS: NavItem[] = [
-  { label: 'Home', href: '/dashboard', icon: Home },
-  { label: 'Money', href: '/wallets', icon: Wallet },
-  { label: 'Activity', href: '/transactions', icon: Receipt },
-  { label: 'Manage', href: '/manage', icon: SlidersHorizontal, alsoActiveFor: MANAGE_ROUTES },
+  { label: 'Home', href: '/dashboard', icon: 'home' },
+  { label: 'Money', href: '/wallets', icon: 'pouch' },
+  { label: 'Activity', href: '/transactions', icon: 'book' },
+  { label: 'Manage', href: '/manage', icon: 'signpost', alsoActiveFor: MANAGE_ROUTES },
 ]
 
 // Longer paths first: titles match by prefix.

@@ -314,3 +314,12 @@ export function BridgeSprite({ pct, settled, className }: { pct: number; settled
   const grid = useMemo(() => bridgeGrid(laid, settled), [laid, settled])
   return <Sprite grid={grid} className={className} label={settled ? 'Finished bridge: paid off' : `Bridge with ${laid} of ${PLANKS} planks laid`} />
 }
+
+/* ---------- The streak flame for the top bar ---------- */
+
+const FLAME = ['...a....', '...aa...', '..aaa...', '..aaoa..', '.aaooaa.', '.aoOOoa.', 'aaoOOoaa', 'aoOOOOoa', '.aoOOoa.', '..aaaa..']
+
+export function FlameSprite({ lit, className }: { lit: boolean; className?: string }) {
+  const grid = useMemo(() => FLAME.map((row) => [...row].map((c) => (c === '.' ? '.' : lit ? c : c === 'a' ? 'L' : 'l'))), [lit])
+  return <Sprite grid={grid} className={className} />
+}

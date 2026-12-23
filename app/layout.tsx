@@ -23,6 +23,7 @@ import '@fontsource/inter/latin-600.css'
 import '@fontsource/inter/latin-700.css'
 import '@fontsource/poppins/latin-600.css'
 import '@fontsource/poppins/latin-700.css'
+import '@fontsource/jersey-15/latin-400.css'
 import DevErrorOverlay from '@/components/DevErrorOverlay'
 import { Agentation } from 'agentation'
 // Using global fonts from `globals.css` instead of next/font to allow
