@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from 'react'
+import { MyPet } from '@/components/pet/my-pet'
 
 type Pose = 'empty' | 'advisor' | 'plain' | 'happy'
 
@@ -176,10 +177,12 @@ interface EmptyStateProps {
   children?: ReactNode
 }
 
-export function EmptyState({ pose = 'empty', title, description, compact = false, children }: EmptyStateProps) {
+// pose is kept for callers; the pixel pet has one pose.
+export function EmptyState({ title, description, compact = false, children }: EmptyStateProps) {
   return (
     <div className="flex flex-col items-center text-center">
-      <PeacockMascot pose={pose} glasses={false} className={compact ? 'w-24 h-24' : 'w-36 h-36'} label="" />
+      {/* Your own pixel pet, dressed as you left it, so empty pages belong to the same world as Home. */}
+      <MyPet className={compact ? 'w-24 h-24' : 'w-36 h-36'} label="" />
       <p className="mt-2 font-semibold text-foreground">{title}</p>
       {description && <p className="mt-1 text-sm text-muted-foreground max-w-xs">{description}</p>}
       {children && <div className="mt-4">{children}</div>}

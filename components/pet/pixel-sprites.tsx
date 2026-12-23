@@ -254,3 +254,63 @@ export function FanSprite({ fan, className }: { fan: keyof typeof FAN_LIT; class
   const grid = useMemo(() => fanGrid(fan), [fan])
   return <Sprite grid={grid} className={className} />
 }
+
+/* ---------- Budgets: a seed sack that slumps as the month's spending money goes ---------- */
+
+function sackGrid(left: number, over: boolean): Grid {
+  const g = blank(22, 24)
+  const l = over ? 0 : Math.max(0, Math.min(1, left))
+  const top = Math.round(7 + (1 - l) * 11) // full: tall and round; empty: low and flat
+  const cx = 10.5
+  for (let y = top; y < 24; y++)
+    for (let x = 0; x < 22; x++) {
+      const t = (y - top) / Math.max(1, 23 - top)
+      const half = 4 + 6.2 * Math.sin(Math.min(1, t * 1.25) * Math.PI * 0.62)
+      if (Math.abs(x - cx) > half) continue
+      put(g, x, y, (x + 2 * y) % 5 === 0 ? 'w' : x > cx + half - 2 ? 's' : 'y')
+    }
+  // Tied neck and the gathered top, so it always reads as a sack.
+  for (let x = -2; x <= 2; x++) put(g, cx + x + 0.5, top - 1, 'n')
+  for (let y = top - 4; y < top - 1; y++) for (let x = -2 - (top - 2 - y); x <= 2 + (top - 2 - y); x++) put(g, cx + x + 0.5, y, x === 0 ? 's' : 'y')
+  // A few seeds spilling from a full sack.
+  if (l >= 0.75)
+    for (const [x, y] of [
+      [15, top - 3],
+      [17, top - 2],
+      [16, top],
+    ] as [number, number][])
+      put(g, x, y, 'o')
+  // Over the plan: an amber patch, kept calm (no shaking, no sad face).
+  if (over) for (let y = 18; y < 22; y++) for (let x = 12; x < 17; x++) put(g, x, y, y === 18 || x === 12 ? 'q' : 'a')
+  return g
+}
+
+export function SackSprite({ left, over, className }: { left: number; over: boolean; className?: string }) {
+  const level = over ? -1 : Math.round(Math.max(0, Math.min(1, left)) * 4) // 5 looks, so the art isn't redrawn on every peso
+  const grid = useMemo(() => sackGrid(level / 4, over), [level, over])
+  return <Sprite grid={grid} className={className} label={over ? 'Empty seed sack with a patch: over the plan' : `Seed sack, about ${level * 25}% left`} />
+}
+
+/* ---------- Debts & loans: a bridge that gains a plank per share paid ---------- */
+
+const PLANKS = 8
+
+function bridgeGrid(laid: number, settled: boolean): Grid {
+  const g = blank(32, 16)
+  for (let y = 13; y < 16; y++) for (let x = 0; x < 32; x++) put(g, x, y, (x + y * 3) % 7 === 0 ? 'c' : 'b') // water
+  for (const px of [1, 29]) for (let y = 3; y < 14; y++) for (let x = px; x < px + 2; x++) put(g, x, y, x === px ? 't' : 'w') // posts
+  for (let x = 3; x < 29; x++) put(g, x, 5 + Math.round(Math.sin(((x - 3) / 26) * Math.PI) * 2), 'w') // rope rail
+  for (let i = 0; i < PLANKS; i++) {
+    if (i >= laid) continue
+    const x0 = 3 + i * 3.25
+    for (let x = Math.round(x0); x < Math.round(x0) + 3; x++) for (let y = 9; y < 11; y++) put(g, x, y, y === 9 ? 'y' : 's')
+  }
+  if (settled) for (let y = 0; y < 3; y++) for (let x = 31; x > 31 - (3 - y); x--) put(g, x - 1, y, 'g') // a small green flag
+  return g
+}
+
+export function BridgeSprite({ pct, settled, className }: { pct: number; settled: boolean; className?: string }) {
+  const laid = settled ? PLANKS : Math.min(PLANKS, Math.floor((Math.max(0, pct) / 100) * PLANKS))
+  const grid = useMemo(() => bridgeGrid(laid, settled), [laid, settled])
+  return <Sprite grid={grid} className={className} label={settled ? 'Finished bridge: paid off' : `Bridge with ${laid} of ${PLANKS} planks laid`} />
+}

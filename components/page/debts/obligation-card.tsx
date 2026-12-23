@@ -2,7 +2,8 @@
 
 import { useState } from 'react'
 import { format, differenceInCalendarDays } from 'date-fns'
-import { Archive, ArrowDownLeft, ArrowUpRight, BellRing, MoreHorizontal, Pencil } from 'lucide-react'
+import { Archive, BellRing, MoreHorizontal, Pencil } from 'lucide-react'
+import { BridgeSprite } from '@/components/pet/pixel-sprites'
 import { useSettingsStore } from '@/store/settings-store'
 import { formatMoney } from '@/utils/formatter'
 import { TapReveal, useCardReveal } from '@/components/ui/tap-reveal'
@@ -46,14 +47,12 @@ export function ObligationCard({ obligation, hideAmounts, onPay, onEdit, onArchi
             ? 'Due today'
             : `Due ${format(due, 'MMM d, yyyy')}`
 
-  const accent = isDebt ? 'bg-warning/15 text-warning' : 'bg-success/15 text-success'
 
   return (
     <article className={`min-w-0 rounded-3xl border border-border bg-card p-4 shadow-ios ${settled ? 'opacity-70' : ''}`}>
       <div className="flex items-start gap-3">
-        <span className={`flex size-11 shrink-0 items-center justify-center rounded-2xl ${accent}`}>
-          {isDebt ? <ArrowUpRight className="h-5 w-5" /> : <ArrowDownLeft className="h-5 w-5" />}
-        </span>
+        {/* A bridge that gains a plank for each eighth paid; finished when settled. Kept calm: no bounce. */}
+        <BridgeSprite pct={pct} settled={settled} className="h-11 w-auto shrink-0" />
         <div className="min-w-0 flex-1">
           <h3 className="truncate text-base font-semibold text-foreground">{obligation.name}</h3>
           <p className="truncate text-xs text-muted-foreground">

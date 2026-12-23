@@ -10,6 +10,8 @@ import { orderByUse } from '@/utils/category-order'
 import { useTransactionUndo } from '@/queries/user/transaction/undo'
 import { useGoalMilestones } from '@/hooks/use-milestones'
 import { useSafeToSpendInputs } from '@/hooks/use-safe-to-spend'
+import { usePetGame } from '@/hooks/use-pet-game'
+import { XP_PER_DAY } from '@/utils/pet'
 import { applyTransaction, instantAnswer, safeToSpend, walletCounts } from '@/utils/safe-to-spend'
 import { useCreateWallet, useListWallets } from '@/queries/user/wallet/wallets'
 import { useListCategories } from '@/queries/user/category/categories'
@@ -94,6 +96,7 @@ export function QuickAddSheet({
   const [saving, setSaving] = useState(false)
   const isPending = isCreating || saving || creatingWallet
   const { inputs: safeInputs } = useSafeToSpendInputs()
+  const pet = usePetGame()
 
   const wallets = useMemo(
     () => asList(walletsResponse?.data).filter((w) => w.status !== 'archived'),
@@ -328,9 +331,14 @@ export function QuickAddSheet({
       })
       return instantAnswer(safeToSpend(after), (n) => formatMoney(n, currency))
     })()
+    // The first thing logged today earns the pet its day of XP: say so, so logging feels like feeding it.
+    const petLine =
+      pet.state && !pet.facts.loggedDays.includes(new Date().toLocaleDateString('en-CA'))
+        ? `${pet.state.name || 'Your pet'} got +${XP_PER_DAY} XP for today.`
+        : null
     createTransaction(payload, {
       onSuccess: () => {
-        finish(answer ? `Saved! ${answer}` : 'Saved!')
+        finish([answer ? `Saved! ${answer}` : 'Saved!', petLine].filter(Boolean).join(' '))
         // A rule picked one category and the user chose another.
         maybeOfferRule(description, ruleCategoryId)
         // Money into a goal's wallets can cross a milestone (first deposit, 25/50/75/100%).

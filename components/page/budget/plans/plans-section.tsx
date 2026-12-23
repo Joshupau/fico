@@ -1,5 +1,6 @@
 'use client'
 
+import { SackSprite } from '@/components/pet/pixel-sprites'
 import { useEffect, useState } from 'react'
 import { useHiddenOnOpen } from '@/hooks/use-amount-reveal'
 import toast from 'react-hot-toast'
@@ -176,9 +177,8 @@ function PlanBlock({
         <div className="relative z-10 space-y-4">
           <div className="flex items-start justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                <FolderKanban className="h-5 w-5" />
-              </div>
+              {/* The month's spending money as a seed sack: it slumps as it's spent, patched once over. */}
+              <SackSprite left={spendTarget > 0 ? 1 - spent / spendTarget : 1} over={spendTarget > 0 && spent > spendTarget} className="h-11 w-auto shrink-0" />
               <div className="min-w-0">
                 <h3 className="truncate text-lg font-bold leading-none text-foreground">{plan.name}</h3>
                 <p className="mt-1 text-xs text-muted-foreground">
