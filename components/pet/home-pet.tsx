@@ -1,7 +1,6 @@
 'use client'
 
 import { Link } from 'react-router-dom'
-import { PeacockMascot } from '@/components/peacock-mascot'
 import { PixelPet } from '@/components/pet/pixel-pet'
 import { usePetGame } from '@/hooks/use-pet-game'
 import { LOOK_NAME } from '@/utils/pet'
@@ -18,10 +17,12 @@ const LOOK_AT_ADD = -0.95
  * drives the pet game (saves what was earned and shows the pop-ups), since Home is where the app opens.
  */
 export function HomePet({ scene, className }: { scene: HomeScene; className?: string }) {
-  const { state, loading, available } = usePetGame({ drive: true })
+  const { state, loading } = usePetGame({ drive: true })
+  // Without a pet (still loading, or the pets table isn't there), the pixel peacock stands in, so the
+  // flat vector peacock never shows on this branch.
   if (!state) {
-    if (loading || available) return <div aria-hidden="true" className={className} />
-    return <PeacockMascot pose="advisor" className={className} label="Fico, your financial advisor" />
+    if (loading) return <div aria-hidden="true" className={className} />
+    return <PixelPet piece="peacock" fan={scene.fan ?? 'open'} spin={false} label="Fico, your financial advisor" className={cn('shrink-0', className)} />
   }
   const name = state.name || 'Your pet'
   const wear = scene.envelope ? [...state.wearing, 'envelope'] : state.wearing
