@@ -275,9 +275,9 @@ export function WalletsPage() {
           {/* Wallets, grouped by kind */}
           <div className="mt-4">
             {isLoading ? (
-              <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-4">
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-3">
                 {[...Array(4)].map((_, index) => (
-                  <div key={index} className="h-44 animate-pulse rounded-3xl bg-secondary" />
+                  <div key={index} className="h-28 animate-pulse rounded-3xl bg-secondary" />
                 ))}
               </div>
             ) : sections.length > 0 ? (
@@ -303,11 +303,12 @@ export function WalletsPage() {
                         </span>
                       </button>
                       {open && (
-                        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-4">
+                        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-3">
                           {section.items.map((wallet) => (
                             <WalletCard
                               key={wallet.id}
                               {...wallet}
+                              sharePct={wallet.type !== 'credit_card' && assets > 0 ? Math.max(0, (wallet.balance / assets) * 100) : undefined}
                               hideAmounts={!showAmounts}
                               onEdit={() => setSelectedWallet(wallet)}
                               onArchive={handleArchiveWallet}

@@ -1,9 +1,11 @@
 'use client'
 
-import { ArrowDownLeft, ArrowUpRight, Eye, EyeOff, Sparkles } from 'lucide-react'
-import { HomePet } from '@/components/pet/home-pet'
-import { FanSprite } from '@/components/pet/pixel-sprites'
+import { ArrowDownLeft, ArrowUpRight, Eye, EyeOff } from 'lucide-react'
+import { HomeField } from '@/components/pet/home-field'
+import { MyPetAvatar } from '@/components/pet/my-pet'
+import { TextBox } from '@/components/pet/text-box'
 import { usePetGame } from '@/hooks/use-pet-game'
+import { TROPHIES } from '@/utils/pet'
 import type { HomeScene } from '@/utils/pet-scene'
 import { Skeleton } from '@/components/ui/skeleton'
 
@@ -16,7 +18,7 @@ export const PERIODS: { label: string; value: Period; phrase: string }[] = [
 ]
 
 interface FicoBalanceCardProps {
-  /** Fico's thought, shown in the bubble above the card. */
+  /** What Fico has to say, typed in the text box. */
   note: string
   balance: string
   income: string
@@ -32,28 +34,9 @@ interface FicoBalanceCardProps {
   scene: HomeScene
 }
 
-/** Concentric eye-spot rings, the same motif as the peacock's tail feathers. */
-function EyeSpots() {
-  return (
-    <svg viewBox="0 0 200 200" className="pointer-events-none absolute -bottom-10 -right-10 h-56 w-56 opacity-25" aria-hidden="true">
-      <g transform="translate(120 110)">
-        <circle r="70" fill="#00D9CC" />
-        <circle r="48" fill="#0066CC" />
-        <circle r="28" fill="#00D9CC" />
-        <circle r="11" fill="#2ECC71" />
-      </g>
-      <g transform="translate(40 40)">
-        <circle r="30" fill="#00D9CC" />
-        <circle r="19" fill="#0066CC" />
-        <circle r="9" fill="#00D9CC" />
-      </g>
-    </svg>
-  )
-}
-
 /**
- * The top of the home screen in one piece: the pet's thought bubble above the card, the pet
- * standing on the card's top edge beside it (its tail fan showing Safe to spend), and the balance card below.
+ * The top of the home screen, laid out like a handheld game's battle screen: the pet on a field
+ * across from the next bill, a text box with what it has to say, and the balance card below.
  */
 export function FicoBalanceCard({
   note,
@@ -73,41 +56,31 @@ export function FicoBalanceCard({
   const name = state?.name || 'Fico'
   return (
     <section>
-      {/* Thought bubble and peacock */}
-      <div className="relative z-10 mb-3 flex items-end">
-        <div className="relative min-w-0 max-w-2xl flex-1 rounded-[1.75rem] border border-border bg-card px-4 py-3.5 shadow-ios">
-          <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.16em] text-primary">
-            <Sparkles className="h-3.5 w-3.5" />
-            {name} is thinking
-          </p>
-          {noteLoading ? (
-            <div className="mt-2 space-y-2" aria-label="Loading">
-              <Skeleton className="h-3.5 w-full" />
-              <Skeleton className="h-3.5 w-3/4" />
-            </div>
-          ) : (
-            <p className="mt-1.5 text-[15px] leading-relaxed text-foreground">{note}</p>
-          )}
-          {/* The pet's state as words: the picture beside it is the fast read, this line the exact one. */}
-          {scene.line && (
-            <p className="mt-2 flex items-start gap-2 border-t border-border pt-2 text-[13px] leading-snug text-muted-foreground">
-              {scene.fan && <FanSprite fan={scene.fan} className="h-5 w-auto shrink-0" />}
-              <span>{scene.line}</span>
-            </p>
-          )}
-          {/* Thought trail leading to the peacock */}
-          <span aria-hidden="true" className="absolute -right-3.5 bottom-6 h-3.5 w-3.5 rounded-full border border-border bg-card shadow-sm sm:bottom-8" />
-          <span aria-hidden="true" className="absolute -right-[1.65rem] bottom-4 h-2 w-2 rounded-full border border-border bg-card shadow-sm sm:bottom-6" />
-        </div>
-        <HomePet scene={scene} className="-mb-10 ml-7 h-24 w-24 sm:h-28 sm:w-28" />
-      </div>
+      <HomeField scene={scene} />
+      {/* Everything the field shows is also written here, a page at a time. */}
+      <TextBox
+        className="mb-4 mt-3"
+        speaker={name}
+        loading={noteLoading}
+        pages={[note, scene.line].filter((p): p is string => !!p)}
+      />
 
       {/* Balance */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary to-[#004C99] px-5 pb-5 pt-9 text-white shadow-ios-lg">
-        <EyeSpots />
+      <div className="relative overflow-hidden rounded-3xl bg-primary px-4 pb-4 text-white shadow-ios-lg">
+        {/* Player card: a title strip, diagonal bands behind, the pet's portrait beside the total. */}
+        <div aria-hidden="true" className="absolute inset-0 opacity-[0.08] [background:repeating-linear-gradient(135deg,#fff_0_12px,transparent_12px_24px)]" />
+        <div className="relative -mx-4 mb-3 flex items-center justify-between bg-[#003F80] px-4 py-1.5">
+          <p className="font-heading text-lg leading-tight">Player card</p>
+          {state && (
+            <p className="text-xs font-semibold text-white/85">
+              {state.trophyCount} of {TROPHIES.length} trophies
+            </p>
+          )}
+        </div>
+        <MyPetAvatar className="absolute right-4 top-14 h-20 w-20 border-2 border-(--ink)" />
         <div className="relative">
           <div className="flex items-center gap-2">
-            <p className="text-sm font-medium text-white/75">Total balance</p>
+            <p className="text-sm font-medium text-white/85">Total balance</p>
             <button
               type="button"
               onClick={onToggleAmounts}
@@ -120,7 +93,7 @@ export function FicoBalanceCard({
           {balanceLoading ? (
             <Skeleton className="mt-2 h-10 w-52 bg-white/20 sm:h-12" />
           ) : (
-            <p className="mt-1 font-heading text-4xl font-semibold tracking-tight tabular-nums sm:text-5xl">{balance}</p>
+            <p className="mt-1 pr-24 font-heading text-3xl font-semibold tracking-tight tabular-nums sm:text-5xl">{balance}</p>
           )}
 
           <div role="group" aria-label="Time range" className="mt-4 inline-flex rounded-full bg-white/15 p-1 text-xs font-semibold">
@@ -140,14 +113,14 @@ export function FicoBalanceCard({
           </div>
 
           <div className="mt-4 grid grid-cols-2 gap-3">
-            <div className="rounded-2xl bg-white/12 p-3">
+            <div className="border-2 border-[#003F80] bg-white/12 p-2.5">
               <p className="flex items-center gap-1.5 text-xs font-medium text-white/75">
                 <ArrowDownLeft className="h-3.5 w-3.5 text-[#2ECC71]" />
                 Money in
               </p>
               <p className="mt-1 text-lg font-semibold tabular-nums">{statsLoading ? <Skeleton className="h-6 w-24 bg-white/20" /> : income}</p>
             </div>
-            <div className="rounded-2xl bg-white/12 p-3">
+            <div className="border-2 border-[#003F80] bg-white/12 p-2.5">
               <p className="flex items-center gap-1.5 text-xs font-medium text-white/75">
                 <ArrowUpRight className="h-3.5 w-3.5 text-[#FFB08F]" />
                 Money out

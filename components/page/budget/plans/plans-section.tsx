@@ -1,6 +1,8 @@
 'use client'
 
 import { SackSprite } from '@/components/pet/pixel-sprites'
+import { HpBar } from '@/components/pet/hp-bar'
+import { hpPct } from '@/utils/pet-scene'
 import { useEffect, useState } from 'react'
 import { useHiddenOnOpen } from '@/hooks/use-amount-reveal'
 import toast from 'react-hot-toast'
@@ -24,17 +26,6 @@ import { fillStyle } from '@/lib/motion'
 type BudgetMonth = ReturnType<typeof useBudgetMonth>
 
 const tintOf = (g: BudgetPlanGroup) => g.color || (g.kind === 'save' ? '#34C759' : '#0A84FF')
-
-function Bar({ pct, color, over, className = 'h-2.5' }: { pct: number; color: string; over?: boolean; className?: string }) {
-  return (
-    <div className={`w-full overflow-hidden rounded-full bg-secondary ${className}`}>
-      <div
-        className={`fill-bar h-full rounded-full ${over ? 'bg-destructive' : ''}`}
-        style={fillStyle(pct, over ? undefined : { backgroundColor: color })}
-      />
-    </div>
-  )
-}
 
 /**
  * Plans on the Budgets page. Each plan splits an income into groups, and each spending group holds
@@ -173,7 +164,6 @@ function PlanBlock({
   return (
     <div className="space-y-4">
       <div className="relative overflow-hidden rounded-2xl border border-border bg-card p-5 shadow-ios md:p-6">
-        <div className="absolute right-0 top-0 -mr-32 -mt-32 h-64 w-64 rounded-full bg-primary/5 blur-3xl" />
         <div className="relative z-10 space-y-4">
           <div className="flex items-start justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
@@ -208,6 +198,7 @@ function PlanBlock({
             </p>
           </div>
 
+          {spendTarget > 0 && <HpBar pct={hpPct(spendTarget - spent, spendTarget)} />}
           <p className="text-sm text-muted-foreground">
             Spent <span className="font-semibold tabular-nums text-foreground">{money(spent)}</span> of {money(spendTarget)} ·{' '}
             {saveTarget > 0 ? (
@@ -274,7 +265,7 @@ function GroupBlock({
               {money(progress)} <span className="font-medium text-muted-foreground">/ {money(target)}</span>
             </p>
           </div>
-          <Bar pct={pct} color={tint} over={over} className="mt-1.5 h-2" />
+          {isSave ? <HpBar kind="exp" tag="SAVED" pct={pct} className="mt-1.5" /> : <HpBar pct={hpPct(target - progress, target)} className="mt-1.5" />}
           <p className="mt-1 text-xs text-muted-foreground">
             {isSave
               ? `${progress >= target && target > 0 ? 'Reached' : `${money(Math.max(0, target - progress))} to go`} · ${group.walletIds.length ? 'money moved into the wallets you picked' : 'money moved into your savings wallets'}`

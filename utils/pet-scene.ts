@@ -17,13 +17,31 @@ export function fanFor(safe: Pick<SafeToSpend, 'perDay' | 'leftToday' | 'short'>
   return safe.leftToday / safe.perDay >= 0.5 ? 'open' : 'half'
 }
 
+/** A bar that drains: green over half, yellow over a fifth, red below, like an HP bar. */
+export type HpTone = 'high' | 'mid' | 'low'
+export function hpTone(pct: number): HpTone {
+  return pct > 50 ? 'high' : pct > 20 ? 'mid' : 'low'
+}
+export const hpPct = (left: number, total: number) => (total > 0 ? Math.max(0, Math.min(100, (left / total) * 100)) : 0)
+
+export type Sky = 'day' | 'dusk' | 'night'
+export const skyFor = (hour: number): Sky => (hour >= 19 || hour < 5 ? 'night' : hour >= 17 || hour < 7 ? 'dusk' : 'day')
+
+/** Whole days from one yyyy-mm-dd to another. */
+export const daysBetween = (from: string, to: string) => Math.round((Date.parse(to.slice(0, 10)) - Date.parse(from.slice(0, 10))) / 86_400_000)
+
 export interface HomeScene {
   fan: Fan | null
   /** Name of the first bill due before payday; the pet holds an envelope while there is one. */
   envelope: string | null
   /** Evening with nothing logged today: the pet turns toward the add button. */
   nudge: boolean
-  /** The same facts as one sentence, for the bubble and screen readers. */
+  sky: Sky
+  /** Today's safe to spend as the pet's HP. Null while there is no answer. */
+  hp: { pct: number; tone: HpTone; left: string; max: string } | null
+  /** The next bill, standing across the field. Null when none is coming. */
+  foe: { name: string; days: number; amount: string } | null
+  /** The same facts as one sentence, for the text box and screen readers. */
   line: string | null
 }
 
@@ -32,9 +50,11 @@ export function homeScene(input: {
   name: string
   loggedToday: boolean
   hour: number
+  /** Local day, yyyy-mm-dd. */
+  today: string
   money: (n: number) => string
 }): HomeScene {
-  const { safe, name, loggedToday, hour, money } = input
+  const { safe, name, loggedToday, hour, today, money } = input
   const fan = fanFor(safe)
   const envelope = safe?.billsDue?.[0]?.name?.trim() || (safe?.billsDue?.length ? 'A bill' : null)
   const nudge = !loggedToday && hour >= 18
@@ -42,16 +62,23 @@ export function homeScene(input: {
   if (safe && fan) {
     line =
       fan === 'open'
-        ? `Fan open: ${money(Math.round(safe.leftToday))} of today's ${money(Math.round(safe.perDay))} is still free.`
+        ? `${money(Math.round(safe.leftToday))} of today's ${money(Math.round(safe.perDay))} is still free.`
         : fan === 'half'
-          ? `Fan half open: ${money(Math.round(Math.max(0, safe.leftToday)))} left of today's share.`
+          ? `Careful, only ${money(Math.round(Math.max(0, safe.leftToday)))} is left of today's share.`
           : safe.short
-            ? `Fan folded: bills before payday are more than your cash.`
-            : `Fan folded: today's share is used up. Tomorrow it opens again.`
+            ? `Bills before payday are more than your cash.`
+            : `Today's share is used up. ${name} rests, and HP is back tomorrow.`
     if (envelope) line += ` ${name} is holding ${envelope === 'A bill' ? 'a bill' : envelope} for you, due before payday.`
   }
   if (nudge) line = `${line ? line + ' ' : ''}Nothing logged today yet.`
-  return { fan, envelope, nudge, line }
+  // Whole pesos: the status box is narrow, and the exact figures are on the Safe to spend card.
+  const whole = (s: string) => s.replace(/\.00$/, '')
+  const left = safe ? Math.max(0, safe.short ? 0 : safe.leftToday) : 0
+  const pct = safe ? hpPct(left, safe.perDay) : 0
+  const hp = safe ? { pct, tone: hpTone(pct), left: whole(money(Math.round(left))), max: whole(money(Math.round(Math.max(0, safe.perDay)))) } : null
+  const bill = safe?.billsDue?.[0] ?? safe?.nextBill ?? null
+  const foe = bill ? { name: bill.name?.trim() || 'Bill', days: daysBetween(today, bill.dueDate), amount: money(bill.amount) } : null
+  return { fan, envelope, nudge, line, sky: skyFor(hour), hp, foe }
 }
 
 /** Goals: how built the nest is, 0 (a few twigs) to 4 (finished bowl). A reached goal gets an egg and a feather. */
