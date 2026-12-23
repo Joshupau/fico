@@ -142,7 +142,7 @@ export function FloatingAgent() {
     const W = window.innerWidth
     const H = window.innerHeight
     const margin = 16
-    const header = [...document.querySelectorAll('header.ios-blur')].map((el) => el.getBoundingClientRect()).find((rect) => rect.height > 0)
+    const header = [...document.querySelectorAll('header.top-bar')].map((el) => el.getBoundingClientRect()).find((rect) => rect.height > 0)
     const nav = document.querySelector('nav[aria-label="Primary"]')?.getBoundingClientRect()
     const topLimit = header && header.height > 0 ? header.bottom : 60
     const bottomLimit = nav && nav.height > 0 ? nav.top : H
@@ -619,7 +619,9 @@ export function FloatingAgent() {
     <>
       <div
         ref={rootRef}
-        className="fixed bottom-[calc(var(--bottom-nav-h)+1rem)] right-4 z-50 lg:bottom-6 lg:right-6"
+        // Hung from the top on phones: iOS changes the viewport height after launch without a resize
+        // event, which used to drop a button placed from the bottom onto the tab bar.
+        className="fixed top-[calc(var(--app-h,100dvh)-var(--bottom-nav-h)-4rem)] right-4 z-50 lg:bottom-6 lg:right-6 lg:top-auto"
         style={{ transform: `translate3d(${offsetRef.current.x}px, ${offsetRef.current.y}px, 0)`, transition: dragging ? 'none' : SNAP_TRANSITION, willChange: 'transform' }}
       >
 

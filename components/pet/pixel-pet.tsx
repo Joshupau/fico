@@ -59,6 +59,14 @@ export function PixelPet({ piece, wear = [], locked, spin = true, turnable, fan 
   const boxRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const wearKey = wear.join(',')
+  // Read by the running loop, so stopping keeps the pet facing the way it is instead of snapping back.
+  const spinRef = useRef(spin)
+  const startRef = useRef<(() => void) | null>(null)
+
+  useEffect(() => {
+    spinRef.current = spin
+    if (spin) startRef.current?.()
+  }, [spin])
 
   useEffect(() => {
     const box = boxRef.current
@@ -131,11 +139,11 @@ export function PixelPet({ piece, wear = [], locked, spin = true, turnable, fan 
         if (Math.abs(vel) > 0.0005) {
           angle += vel
           vel *= 0.92
-        } else if (spin && !reduce) angle += dt * 0.9 * (locked ? 0.3 : 1)
+        } else if (spinRef.current && !reduce) angle += dt * 0.9 * (locked ? 0.3 : 1)
       }
       draw()
       // Stop when nothing can move (a still pet, not being dragged); a drag or arrow key starts it again.
-      const idle = !dragging && Math.abs(vel) <= 0.0005 && !(spin && !reduce)
+      const idle = !dragging && Math.abs(vel) <= 0.0005 && !(spinRef.current && !reduce)
       raf = visible && !idle ? requestAnimationFrame(loop) : 0
     }
     const start = () => {
@@ -145,6 +153,7 @@ export function PixelPet({ piece, wear = [], locked, spin = true, turnable, fan 
       }
     }
 
+    startRef.current = start
     layout()
     draw()
     const ro = new ResizeObserver(() => {
@@ -198,6 +207,7 @@ export function PixelPet({ piece, wear = [], locked, spin = true, turnable, fan 
     }
 
     return () => {
+      startRef.current = null
       cancelAnimationFrame(raf)
       ro.disconnect()
       io.disconnect()
@@ -207,7 +217,7 @@ export function PixelPet({ piece, wear = [], locked, spin = true, turnable, fan 
       canvas.removeEventListener('pointercancel', up)
       canvas.removeEventListener('keydown', key)
     }
-  }, [piece, wearKey, locked, spin, turnable, fan, facing])
+  }, [piece, wearKey, locked, turnable, fan, facing])
 
   return (
     <div ref={boxRef} className={cn('flex items-end justify-center', className)} style={style}>
