@@ -10,7 +10,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
 import { IonContent, IonPage } from '@ionic/react'
 import toast from 'react-hot-toast'
-import { Copy, MessageCircle, Share2, Swords, UserPlus, Zap } from '@/components/ui/icons'
+import { BellRing, Copy, MessageCircle, Share2, Swords, UserPlus, Zap } from '@/components/ui/icons'
+import { currentPushSubscription, enablePush, pushSupport } from '@/utils/push'
 import { PixelEmoji } from '@/components/ui/pixel-emoji'
 import { EmptyState } from '@/components/peacock-mascot'
 import { PixelPet } from '@/components/pet/pixel-pet'
@@ -83,6 +84,40 @@ function Streak({ days }: { days: number }) {
 }
 
 /** Your code, the invite link, and what an invite gives. */
+/** Phone notifications for friends' messages and challenges. Shown until this device has them on. */
+function NotifyCard() {
+  const [show, setShow] = useState(false)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    if (pushSupport() !== 'ready') return
+    currentPushSubscription().then((sub) => setShow(!sub), () => {})
+  }, [])
+  if (!show) return null
+  return (
+    <div className={cn(card, 'flex items-center gap-3 p-4')}>
+      <BellRing className="h-6 w-6 shrink-0 text-primary" aria-hidden="true" />
+      <p className="min-w-0 flex-1 text-sm text-foreground">Get a notification when a friend messages you or challenges you to a live battle.</p>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => {
+          setBusy(true)
+          enablePush()
+            .then(() => {
+              setShow(false)
+              toast.success('Notifications are on')
+            })
+            .catch((e) => toast.error(e?.message ?? 'Could not turn on notifications.'))
+            .finally(() => setBusy(false))
+        }}
+        className={cn(button, 'h-9 shrink-0 bg-primary text-primary-foreground')}
+      >
+        Turn on
+      </button>
+    </div>
+  )
+}
+
 function InviteCard() {
   const { data: me, isLoading } = useSocialMe()
   if (isLoading) return <Skeleton className="h-48 rounded-3xl" />
@@ -544,6 +579,7 @@ export default function FriendsPage() {
           </Link>
         </>
       ) : null}
+      <NotifyCard />
       <BlockedList />
       <Link to="/together" className={cn(card, 'flex items-center gap-3 p-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:p-5')}>
         <PixelEmoji emoji="🏔️" className="size-8 shrink-0" />

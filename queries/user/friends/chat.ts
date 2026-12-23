@@ -254,3 +254,33 @@ function absorb(queryClient: QueryClient, friendshipId: string, msg: ChatMessage
   else queryClient.invalidateQueries({ queryKey: chatKey(friendshipId) })
   queryClient.invalidateQueries({ queryKey: CHAT_SUMMARY_KEY })
 }
+
+// --- presence ------------------------------------------------------------------------------------
+
+/**
+ * Tells the server Fico is on screen, so friends' messages and challenges show as in-app pop-ups
+ * instead of phone notifications (migration 0087). Every 20 s while visible; "away" when hidden.
+ */
+export function useAppPresence() {
+  useEffect(() => {
+    if (!online()) return
+    let timer: number | undefined
+    const here = () => supabaseServer.rpc('social_here').then(() => {}, () => {})
+    const away = () => supabaseServer.rpc('social_away').then(() => {}, () => {})
+    const sync = () => {
+      clearInterval(timer)
+      if (document.visibilityState === 'visible') {
+        here()
+        timer = window.setInterval(here, 20_000)
+      } else away()
+    }
+    sync()
+    document.addEventListener('visibilitychange', sync)
+    window.addEventListener('pagehide', away)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', sync)
+      window.removeEventListener('pagehide', away)
+    }
+  }, [])
+}

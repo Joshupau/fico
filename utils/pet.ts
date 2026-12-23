@@ -40,6 +40,8 @@ export const XP_PER_MONSTER = 25
 export const XP_PER_WIN_DAY = 10
 /** The chest behind the day's quests, once a day. */
 export const XP_PER_CHEST = 15
+/** A boss beaten for the first time (utils/bosses.ts). */
+export const XP_PER_BOSS = 40
 export const NAME_MAX = 14
 
 export const lookFor = (level: number): Look => (level >= 9 ? 'peacock' : level >= 6 ? 'young' : level >= 3 ? 'chick' : 'egg')
@@ -104,8 +106,27 @@ export const PET_COLORS = [
   { id: 'gold', name: 'Gold', body: '#E8A321', accent: '#2CBFC4' },
   { id: 'snow', name: 'Snow', body: '#D3DDE8', accent: '#74C4F2' },
   { id: 'storm', name: 'Storm', body: '#66738C', accent: '#FFD12E' },
+  // Found, not free: a boss's color comes with its first win (utils/bosses.ts), raid colors from raids.
+  { id: 'clay', name: 'Clay', body: '#B8613A', accent: '#F2D3A0', from: 'boss:golem' },
+  { id: 'moss', name: 'Moss', body: '#4F7A2E', accent: '#E3B341', from: 'boss:ogre' },
+  { id: 'abyss', name: 'Abyss', body: '#163B6E', accent: '#5CF2D6', from: 'boss:leech' },
+  { id: 'onyx', name: 'Onyx', body: '#2A2533', accent: '#E04B5A', from: 'boss:colossus' },
+  { id: 'aurora', name: 'Aurora', body: '#2BB3A0', accent: '#C78BFF', from: 'loot:aurora' },
+  { id: 'sunset', name: 'Sunset', body: '#F0703C', accent: '#FFD36B', from: 'loot:sunset' },
 ] as const
 export type PetColor = (typeof PET_COLORS)[number]['id']
+
+/** Free colors, or a found one whose boss win or loot is in `earned`. */
+export const ownsColor = (id: string, earned: Record<string, string>) => {
+  const c = PET_COLORS.find((x) => x.id === id)
+  return !!c && (!('from' in c) || c.from in earned)
+}
+/** How to find a color that isn't owned yet, for its lock label. */
+export const colorLock = (id: string): string | null => {
+  const c = PET_COLORS.find((x) => x.id === id)
+  if (!c || !('from' in c)) return null
+  return c.from.startsWith('boss:') ? 'Beat a boss' : 'Win a raid'
+}
 
 export const colorOf = (wearing: string[]): PetColor => PET_COLORS.find((c) => wearing.includes(`color:${c.id}`))?.id ?? 'blue'
 /** The `wearing` list to save for these clothes in this color. */
@@ -356,6 +377,12 @@ export interface PetState {
   drawn: string[]
   /** Ids of the monsters beaten so far (utils/battle.ts). */
   beaten: string[]
+  /** Bosses beaten (utils/bosses.ts). */
+  bosses: string[]
+  /** Pet colors that can be picked: the free ones and the ones found. */
+  colors: string[]
+  /** Loot found (utils/loot.ts), by id. */
+  loot: string[]
   /** The day's first battle win already counted. */
   wonToday: boolean
   /** Today's quest chest is open. */
@@ -379,6 +406,8 @@ export function evaluate(pet: PetRow, facts: PetFacts, today: string): PetState 
   // Battles: a monster beaten for the first time, and the first win of each logged day.
   const beaten = Object.keys(pet.earned).filter((k) => k.startsWith('beat:')).map((k) => k.slice(5))
   xp += beaten.length * XP_PER_MONSTER
+  const bosses = Object.keys(pet.earned).filter((k) => k.startsWith('boss:')).map((k) => k.slice(5))
+  xp += bosses.length * XP_PER_BOSS
   for (const k of Object.keys(pet.earned)) {
     const [, what, day] = /^(win|quest):(\d{4}-\d\d-\d\d)$/.exec(k) ?? []
     // Won first and logged later the same day still counts, because this looks again every time.
@@ -401,7 +430,8 @@ export function evaluate(pet: PetRow, facts: PetFacts, today: string): PetState 
   const hi = isMax ? lo : LEVELS[level]
   // Only pieces still owned (a removed piece id from an older version is dropped).
   const wearing = pet.wearing.filter((id) => CLOTHES.some((c) => c.id === id && owns(c, level, earned)))
-  const color = colorOf(pet.wearing)
+  const worn = colorOf(pet.wearing)
+  const color = ownsColor(worn, pet.earned) ? worn : 'blue'
   return {
     name: pet.name.trim(),
     xp,
@@ -422,6 +452,9 @@ export function evaluate(pet: PetRow, facts: PetFacts, today: string): PetState 
     color,
     drawn: outfit(wearing, color),
     beaten,
+    bosses,
+    colors: PET_COLORS.filter((c) => ownsColor(c.id, pet.earned)).map((c) => c.id),
+    loot: Object.keys(pet.earned).filter((k) => k.startsWith('loot:')).map((k) => k.slice(5)),
     wonToday: `win:${today}` in pet.earned,
     chestToday: `quest:${today}` in pet.earned,
     trophyCount,
