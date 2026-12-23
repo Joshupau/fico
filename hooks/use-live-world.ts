@@ -32,7 +32,8 @@ interface Walker {
 
 export type LiveStatus = 'off' | 'connecting' | 'on' | 'lost'
 
-export function useLiveWorld({ on, spot, stepMs }: { on: boolean; spot: Spot; stepMs: number }) {
+/** `handedOff`: another device of this account took the Map, so this one goes quiet without taking it off the Map. */
+export function useLiveWorld({ on, spot, stepMs, handedOff = false }: { on: boolean; spot: Spot; stepMs: number; handedOff?: boolean }) {
   const [status, setStatus] = useState<LiveStatus>('off')
   const [others, setOthers] = useState<Other[]>([])
   const [parties, setParties] = useState<Look['parties']>([])
@@ -43,6 +44,8 @@ export function useLiveWorld({ on, spot, stepMs }: { on: boolean; spot: Spot; st
   here.current = spot
   const company = useRef(false)
   const land = spot.land
+  const passed = useRef(handedOff)
+  passed.current = handedOff
 
   // Only while the app is on screen: a phone in a pocket is not on the Map.
   const [awake, setAwake] = useState(true)
@@ -52,7 +55,7 @@ export function useLiveWorld({ on, spot, stepMs }: { on: boolean; spot: Spot; st
     document.addEventListener('visibilitychange', see)
     return () => document.removeEventListener('visibilitychange', see)
   }, [])
-  const live = on && awake
+  const live = on && awake && !handedOff
 
   useEffect(() => {
     if (!live) return
@@ -160,7 +163,8 @@ export function useLiveWorld({ on, spot, stepMs }: { on: boolean; spot: Spot; st
   // Off the Map altogether (not just into the next land): gone for the others at once.
   useEffect(() => {
     if (!live) return
-    return () => void leaveWorld().catch(() => undefined)
+    // Handed to another device: that one is on the Map now under the same account, so don't take it off.
+    return () => void (passed.current || leaveWorld().catch(() => undefined))
   }, [live])
 
   // Where I am, at most once every SEND_MS, and only when someone is there to see it.

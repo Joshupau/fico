@@ -18,6 +18,7 @@ import { TextBox } from '@/components/pet/text-box'
 import { CampSprite, GroundLayer, HouseSprite, SignSprite, isHouse } from '@/components/pet/world-art'
 import { usePetGame } from '@/hooks/use-pet-game'
 import { useLiveWorld, type Other } from '@/hooks/use-live-world'
+import { useOneMapDevice } from '@/hooks/use-one-map-device'
 import { useWorldFacts } from '@/hooks/use-world-facts'
 import { Gate } from '@/ionic-pages/PetPage'
 import { playSound, requestTune } from '@/lib/sound'
@@ -57,6 +58,10 @@ function World({ state }: { state: PetState }) {
   const history = useHistory()
   const here = useLocation().pathname === '/pet/world'
   const facts = useWorldFacts()
+  // Another device of this account opened the Map: this one steps off until it takes it back.
+  const { taken, claim } = useOneMapDevice(here)
+  const takenRef = useRef(taken)
+  takenRef.current = taken
   const saved = useWorldStore((s) => s.spot)
   const setSaved = useWorldStore((s) => s.setSpot)
   const [spot, setSpot] = useState<Spot>(() => validSpot(saved, state.level))
@@ -70,7 +75,7 @@ function World({ state }: { state: PetState }) {
   const setOnline = useWorldStore((s) => s.setOnline)
   const [asking, setAsking] = useState(online === null)
   const [saying, setSaying] = useState(false)
-  const live = useLiveWorld({ on: here && online === true, spot, stepMs: STEP_MS })
+  const live = useLiveWorld({ on: here && online === true, spot, stepMs: STEP_MS, handedOff: taken })
   const savedHand = useBattleHand((s) => s.hand)
   const [joining, setJoining] = useState(false)
 
@@ -114,6 +119,7 @@ function World({ state }: { state: PetState }) {
   }, [history])
   const press = useCallback(
     (dir: Dir) => {
+      if (takenRef.current) return
       held.current = dir
       route.current = []
       if (!timer.current) go(dir)
@@ -124,6 +130,7 @@ function World({ state }: { state: PetState }) {
     if (!dir || held.current === dir) held.current = null
   }, [])
   const walkTo = (x: number, y: number) => {
+    if (taken) return
     const path = pathTo(at.current, x, y)
     if (!path) return playSound('bump')
     held.current = null
@@ -132,6 +139,11 @@ function World({ state }: { state: PetState }) {
   }
 
   useEffect(() => setSaved(spot), [spot, setSaved])
+  useEffect(() => {
+    if (!taken) return
+    held.current = null
+    route.current = []
+  }, [taken])
   // Ionic keeps this page mounted under the one that opens: stop walking and stop the tune then.
   useEffect(() => {
     if (!here) return
@@ -157,7 +169,7 @@ function World({ state }: { state: PetState }) {
   const thing = facing(spot)
   const says = thing ? talk(thing, facts, state.beaten, state.earned, state.bosses) : null
   const act = () => {
-    if (!says?.action) return
+    if (!says?.action || taken) return
     playSound('open')
     history.push(says.action.href ?? (says.action.boss ? `/pet/battle?boss=${says.action.boss}` : `/pet/battle?fight=${says.action.fight}`))
   }
@@ -316,6 +328,23 @@ function World({ state }: { state: PetState }) {
           >
             Walk alone
           </button>
+        </section>
+      )}
+
+      {taken && (
+        <section role="alertdialog" aria-labelledby="map-taken-h" className="absolute inset-0 z-20 grid place-items-center bg-background/90 p-4">
+          <div className="game-window w-full max-w-sm p-5 text-center">
+            <h2 id="map-taken-h" className="font-heading text-xl leading-tight text-foreground">
+              Map open on another device
+            </h2>
+            <p className="mt-2 text-sm text-muted-foreground">{name} can only walk in one place at a time, so this screen stepped off the map.</p>
+            <button type="button" autoFocus onClick={claim} className="mt-4 h-12 w-full bg-primary text-base font-semibold text-primary-foreground">
+              Play here instead
+            </button>
+            <button type="button" onClick={leave} className="mt-2 h-11 w-full text-sm font-semibold text-muted-foreground hover:text-foreground">
+              Leave the map
+            </button>
+          </div>
         </section>
       )}
 
