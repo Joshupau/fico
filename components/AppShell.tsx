@@ -120,7 +120,9 @@ function AppShellInner() {
   const location = useLocation();
   const hideNav = ['/', '/signin', '/signup', '/onboarding', '/auth/callback', '/privacy'].includes(location.pathname);
   // The chat page is full screen, like other AI chat apps: no bottom nav and no Fico button.
-  const fullScreen = hideNav || location.pathname === '/chat' || location.pathname === '/pet/chat';
+  // A plan's group chat (/together?plan=…&chat=1) is full screen too.
+  const planChat = location.pathname === '/together' && new URLSearchParams(location.search).get('chat') === '1';
+  const fullScreen = hideNav || location.pathname === '/chat' || location.pathname === '/pet/chat' || planChat;
   const isAuthenticated = useIsAuthenticated();
   const isAuthLoading = useAuthLoading();
   const userId = useUser()?._id;
