@@ -210,13 +210,13 @@ export default function DashboardPage() {
       buildHomeScene({
         safe: safeResult,
         name: petState?.name || 'Fico',
-        loggedToday: petFacts.loggedDays.includes(format(new Date(), 'yyyy-MM-dd')),
+        loggedToday: petFacts.activeDays.includes(format(new Date(), 'yyyy-MM-dd')),
         hour: new Date().getHours(),
         money,
       }),
     // money changes with the currency and the hide-amounts toggle
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [safeResult, petState?.name, petFacts.loggedDays, currency, showAmounts]
+    [safeResult, petState?.name, petFacts.activeDays, currency, showAmounts]
   )
 
   const { items: unsorted } = useUncategorized()
