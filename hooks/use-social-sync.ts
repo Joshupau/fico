@@ -11,16 +11,17 @@ import toast from 'react-hot-toast'
 import { FRIENDS_KEY, PET_CARD_FIELDS, addFriend, redeemReferral, saveMyCard, type PetCard } from '@/queries/user/friends/friends'
 import { PET_FACTS_KEY } from '@/queries/user/pet/pet'
 import { clearReferral, pendingReferral } from '@/utils/referral'
+import { useBattleHand } from '@/store/battle-store'
+import { validHand } from '@/utils/battle'
 import type { PetState } from '@/utils/pet'
 
 const CARD_KEY = 'fico.petCard'
 let redeeming = false
 let savingCard = false
 
-/** The pet as friends should see it. `drawn` (clothes plus colour) when the game has it, else the clothes. */
-export function cardFor(state: PetState): PetCard {
-  const drawn = (state as PetState & { drawn?: string[] }).drawn
-  return { petName: state.name, look: state.look, wearing: drawn ?? state.wearing, level: state.level, streak: state.streak, best: state.best }
+/** The pet as friends see it and fight it: clothes plus colour, level, streak and the battle hand. */
+export function cardFor(state: PetState, savedHand: string[] = []): PetCard {
+  return { petName: state.name, look: state.look, wearing: state.drawn, level: state.level, streak: state.streak, best: state.best, hand: validHand(savedHand, state) }
 }
 
 export function useSocialSync(state: PetState | null) {
@@ -53,7 +54,8 @@ export function useSocialSync(state: PetState | null) {
   }, [queryClient])
 
   // The pet card: saved only when something friends see has changed.
-  const card = state ? cardFor(state) : null
+  const savedHand = useBattleHand((s) => s.hand)
+  const card = state ? cardFor(state, savedHand) : null
   // Also saved once a day, so another account on this device, or a card lost on the server, catches up.
   const signature = card ? `${new Date().toDateString()}|${JSON.stringify(PET_CARD_FIELDS.map((k) => card[k]))}` : null
   useEffect(() => {

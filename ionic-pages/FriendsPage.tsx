@@ -4,19 +4,28 @@
 // friends' pets ranked by level. Friends only ever see a pet card (pet name, shape, outfit, level and
 // streak), never money. Data: queries/user/friends/friends.ts (migration 0080).
 
-import { Fragment, useState, type FormEvent, type ReactNode } from 'react'
+import { Fragment, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { format } from 'date-fns'
 import { IonContent, IonPage } from '@ionic/react'
 import toast from 'react-hot-toast'
-import { Copy, Share2, UserPlus } from 'lucide-react'
+import { Copy, Share2, Swords, UserPlus } from 'lucide-react'
 import { EmptyState } from '@/components/peacock-mascot'
 import { PixelPet } from '@/components/pet/pixel-pet'
 import { FlameSprite } from '@/components/pet/pixel-sprites'
+import { BattleView } from '@/components/pet/battle-view'
+import { KindTag } from '@/components/pet/battle-card'
 import { ConfirmSheet } from '@/components/ui/confirm-sheet'
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { usePetGame } from '@/hooks/use-pet-game'
 import { cardFor, useSocialSync } from '@/hooks/use-social-sync'
-import { useAddFriend, useFriends, useRemoveFriend, useRespond, useSocialMe, type AddResult, type Friend } from '@/queries/user/friends/friends'
-import { CLOTHES, LOOK_NAME } from '@/utils/pet'
+import { FRIENDS_KEY, recordDuel, useAddFriend, useFriends, useRemoveFriend, useRespond, useSocialMe, type AddResult, type Friend } from '@/queries/user/friends/friends'
+import { PET_KEY, savePet } from '@/queries/user/pet/pet'
+import { useBattleHand } from '@/store/battle-store'
+import { cardById, validHand } from '@/utils/battle'
+import { rivalFoe, rivalHand } from '@/utils/pvp'
+import { CLOTHES, LOOK_NAME, XP_PER_WIN_DAY, type PetRow, type PetState } from '@/utils/pet'
 import { cleanCode, inviteLink, isCode, showCode } from '@/utils/referral'
 import { cn } from '@/lib/utils'
 
@@ -34,13 +43,13 @@ const ADD_MESSAGE: Record<AddResult, string> = {
   self: 'That\u2019s your own code.',
 }
 
-function Shell({ children }: { children: ReactNode }) {
+function Shell({ children, title = 'Friends' }: { children: ReactNode; title?: string }) {
   return (
     <IonPage>
       <IonContent className="bg-background text-foreground">
         <main className="mx-auto max-w-3xl px-4 pb-10 pt-5 sm:px-6">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">Your pet</p>
-          <h1 className="mt-1 font-heading text-2xl font-semibold leading-tight text-foreground sm:text-3xl">Friends</h1>
+          <h1 className="mt-1 font-heading text-2xl font-semibold leading-tight text-foreground sm:text-3xl">{title}</h1>
           <div className="mt-5 space-y-6">{children}</div>
         </main>
       </IonContent>
@@ -217,45 +226,48 @@ function Requests({ friends }: { friends: Friend[] }) {
   )
 }
 
-function FriendRow({ f, rank, onRemove }: { f: Friend; rank: number; onRemove: () => void }) {
+function FriendRow({ f, rank, onOpen }: { f: Friend; rank: number; onOpen: () => void }) {
   const name = f.petName || 'Fico'
   return (
-    <li className="flex items-center gap-3 p-3 sm:p-4">
-      <span className="w-5 shrink-0 text-center font-heading text-sm font-bold text-muted-foreground tabular-nums">{rank}</span>
-      <PixelPet piece={f.look} wear={f.wearing} spin={false} label={`${name}, a ${LOOK_NAME[f.look].toLowerCase()}`} className="h-16 w-14 shrink-0" />
-      <div className="min-w-0 flex-1">
-        <p className="flex items-baseline gap-2">
-          <span className="truncate font-heading text-base font-bold text-foreground">{name}</span>
-          <span className="shrink-0 text-xs font-semibold text-muted-foreground">Lv {f.level}</span>
-        </p>
-        <p className="truncate text-sm text-muted-foreground">@{f.username}</p>
-      </div>
-      <Streak days={f.streak} />
+    <li>
       <button
         type="button"
-        onClick={onRemove}
-        aria-label={`Remove @${f.username}`}
-        className="hit ml-1 shrink-0 rounded-xl px-2 py-1 text-xs font-semibold text-muted-foreground hover:text-destructive"
+        onClick={onOpen}
+        aria-label={`${name}, @${f.username}, level ${f.level}, ${f.streak}-day streak. Open to battle.`}
+        className="flex w-full items-center gap-3 p-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary sm:p-4"
       >
-        Remove
+        <span className="w-5 shrink-0 text-center font-heading text-sm font-bold text-muted-foreground tabular-nums">{rank}</span>
+        <PixelPet piece={f.look} wear={f.wearing} spin={false} className="h-16 w-14 shrink-0" />
+        <span className="min-w-0 flex-1">
+          <span className="flex items-baseline gap-2">
+            <span className="truncate font-heading text-base font-bold text-foreground">{name}</span>
+            <span className="shrink-0 text-xs font-semibold text-muted-foreground">Lv {f.level}</span>
+          </span>
+          <span className="block truncate text-sm text-muted-foreground">@{f.username}</span>
+        </span>
+        <Streak days={f.streak} />
+        <span className="ml-0.5 inline-flex h-9 shrink-0 items-center gap-1 border-2 border-(--ink) bg-gold/20 px-2 text-xs font-bold text-foreground">
+          <Swords className="h-3.5 w-3.5" aria-hidden="true" />
+          Battle
+        </span>
       </button>
     </li>
   )
 }
 
-function FriendList({ friends, me }: { friends: Friend[]; me: { level: number; streak: number; row: (rank: number) => ReactNode } | null }) {
-  const [removing, setRemoving] = useState<Friend | null>(null)
-  const { mutate, isPending } = useRemoveFriend()
+function FriendList({ friends, me, onOpen }: { friends: Friend[]; me: { level: number; streak: number; row: (rank: number) => ReactNode } | null; onOpen: (f: Friend) => void }) {
+  const { mutate } = useRemoveFriend()
   const accepted = friends.filter((f) => f.kind === 'friend').sort((a, b) => b.level - a.level || b.streak - a.streak)
   const outgoing = friends.filter((f) => f.kind === 'outgoing')
   return (
     <div>
       <SectionTitle title="Your friends" aside={accepted.length ? `${accepted.length} · by level` : undefined} />
+      <p className="mt-0.5 px-1 text-sm text-muted-foreground">Battle a friend&rsquo;s pet any time. It fights with their level and cards, even when they&rsquo;re away.</p>
       <ul className={cn(card, 'mt-3 divide-y divide-border')}>
         {/* You stand in the ranking too, so you can see where you are. */}
         {[...accepted.map((f) => ({ f, level: f.level, streak: f.streak })), ...(me ? [{ f: null, level: me.level, streak: me.streak }] : [])]
           .sort((a, b) => b.level - a.level || b.streak - a.streak || (a.f ? 1 : -1))
-          .map((x, i) => (x.f ? <FriendRow key={x.f.id} f={x.f} rank={i + 1} onRemove={() => setRemoving(x.f)} /> : <Fragment key="me">{me!.row(i + 1)}</Fragment>))}
+          .map((x, i) => (x.f ? <FriendRow key={x.f.id} f={x.f} rank={i + 1} onOpen={() => onOpen(x.f!)} /> : <Fragment key="me">{me!.row(i + 1)}</Fragment>))}
         {!accepted.length && <li className="p-4 text-sm text-muted-foreground">No friends yet. Share your code, and their pets will line up here next to yours.</li>}
         {outgoing.map((f) => (
           <li key={f.id} className="flex items-center gap-3 p-4 text-sm">
@@ -268,25 +280,140 @@ function FriendList({ friends, me }: { friends: Friend[]; me: { level: number; s
           </li>
         ))}
       </ul>
+    </div>
+  )
+}
+
+/** A friend up close: their pet, the score between you, their cards, and Battle. Remove is here too. */
+function FriendSheet({ f, onClose, onBattle }: { f: Friend | null; onClose: () => void; onBattle: (f: Friend) => void }) {
+  const [removing, setRemoving] = useState(false)
+  const { mutate, isPending } = useRemoveFriend()
+  const shown = useRef<Friend | null>(null)
+  if (f) shown.current = f
+  const x = f ?? shown.current
+  const foe = x ? rivalFoe({ id: x.id, petName: x.petName, level: x.level, hand: x.hand }) : null
+  return (
+    <>
+      <Sheet open={!!f && !removing} onOpenChange={(open) => !open && onClose()}>
+        <SheetContent className="sm:max-w-md">
+          {x && foe && (
+            <>
+              <SheetHeader>
+                <SheetTitle>{foe.name}</SheetTitle>
+                <SheetDescription>
+                  @{x.username} · level {x.level} · {x.streak}-day streak
+                </SheetDescription>
+              </SheetHeader>
+              <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-6 pb-6">
+                <PixelPet piece={x.look} wear={x.wearing} turnable label={`${foe.name}, a ${LOOK_NAME[x.look].toLowerCase()}`} className="h-44 w-full" />
+                <p className="text-center font-heading text-lg text-foreground" aria-label={`Score: you ${x.myWins}, ${foe.name} ${x.theirWins}`}>
+                  You {x.myWins} <span className="text-muted-foreground">–</span> {x.theirWins} {foe.name}
+                </p>
+                <div>
+                  <p className="text-sm font-semibold text-foreground">{foe.name}&rsquo;s cards</p>
+                  <ul className="mt-1.5 flex flex-wrap gap-1.5 text-sm text-foreground">
+                    {rivalHand(x.hand).map((id) => (
+                      <li key={id} className="border border-border bg-secondary px-2 py-0.5">
+                        {cardById(id)!.name}
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-foreground">
+                    Weak spot <KindTag kind={foe.weak} /> <span className="ml-1">Resists</span> <KindTag kind={foe.tough} />
+                  </p>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {foe.hp} HP, hits {foe.hit[0]} to {foe.hit[1]}.
+                  </p>
+                </div>
+                <button type="button" onClick={() => onBattle(x)} className="h-12 w-full bg-primary text-base font-semibold text-primary-foreground">
+                  <Swords className="mr-2 inline h-4 w-4" aria-hidden="true" />
+                  Battle {foe.name}
+                </button>
+                <button type="button" onClick={() => setRemoving(true)} className="h-10 text-sm font-semibold text-muted-foreground hover:text-destructive">
+                  Remove @{x.username}
+                </button>
+              </div>
+            </>
+          )}
+        </SheetContent>
+      </Sheet>
       <ConfirmSheet
-        open={!!removing}
-        onOpenChange={(open) => !open && setRemoving(null)}
+        open={removing}
+        onOpenChange={(open) => !open && setRemoving(false)}
         variant="destructive"
-        title={`Remove @${removing?.username ?? ''}?`}
-        description="You'll stop seeing each other's pets. You can add each other again with your codes."
+        title={`Remove @${x?.username ?? ''}?`}
+        description="You'll stop seeing each other's pets and can't battle any more. You can add each other again with your codes."
         confirmLabel="Remove"
         isConfirming={isPending}
         confirmingLabel="Removing…"
-        onConfirm={() => removing && mutate(removing.id, { onSuccess: () => setRemoving(null) })}
+        onConfirm={() =>
+          x &&
+          mutate(x.id, {
+            onSuccess: () => {
+              setRemoving(false)
+              onClose()
+            },
+          })
+        }
       />
+    </>
+  )
+}
+
+const today = () => format(new Date(), 'yyyy-MM-dd')
+
+/** A battle with a friend's pet. A win counts as the day's battle win (+XP once a day); either way the score is kept. */
+function Duel({ f, state, loggedToday, onLeave }: { f: Friend; state: PetState; loggedToday: boolean; onLeave: () => void }) {
+  const queryClient = useQueryClient()
+  const saved = useBattleHand((s) => s.hand)
+  const [hand] = useState(() => validHand(saved, state))
+  const [foe] = useState(() => rivalFoe({ id: f.id, petName: f.petName, level: f.level, hand: f.hand }))
+  const [prizeXp] = useState(() => (state.wonToday ? 0 : XP_PER_WIN_DAY))
+  const [fight, setFight] = useState(1)
+  const name = state.name || 'Fico'
+  const keep = (won: boolean) =>
+    recordDuel(f.id, won)
+      .then(() => queryClient.invalidateQueries({ queryKey: FRIENDS_KEY }))
+      .catch((e) => console.warn('[friends] could not save the battle', e?.message ?? e))
+  const onWin = () => {
+    keep(true)
+    const pet = queryClient.getQueryData<PetRow | null>(PET_KEY)
+    const key = `win:${today()}`
+    if (pet && !(key in pet.earned)) savePet(queryClient, { earned: { ...pet.earned, [key]: today() } }).catch(() => toast.error('Could not save the win. Check your connection.'))
+  }
+  return (
+    <div>
+      <BattleView
+        key={fight}
+        monster={foe}
+        hand={hand}
+        state={state}
+        loggedToday={loggedToday}
+        onWin={onWin}
+        onLose={() => keep(false)}
+        onAgain={() => setFight((n) => n + 1)}
+        onLeave={onLeave}
+        rival={{
+          art: <PixelPet piece={f.look} wear={f.wearing} spin={false} facing={0.95} label={foe.name} className="h-full w-24" />,
+          prizeXp,
+          intro: `@${f.username}\u2019s ${foe.name} wants to battle! What will ${name} do?`,
+          lost: `${foe.name} wins this time. Its weak spot is ${foe.weak === 'save' ? 'Save' : foe.weak === 'plan' ? 'Plan' : 'Calm'} cards.`,
+        }}
+      />
+      <p className="mt-3 px-1 text-center text-xs text-muted-foreground">Your cards: {hand.map((id) => cardById(id)!.name).join(', ')}. Change them on the Battle page.</p>
     </div>
   )
 }
 
 export default function FriendsPage() {
-  const { state } = usePetGame({ drive: true })
+  const game = usePetGame({ drive: true })
+  const { state } = game
   useSocialSync(state)
+  const savedHand = useBattleHand((s) => s.hand)
   const { data: friends, isLoading } = useFriends()
+  const [open, setOpen] = useState<Friend | null>(null)
+  const [duel, setDuel] = useState<Friend | null>(null)
+
   // Your own pet in the list, so you can see where you stand.
   const me = state
     ? {
@@ -295,7 +422,7 @@ export default function FriendsPage() {
         row: (rank: number) => (
           <li className="flex items-center gap-3 bg-primary/5 p-3 sm:p-4">
             <span className="w-5 shrink-0 text-center font-heading text-sm font-bold text-primary tabular-nums">{rank}</span>
-            <PixelPet piece={state.look} wear={cardFor(state).wearing} spin={false} label={`${state.name || 'Your pet'}, you`} className="h-16 w-14 shrink-0" />
+            <PixelPet piece={state.look} wear={cardFor(state, savedHand).wearing} spin={false} label={`${state.name || 'Your pet'}, you`} className="h-16 w-14 shrink-0" />
             <div className="min-w-0 flex-1">
               <p className="flex items-baseline gap-2">
                 <span className="truncate font-heading text-base font-bold text-foreground">{state.name || 'Fico'}</span>
@@ -304,11 +431,19 @@ export default function FriendsPage() {
               <p className="text-sm text-muted-foreground">You</p>
             </div>
             <Streak days={state.streak} />
-            <span className="ml-1 w-[52px] shrink-0" />
+            <span className="ml-0.5 w-[66px] shrink-0" />
           </li>
         ),
       }
     : null
+  // The battle takes the page's place, inside the same page, so the router keeps it.
+  if (duel && state) {
+    return (
+      <Shell title="Friend battle">
+        <Duel f={duel} state={state} loggedToday={game.facts.loggedDays.includes(today())} onLeave={() => setDuel(null)} />
+      </Shell>
+    )
+  }
   return (
     <Shell>
       <InviteCard />
@@ -318,10 +453,18 @@ export default function FriendsPage() {
       ) : friends ? (
         <>
           <Requests friends={friends} />
-          <FriendList friends={friends} me={me} />
+          <FriendList friends={friends} me={me} onOpen={setOpen} />
         </>
       ) : null}
-      <p className="px-1 text-sm text-muted-foreground">Friends see only your pet: its name, look, level and streak. Never your money.</p>
+      <p className="px-1 text-sm text-muted-foreground">Friends see only your pet: its name, look, level, streak and battle cards. Never your money.</p>
+      <FriendSheet
+        f={open}
+        onClose={() => setOpen(null)}
+        onBattle={(f) => {
+          setOpen(null)
+          setDuel(f)
+        }}
+      />
     </Shell>
   )
 }
