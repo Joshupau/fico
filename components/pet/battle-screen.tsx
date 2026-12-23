@@ -7,8 +7,10 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation } from 'react-router-dom'
+import { cn } from '@/lib/utils'
 
-export function BattleScreen({ children, label = 'Battle' }: { children: ReactNode; label?: string }) {
+/** `fill` makes the inside exactly one screen tall instead of scrolling, for the Map: its land stretches into the room left. */
+export function BattleScreen({ children, label = 'Battle', fill = false }: { children: ReactNode; label?: string; fill?: boolean }) {
   const { pathname } = useLocation()
   const [home] = useState(pathname)
   const [mounted, setMounted] = useState(false)
@@ -25,8 +27,15 @@ export function BattleScreen({ children, label = 'Battle' }: { children: ReactNo
   }, [shown])
   if (!shown) return null
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label={label} className="fixed inset-0 z-[60] overflow-y-auto overscroll-contain bg-background text-foreground">
-      <div className="mx-auto max-w-3xl px-4 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-[calc(env(safe-area-inset-top)+1rem)] sm:px-6">{children}</div>
+    <div role="dialog" aria-modal="true" aria-label={label} className={cn('fixed inset-0 z-[60] overscroll-contain bg-background text-foreground', fill ? 'overflow-hidden' : 'overflow-y-auto')}>
+      <div
+        className={cn(
+          'mx-auto max-w-3xl px-4 pt-[calc(env(safe-area-inset-top)+1rem)] sm:px-6',
+          fill ? 'flex h-full flex-col pb-[calc(env(safe-area-inset-bottom)+0.75rem)]' : 'pb-[calc(env(safe-area-inset-bottom)+1.5rem)]',
+        )}
+      >
+        {children}
+      </div>
     </div>,
     document.body,
   )

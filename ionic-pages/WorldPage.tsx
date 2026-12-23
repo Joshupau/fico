@@ -6,6 +6,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { IonContent, IonPage } from '@ionic/react'
 import { Link, useHistory, useLocation } from 'react-router-dom'
+import { BattleScreen } from '@/components/pet/battle-screen'
 import { MonsterSprite } from '@/components/pet/monster-sprites'
 import { PlantSprite } from '@/components/pet/page-sprites'
 import { PixelPet, type PixelPiece } from '@/components/pet/pixel-pet'
@@ -34,12 +35,13 @@ const KEYS: Record<string, Dir> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft:
 export default function WorldPage() {
   const game = usePetGame()
   return (
-    // No page heading: the top bar says Map, and the walking buttons must fit on a phone without scrolling.
+    // The Map takes the whole screen, like a battle: no top bar, tabs, plus or chat button. The land
+    // stretches into the room the buttons leave, so they stay under the thumb on any phone.
     <IonPage>
       <IonContent className="bg-background text-foreground">
-        <main className="mx-auto max-w-3xl px-4 pb-10 pt-3 sm:px-6">
+        <BattleScreen label="Map" fill>
           <Gate game={game}>{(state) => <World state={state} />}</Gate>
-        </main>
+        </BattleScreen>
       </IonContent>
     </IonPage>
   )
@@ -54,6 +56,8 @@ function World({ state }: { state: PetState }) {
   const [spot, setSpot] = useState<Spot>(() => validSpot(saved, state.level))
   /** A closed way out, said until the next step. */
   const [notice, setNotice] = useState<string | null>(null)
+  /** Places and lands, as a list over the map. */
+  const [list, setList] = useState(false)
 
   const at = useRef(spot)
   const held = useRef<Dir | null>(null)
@@ -148,13 +152,31 @@ function World({ state }: { state: PetState }) {
     }
   }, [here, press, release])
 
+  useEffect(() => {
+    if (!list) return
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setList(false)
+    window.addEventListener('keydown', esc)
+    return () => window.removeEventListener('keydown', esc)
+  }, [list])
+
   const land = landInfo(spot.land)
   const name = state.name || 'Fico'
+  const leave = () => {
+    playSound('back')
+    if (history.length > 1) history.goBack()
+    else history.replace('/pet')
+  }
   return (
-    <div>
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h1 className="font-heading text-xl leading-tight text-foreground">{land.name}</h1>
-        <SoundButtons />
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      <div className="mb-2 flex shrink-0 items-center gap-2">
+        <button type="button" onClick={leave} className="game-outline h-11 shrink-0 bg-card px-3 text-sm font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+          <span aria-hidden="true">◀{'\uFE0E'} </span>Leave
+        </button>
+        <h1 className="min-w-0 flex-1 truncate font-heading text-xl leading-tight text-foreground">{land.name}</h1>
+        <button type="button" aria-expanded={list} onClick={() => setList(!list)} className={cn('h-11 shrink-0 border-2 border-(--ink) px-3 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary', list ? 'bg-primary text-primary-foreground' : 'bg-card text-foreground')}>
+          Places
+        </button>
+        <SoundButtons className="max-sm:hidden" />
       </div>
 
       <Scene key={spot.land} spot={spot} state={state} facts={facts} onTile={walkTo} />
@@ -164,10 +186,10 @@ function World({ state }: { state: PetState }) {
         key={notice ?? thing?.id ?? 'idle'}
         speaker={notice ? 'Closed' : says?.title}
         pages={[notice ?? says?.line ?? `${name} looks around. Walk up to something.`]}
-        className="mt-3 min-h-[6.75rem]"
+        className="mt-3 min-h-[6.75rem] shrink-0"
       />
 
-      <div className="mt-3 flex items-center justify-between gap-4">
+      <div className="mt-3 flex shrink-0 items-center justify-between gap-4">
         <Pad onPress={press} onRelease={release} />
         <div className="grid min-w-0 flex-1 justify-items-center gap-2">
           <button type="button" onClick={act} disabled={!says?.action} className="h-14 w-full max-w-60 truncate bg-primary px-3 text-base font-semibold text-primary-foreground disabled:opacity-40">
@@ -178,28 +200,33 @@ function World({ state }: { state: PetState }) {
         </div>
       </div>
 
-      <h2 className="mt-8 px-1 font-heading text-lg text-foreground">Places</h2>
-      <ul className="mt-2 grid gap-2 sm:grid-cols-2">
-        {(Object.keys(PLACES) as PlaceId[]).map((id) => (
-          <li key={id}>
-            <Link to={PLACES[id].href} className="flex min-h-14 flex-col justify-center border border-border bg-card px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary rounded-2xl">
-              <span className="text-sm font-semibold text-foreground">
-                {PLACES[id].name} <span className="font-normal text-muted-foreground">· {PLACES[id].page}</span>
-              </span>
-              <span className="text-xs text-muted-foreground">{PLACES[id].line(facts)}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-      <h2 className="mt-6 px-1 font-heading text-lg text-foreground">Lands</h2>
-      <ul className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {LANDS.map((l) => (
-          <li key={l.id} className={cn('border border-border px-3 py-2 text-sm rounded-2xl', isOpen(l.id, state.level) ? 'bg-card text-foreground' : 'bg-secondary text-muted-foreground')}>
-            <span className="block font-semibold">{l.name}</span>
-            <span className="text-xs text-muted-foreground">{l.id === spot.land ? `${name} is here` : isOpen(l.id, state.level) ? 'Open' : `Opens at level ${l.from}`}</span>
-          </li>
-        ))}
-      </ul>
+      {list && (
+        <section aria-label="Places and lands" className="absolute inset-x-0 bottom-0 top-14 z-10 overflow-y-auto overscroll-contain border-2 border-(--ink) bg-background p-3">
+          <SoundButtons className="mb-3 sm:hidden" />
+          <h2 className="px-1 font-heading text-lg text-foreground">Places</h2>
+          <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+            {(Object.keys(PLACES) as PlaceId[]).map((id) => (
+              <li key={id}>
+                <Link to={PLACES[id].href} className="flex min-h-14 flex-col justify-center border border-border bg-card px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary rounded-2xl">
+                  <span className="text-sm font-semibold text-foreground">
+                    {PLACES[id].name} <span className="font-normal text-muted-foreground">· {PLACES[id].page}</span>
+                  </span>
+                  <span className="text-xs text-muted-foreground">{PLACES[id].line(facts)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <h2 className="mt-6 px-1 font-heading text-lg text-foreground">Lands</h2>
+          <ul className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {LANDS.map((l) => (
+              <li key={l.id} className={cn('border border-border px-3 py-2 text-sm rounded-2xl', isOpen(l.id, state.level) ? 'bg-card text-foreground' : 'bg-secondary text-muted-foreground')}>
+                <span className="block font-semibold">{l.name}</span>
+                <span className="text-xs text-muted-foreground">{l.id === spot.land ? `${name} is here` : isOpen(l.id, state.level) ? 'Open' : `Opens at level ${l.from}`}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   )
 }
@@ -226,12 +253,12 @@ function Scene({ spot, state, facts, onTile }: { spot: Spot; state: PetState; fa
     <div
       ref={view}
       role="img"
-      aria-label={`${landInfo(spot.land).name}. ${state.name || 'Fico'} is walking here. All the houses are listed under Places.`}
+      aria-label={`${landInfo(spot.land).name}. ${state.name || 'Fico'} is walking here. All the houses are listed under the Places button.`}
       onClick={(e) => {
         const r = e.currentTarget.getBoundingClientRect()
         onTile(Math.floor((e.clientX - r.left - e.currentTarget.clientLeft - cx) / TILE), Math.floor((e.clientY - r.top - e.currentTarget.clientTop - cy) / TILE))
       }}
-      className="relative h-[calc(var(--app-h,100dvh)-28rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] max-h-[32rem] min-h-52 cursor-pointer touch-manipulation overflow-hidden border-2 border-(--ink) bg-[#1B2A41]"
+      className="relative min-h-40 flex-1 cursor-pointer touch-manipulation overflow-hidden border-2 border-(--ink) bg-[#1B2A41]"
     >
       {size && (
         <div className={slide} style={{ position: 'absolute', width: W, height: H, transform: `translate(${Math.round(cx)}px, ${Math.round(cy)}px)`, transitionDuration: `${STEP_MS}ms` }}>
