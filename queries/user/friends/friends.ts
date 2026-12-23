@@ -2,6 +2,7 @@
 // people's accounts, so these calls skip the on-device database and go straight to Supabase. Friends
 // only ever get someone's pet card (pet name, shape, outfit, level, streak), never any money.
 
+import { useEffect } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabaseServer } from '@/utils/supabase-client'
 import { cleanCode } from '@/utils/referral'
@@ -168,6 +169,49 @@ async function loadFriends(): Promise<Friend[] | null> {
     return null
   }
   return (data ?? []).map(toFriend)
+}
+
+// --- live updates --------------------------------------------------------------------------------
+
+export type FriendEvent = { kind: 'request' | 'accepted'; friend: Friend }
+
+/**
+ * Keeps the friends list live over Supabase Realtime (migration 0093): a request, an accept, a
+ * decline, a cancel or a removal on the other phone (or on another of my devices) refreshes the list.
+ * RLS sends inserts and updates only to the two people in a friendship; a delete carries only the
+ * row id, so it refreshes only when that id is on my list. Calls back for a new request to me and
+ * for my request being accepted, so the app can show a pop-up.
+ */
+export function useFriendsLive(me: string | null, onEvent?: (e: FriendEvent) => void) {
+  const queryClient = useQueryClient()
+  useEffect(() => {
+    if (!me || demo() || !enabledBackend()) return
+    const refetch = async (id: string, kind?: FriendEvent['kind']) => {
+      await queryClient.invalidateQueries({ queryKey: FRIENDS_KEY })
+      if (!kind || !onEvent) return
+      const friend = (queryClient.getQueryData<Friend[] | null>(FRIENDS_KEY) ?? []).find((f) => f.id === id)
+      if (friend) onEvent({ kind, friend })
+    }
+    const channel = supabaseServer
+      .channel(`friends-${me}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'friendships' }, (payload: any) => {
+        const row = payload.new && Object.keys(payload.new).length ? payload.new : null
+        const id = String(row?.id ?? payload.old?.id ?? '')
+        if (!id) return
+        if (payload.eventType === 'DELETE') {
+          const mine = (queryClient.getQueryData<Friend[] | null>(FRIENDS_KEY) ?? []).some((f) => f.id === id)
+          if (mine) refetch(id)
+          return
+        }
+        if (payload.eventType === 'INSERT' && row?.addressee_id === me && row?.status === 'pending') return void refetch(id, 'request')
+        if (payload.eventType === 'UPDATE' && row?.requester_id === me && row?.status === 'accepted' && payload.old?.status !== 'accepted') return void refetch(id, 'accepted')
+        refetch(id)
+      })
+      .subscribe()
+    return () => {
+      supabaseServer.removeChannel(channel)
+    }
+  }, [me, queryClient, onEvent])
 }
 
 export const useSocialMe = () => useQuery({ queryKey: SOCIAL_ME_KEY, queryFn: loadMe, retry: 1, staleTime: 60_000 })
