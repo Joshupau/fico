@@ -43,6 +43,7 @@ const MANAGE_GROUPS: ManageGroup[] = [
     items: [
       { label: 'Budgets', href: '/budgets', icon: 'sack', description: 'Spending limits', tone: 'bg-primary/10 text-primary' },
       { label: 'Goals', href: '/goals', icon: 'nest', description: 'Save toward a target', tone: 'bg-success/15 text-success' },
+      { label: 'With friends', href: '/together', icon: 'bridge', description: 'Save together, or plan and split a trip', tone: 'bg-accent/15 text-accent' },
       { label: 'Bills', href: '/bills', icon: 'envelope', description: 'What is due and when', tone: 'bg-warning/15 text-warning' },
       { label: 'Planned', href: '/planned', icon: 'calendar', description: 'One-offs you expect', tone: 'bg-accent/15 text-accent' },
       { label: 'Wishlist', href: '/wishlist', icon: 'gift', description: 'Things you want to buy', tone: 'bg-primary/10 text-primary' },
