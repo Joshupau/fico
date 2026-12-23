@@ -47,6 +47,8 @@ export type ForecastBill = {
   dueDate: string
   isRecurring: boolean
   recurringFrequency?: 'daily' | 'weekly' | 'biweekly' | 'monthly' | 'yearly'
+  /** Repeats every this many days; counts only while recurringFrequency is 'daily'. */
+  recurringIntervalDays?: number | null
   walletId?: string | null
   paymentStatus: string
 }
@@ -95,10 +97,10 @@ export function balancesAt(wallets: LedgerWallet[], txnsAfter: LedgerTxn[], asOf
 }
 
 /** The n-th occurrence after `date`, counted from the original date so month ends do not drift. */
-export const occurrence = (date: Date, frequency: ForecastBill['recurringFrequency'], n: number): Date => {
-  switch (frequency) {
+export const occurrence = (date: Date, bill: Pick<ForecastBill, 'recurringFrequency' | 'recurringIntervalDays'>, n: number): Date => {
+  switch (bill.recurringFrequency) {
     case 'daily':
-      return addDays(date, n)
+      return addDays(date, n * (bill.recurringIntervalDays || 1))
     case 'weekly':
       return addWeeks(date, n)
     case 'biweekly':
@@ -212,12 +214,12 @@ export function buildForecast(input: {
 
     if (bill.isRecurring && bill.recurringFrequency) {
       let n = 1
-      let next = occurrence(due, bill.recurringFrequency, n)
+      let next = occurrence(due, bill, n)
       // Skip occurrences that already passed; they are not coming back.
-      while (next < today) next = occurrence(due, bill.recurringFrequency, ++n)
+      while (next < today) next = occurrence(due, bill, ++n)
       while (next <= end) {
         events.push({ date: next, name: bill.name, amount: sign * Number(bill.amount), kind: isIncome ? 'income' : 'bill' })
-        next = occurrence(due, bill.recurringFrequency, ++n)
+        next = occurrence(due, bill, ++n)
       }
     }
   }

@@ -1,27 +1,26 @@
 'use client'
 
-// Card battles: pick a monster, choose four cards, fight. Rules in utils/battle.ts.
+// Card battles: pick a monster, set up the deck (components/pet/deck.tsx), fight. Rules in utils/battle.ts.
 
 import { useEffect, useRef, useState } from 'react'
 import { useHistory, useLocation } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
-import toast from 'react-hot-toast'
-import { BookCard, KindTag } from '@/components/pet/battle-card'
+import { KindTag } from '@/components/pet/battle-card'
 import { BattleView } from '@/components/pet/battle-view'
+import { Deck } from '@/components/pet/deck'
 import { FieldArt } from '@/components/pet/home-field'
 import { MonsterSprite } from '@/components/pet/monster-sprites'
 import { usePetGame } from '@/hooks/use-pet-game'
 import { SoundButtons } from '@/components/pet/sound-buttons'
 import { requestTune } from '@/lib/sound'
 import { Gate, Shell } from '@/ionic-pages/PetPage'
-import { PET_KEY, savePet } from '@/queries/user/pet/pet'
+import { saveFightWin } from '@/queries/user/pet/fight-win'
 import { useBattleHand } from '@/store/battle-store'
-import { CARDS, FED_BONUS, HAND_SIZE, MONSTERS, monsterById, monsterState, ownsCard, petMaxHp, validHand, winRewards } from '@/utils/battle'
-import { BOSSES, bossById, bossRewards, bossState } from '@/utils/bosses'
-import { dropLine, rollDrop } from '@/utils/loot'
-import { PET_COLORS, XP_PER_BOSS } from '@/utils/pet'
-import type { PetRow, PetState } from '@/utils/pet'
+import { FED_BONUS, MONSTERS, monsterById, monsterState, petMaxHp, validHand } from '@/utils/battle'
+import { BOSSES, bossById, bossState } from '@/utils/bosses'
+import { XP_PER_BOSS } from '@/utils/pet'
+import type { PetState } from '@/utils/pet'
 import { skyFor } from '@/utils/pet-scene'
 import { cn } from '@/lib/utils'
 
@@ -84,38 +83,13 @@ function Arena({ state, loggedToday }: { state: PetState; loggedToday: boolean }
     setPicked(null)
     if (fromMap) history.replace('/pet/world')
   }
-  // Saves the win and rolls for loot. Returns a line for the end of the battle.
-  const saveWin = (id: string): string | void => {
-    const pet = queryClient.getQueryData<PetRow | null>(PET_KEY)
-    if (!pet) return
-    const b = bossById(id)
-    const firstBoss = !!b && !(`boss:${id}` in pet.earned)
-    const extra = b ? bossRewards(id, pet.earned, today()) : winRewards(id, pet.earned, today())
-    // A boss's first win gives its color; after that, bosses roll for loot like monsters.
-    const drop = firstBoss ? null : rollDrop(id, today(), pet.earned, state.dayCounted, pet.id)
-    const patch = { ...extra, ...(drop?.patch ?? {}) }
-    if (Object.keys(patch).length) savePet(queryClient, { earned: { ...pet.earned, ...patch } }).catch(() => toast.error('Could not save the win. Check your connection and try again.'))
-    if (firstBoss) return `The ${PET_COLORS.find((c) => 'from' in c && c.from === `boss:${id}`)?.name} pet color is yours!`
-    return (drop && dropLine(drop, (b ?? monsterById(id))!.name)) ?? undefined
-  }
-
   if (fight) {
     return (
       <div ref={top} className="scroll-mt-4">
-        <BattleView key={fight} monster={monster} hand={hand} state={state} loggedToday={loggedToday} onWin={() => saveWin(monster.id)} onAgain={start} onLeave={leave} prizeXp={boss ? (state.bosses.includes(boss.id) ? 0 : XP_PER_BOSS) : undefined} />
+        <BattleView key={fight} monster={monster} hand={hand} state={state} loggedToday={loggedToday} onWin={() => saveFightWin(queryClient, state, monster.id)} onAgain={start} onLeave={leave} prizeXp={boss ? (state.bosses.includes(boss.id) ? 0 : XP_PER_BOSS) : undefined} />
         <SoundButtons className="mt-3 justify-center" />
       </div>
     )
-  }
-
-  const owned = CARDS.filter((c) => ownsCard(c, state))
-  const book = [...owned, ...CARDS.filter((c) => !owned.includes(c))]
-  const toggle = (id: string) => {
-    if (hand.includes(id)) {
-      if (hand.length === 1) return void toast('Keep at least one card in your hand.')
-      setHand(hand.filter((c) => c !== id))
-    } else if (hand.length >= HAND_SIZE) toast(`Your hand holds ${HAND_SIZE} cards. Tap one in your hand to take it out first.`)
-    else setHand([...hand, id])
   }
 
   return (
@@ -137,6 +111,7 @@ function Arena({ state, loggedToday }: { state: PetState; loggedToday: boolean }
           <p className={cn('mt-3 text-sm', state.level < monster.level ? 'font-semibold text-warning' : 'text-muted-foreground')}>
             {state.level < monster.level ? `Tough for level ${state.level}. Best from level ${monster.level}.` : `A fair fight for level ${state.level}.`}
           </p>
+          <Deck hand={hand} setHand={setHand} player={state} foe={monster} className="mt-4" />
           <button type="button" onClick={start} className="mt-4 h-12 w-full bg-primary text-base font-semibold text-primary-foreground">
             {state.beaten.includes(monster.id) || state.bosses.includes(monster.id) ? 'Fight again' : 'Fight'}
           </button>
@@ -203,19 +178,6 @@ function Arena({ state, loggedToday }: { state: PetState; loggedToday: boolean }
           )
         })}
       </ul>
-
-      <div className="mt-7 flex items-baseline justify-between gap-3 px-1">
-        <h2 className="font-heading text-lg font-semibold text-foreground">Cards</h2>
-        <span className="text-sm text-muted-foreground">
-          {hand.length} of {HAND_SIZE} in hand · {owned.length} of {CARDS.length} found
-        </span>
-      </div>
-      <p className="mt-0.5 px-1 text-sm text-muted-foreground">Tap a card to put it in your hand or take it out. New ones come from levels, achievements and beaten monsters, never from how much money you have.</p>
-      <div className="mt-3 grid grid-cols-2 gap-3 min-[380px]:grid-cols-3 sm:grid-cols-5">
-        {book.map((c) => (
-          <BookCard key={c.id} card={c} owned={owned.includes(c)} inHand={hand.includes(c.id)} onToggle={() => toggle(c.id)} />
-        ))}
-      </div>
     </div>
   )
 }

@@ -1,5 +1,6 @@
 'use client'
 
+import { useRef } from 'react'
 import { MonsterSprite } from '@/components/pet/monster-sprites'
 import { PixelIcon, type PixelIconName } from '@/components/pet/pixel-icons'
 import { KIND_NAME, cardLock, cardText, type Card, type Kind } from '@/utils/battle'
@@ -7,7 +8,7 @@ import { cn } from '@/lib/utils'
 
 /** Card colors by kind, with the dark ink on top of all three. The kind is always written too. */
 export const KIND_BG: Record<Kind, string> = { save: '#F0A630', plan: '#6FB4F5', calm: '#6CCF8E' }
-const INK = '#0B1020'
+export const INK = '#0B1020'
 
 const ART: Record<string, PixelIconName> = {
   peck: 'egg', coin: 'pouch', umbrella: 'shield', merienda: 'gift', list: 'scroll', piggy: 'sack', gust: 'wand', fanflash: 'orb', fullfan: 'plant',
@@ -22,34 +23,36 @@ export function KindTag({ kind, className }: { kind: Kind; className?: string })
   )
 }
 
-function CardArt({ card, className }: { card: Card; className?: string }) {
+export function CardArt({ card, className }: { card: Card; className?: string }) {
   return card.monster ? <MonsterSprite id={card.monster} className={className} /> : <PixelIcon name={ART[card.id] ?? 'plus'} className={className} />
 }
 
-/** A card in the book: its art, what it does, or how to get it. */
-export function BookCard({ card, owned, inHand, onToggle }: { card: Card; owned: boolean; inHand: boolean; onToggle: () => void }) {
+/** A card to pick from: its art, what it does, which slot it is in, or how to get it. */
+export function BookCard({ card, owned, slot, match, onPick }: { card: Card; owned: boolean; /** Slot number (from 1) when it is in the deck. */ slot?: number; /** Against the monster picked now. */ match?: 'strong' | 'weak'; onPick?: (from: DOMRect) => void }) {
+  const art = useRef<HTMLSpanElement>(null)
+  const how = match === 'strong' ? 'Hits the weak spot. ' : match === 'weak' ? 'Resisted. ' : ''
   return (
     <button
       type="button"
       disabled={!owned}
-      aria-pressed={inHand}
-      onClick={onToggle}
-      aria-label={`${card.name}, ${KIND_NAME[card.kind]}. ${cardText(card)}. ${owned ? (inHand ? 'In your hand, press to take out' : 'Press to add to your hand') : `Locked: ${cardLock(card)}`}`}
+      onClick={() => onPick?.(art.current!.getBoundingClientRect())}
+      aria-label={`${card.name}, ${KIND_NAME[card.kind]}. ${cardText(card)}. ${owned ? `${how}${slot ? `In slot ${slot}, press to pick that slot` : 'Press to put it in your deck'}` : `Locked: ${cardLock(card)}`}`}
       className={cn(
         'game-outline relative flex min-w-0 flex-col bg-card p-1.5 text-left transition-transform duration-(--dur-press) focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary',
         owned ? 'active:scale-[0.97]' : 'cursor-default'
       )}
     >
-      <span className="flex h-16 items-center justify-center" style={{ backgroundColor: owned ? KIND_BG[card.kind] : 'var(--secondary)', color: owned ? INK : 'var(--muted-foreground)' }}>
-        <CardArt card={card} className={cn(card.monster ? 'h-13 w-auto' : 'size-10', !owned && 'opacity-40 grayscale')} />
+      <span ref={art} className={cn('flex h-14 items-center justify-center', slot && 'opacity-35')} style={{ backgroundColor: owned ? KIND_BG[card.kind] : 'var(--secondary)', color: owned ? INK : 'var(--muted-foreground)' }}>
+        <CardArt card={card} className={cn(card.monster ? 'h-12 w-auto' : 'size-9', !owned && 'opacity-40 grayscale')} />
       </span>
       <span className="mt-1.5 font-heading text-base leading-tight text-foreground">{card.name}</span>
       <span className="mt-0.5 text-xs leading-snug text-muted-foreground">{owned ? cardText(card) : cardLock(card)}</span>
+      {owned && match && <span className={cn('mt-0.5 text-xs font-semibold leading-snug', match === 'strong' ? 'text-foreground' : 'text-muted-foreground')}>{match === 'strong' ? '▲ Weak spot' : '▼ Resisted'}</span>}
       <span className="mt-auto flex items-center justify-between gap-1 pt-1.5">
         <KindTag kind={card.kind} />
         <span className="text-[11px] font-semibold text-muted-foreground">{owned ? `×${card.uses}` : 'Locked'}</span>
       </span>
-      {inHand && <span className="absolute right-0 top-0 bg-(--ink) px-1.5 py-0.5 text-[11px] font-bold leading-4 text-white">In hand</span>}
+      {slot && <span className="absolute right-0 top-0 bg-(--plate) px-1.5 py-0.5 text-[11px] font-bold leading-4 text-white">Slot {slot}</span>}
     </button>
   )
 }

@@ -19,6 +19,8 @@ export type Bill = {
   dueDate: string;
   isRecurring: boolean;
   recurringFrequency?: RecurringFrequency;
+  /** Repeats every this many days. Counts only while recurringFrequency is 'daily'. */
+  recurringIntervalDays?: number;
   walletId?: string;
   wallet?: {
     _id: string;
@@ -54,6 +56,8 @@ export type CreateBillData = {
   dueDate: string;
   isRecurring: boolean;
   recurringFrequency?: RecurringFrequency;
+  /** Repeats every this many days. Counts only while recurringFrequency is 'daily'. */
+  recurringIntervalDays?: number | null;
   walletId?: string;
   reminder?: boolean;
   reminderDays?: number;
@@ -71,6 +75,8 @@ export type UpdateBillData = {
   dueDate?: string;
   isRecurring?: boolean;
   recurringFrequency?: RecurringFrequency;
+  /** Repeats every this many days. Counts only while recurringFrequency is 'daily'. */
+  recurringIntervalDays?: number | null;
   reminder?: boolean;
   reminderDays?: number;
   notes?: string;

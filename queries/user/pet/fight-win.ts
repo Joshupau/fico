@@ -1,0 +1,33 @@
+// What a won fight adds to the pet: the monster or boss marked beaten, the day's win, and a loot roll.
+// Used by battles alone (BattlePage) and with others (TeamBattlePage).
+
+import type { QueryClient } from '@tanstack/react-query'
+import { format } from 'date-fns'
+import toast from 'react-hot-toast'
+import { PET_KEY, savePet } from '@/queries/user/pet/pet'
+import { monsterById, winRewards } from '@/utils/battle'
+import { bossById, bossRewards } from '@/utils/bosses'
+import { dropLine, rollDrop } from '@/utils/loot'
+import { PET_COLORS, type PetRow, type PetState } from '@/utils/pet'
+
+const today = () => format(new Date(), 'yyyy-MM-dd')
+
+/**
+ * Saves the win and rolls for loot. Returns a line for the end of the battle. `helped` is for a boss that
+ * is still asleep for this player (beaten in someone else's party): the day's win and loot, but not the
+ * first-win XP and color, which wait until it wakes up for them too.
+ */
+export function saveFightWin(queryClient: QueryClient, state: PetState, id: string, helped = false): string | void {
+  const pet = queryClient.getQueryData<PetRow | null>(PET_KEY)
+  if (!pet) return
+  const b = bossById(id)
+  const firstBoss = !!b && !helped && !(`boss:${id}` in pet.earned)
+  const day = `win:${today()}`
+  const extra = helped ? (day in pet.earned ? {} : { [day]: today() }) : b ? bossRewards(id, pet.earned, today()) : winRewards(id, pet.earned, today())
+  // A boss's first win gives its color; after that, bosses roll for loot like monsters.
+  const drop = firstBoss ? null : rollDrop(id, today(), pet.earned, state.dayCounted, pet.id)
+  const patch = { ...extra, ...(drop?.patch ?? {}) }
+  if (Object.keys(patch).length) savePet(queryClient, { earned: { ...pet.earned, ...patch } }).catch(() => toast.error('Could not save the win. Check your connection and try again.'))
+  if (firstBoss) return `The ${PET_COLORS.find((c) => 'from' in c && c.from === `boss:${id}`)?.name} pet color is yours!`
+  return (drop && dropLine(drop, (b ?? monsterById(id))!.name)) ?? undefined
+}

@@ -130,6 +130,24 @@ export function validHand(saved: string[], p: Player): string[] {
   return hand.length ? hand : CARDS.filter((c) => ownsCard(c, p)).slice(0, HAND_SIZE).map((c) => c.id)
 }
 
+/** Puts a card in a slot. An empty slot past the end means the next free one, so there are never gaps. */
+export const putInSlot = (hand: string[], slot: number, id: string): string[] =>
+  hand.includes(id) ? hand : slot < hand.length ? hand.map((c, i) => (i === slot ? id : c)) : [...hand, id].slice(0, HAND_SIZE)
+
+/**
+ * A strong hand against this foe from the cards owned: the best heal and the three hardest hits, counting
+ * its weak spot. Cards already in the hand keep their slot, so only what changes moves.
+ */
+export function bestHand(p: Player, foe: Pick<Monster, 'weak' | 'tough'>, current: string[] = []): string[] {
+  const owned = CARDS.filter((c) => ownsCard(c, p))
+  const heal = owned.filter((c) => c.heal).sort((a, b) => b.heal! * b.uses - a.heal! * a.uses)[0]
+  const worth = (c: Card) => ((c.power ?? 0) + p.level * HIT_PER_LEVEL) * (c.hits ?? 1) * (c.kind === foe.weak ? STRONG : c.kind === foe.tough ? WEAK : 1) + (c.block ?? 0) * 0.5
+  const attacks = owned.filter((c) => c.power).sort((a, b) => worth(b) - worth(a))
+  const best = [...(heal ? [heal] : []), ...attacks].slice(0, HAND_SIZE).map((c) => c.id)
+  const fresh = best.filter((id) => !current.includes(id))
+  return Array.from({ length: best.length }, (_, i) => (best.includes(current[i]) ? current[i] : fresh.shift()!))
+}
+
 /** Beaten monsters can be fought again; the first unbeaten one is next; the rest wait. */
 export const monsterState = (id: string, beaten: string[]): 'beaten' | 'next' | 'ahead' =>
   beaten.includes(id) ? 'beaten' : MONSTERS.find((m) => !beaten.includes(m.id))?.id === id ? 'next' : 'ahead'

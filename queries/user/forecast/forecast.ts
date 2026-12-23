@@ -87,7 +87,7 @@ export const useOpenBills = () =>
       return fetchAll<ForecastBill>((from, to) =>
         supabase
           .from('bills')
-          .select('id,type,name,amount,paid_amount,due_date,is_recurring,recurring_frequency,wallet_id,payment_status')
+          .select('id,type,name,amount,paid_amount,due_date,is_recurring,recurring_frequency,recurring_interval_days,wallet_id,payment_status')
           .eq('status', 'active')
           .in('payment_status', ['unpaid', 'partial', 'overdue'])
           .order('due_date', { ascending: true })

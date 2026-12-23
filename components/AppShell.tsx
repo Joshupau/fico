@@ -46,6 +46,7 @@ import PetPage, { PetDressPage, PetMilestonesPage } from '@/ionic-pages/PetPage'
 import FriendsPage from '@/ionic-pages/FriendsPage';
 import TogetherPage from '@/ionic-pages/TogetherPage';
 import LiveBattlePage from '@/ionic-pages/LiveBattlePage';
+import TeamBattlePage from '@/ionic-pages/TeamBattlePage';
 import RaidsPage from '@/ionic-pages/RaidsPage';
 import FriendChatPage from '@/ionic-pages/FriendChatPage';
 import RanksPage from '@/ionic-pages/RanksPage';
@@ -108,6 +109,7 @@ const GuardedPetMilestones = withAuth(PetMilestonesPage);
 const GuardedFriends = withAuth(FriendsPage);
 const GuardedTogether = withAuth(TogetherPage);
 const GuardedLiveBattle = withAuth(LiveBattlePage);
+const GuardedTeamBattle = withAuth(TeamBattlePage);
 const GuardedRaids = withAuth(RaidsPage);
 const GuardedFriendChat = withAuth(FriendChatPage);
 const GuardedRanks = withAuth(RanksPage);
@@ -197,6 +199,7 @@ function AppShellInner() {
           <Route exact path="/pet/friends" component={GuardedFriends} />
           <Route exact path="/together" component={GuardedTogether} />
           <Route exact path="/pet/live" component={GuardedLiveBattle} />
+          <Route exact path="/pet/team" component={GuardedTeamBattle} />
           <Route exact path="/pet/raids" component={GuardedRaids} />
           <Route exact path="/pet/chat" component={GuardedFriendChat} />
           <Route exact path="/pet/ranks" component={GuardedRanks} />
@@ -207,7 +210,7 @@ function AppShellInner() {
       </div>
       <UpdateBar />
       {/* The chat button would sit on the cards during a battle, and on the map's buttons. */}
-      {!fullScreen && !['/pet/battle', '/pet/world', '/pet/live'].includes(location.pathname) && <FloatingAgent />}
+      {!fullScreen && !['/pet/battle', '/pet/world', '/pet/live', '/pet/team'].includes(location.pathname) && <FloatingAgent />}
       {isAuthenticated && !onCallback && <AppBadge />}
       {isAuthenticated && !onCallback && <ChallengeListener />}
     </div>

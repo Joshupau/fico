@@ -66,6 +66,13 @@ const toRecurringFrequency = (value: unknown): RecurringFrequency | undefined =>
   return undefined
 }
 
+/** How often a bill repeats, in words: "Every 15 days", "Every 2 weeks", "monthly". */
+export const repeatLabel = (bill: Pick<Bill, 'recurringFrequency' | 'recurringIntervalDays'>): string => {
+  if (bill.recurringFrequency === 'daily' && (bill.recurringIntervalDays ?? 1) > 1) return `Every ${bill.recurringIntervalDays} days`
+  if (bill.recurringFrequency === 'biweekly') return 'Every 2 weeks'
+  return bill.recurringFrequency || 'Recurring'
+}
+
 export const normalizeBillsResponse = (response: unknown): Bill[] => {
   const items = extractArrayFromApiResponse<Record<string, unknown>>(response, ['items', 'bills'])
 
@@ -79,6 +86,7 @@ export const normalizeBillsResponse = (response: unknown): Bill[] => {
     dueDate: toString(item.dueDate),
     isRecurring: toBoolean(item.isRecurring),
     recurringFrequency: toRecurringFrequency(item.recurringFrequency),
+    recurringIntervalDays: typeof item.recurringIntervalDays === 'number' ? item.recurringIntervalDays : undefined,
     walletId: toEntityId(item.wallet ?? item.walletId),
     wallet: toEntityObject(item.wallet),
     reminder: typeof item.reminder === 'boolean' ? item.reminder : undefined,

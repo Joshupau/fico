@@ -31,6 +31,7 @@ import { useSettingsStore } from '@/store/settings-store'
 import { Slot } from '@/components/pet/game-ui'
 import { EnvelopeSprite } from '@/components/pet/pixel-sprites'
 import { envelopeState } from '@/utils/pet-scene'
+import { repeatLabel } from './bill-utils'
 
 interface BillsListProps {
   bills: Bill[]
@@ -180,7 +181,7 @@ export function BillsList({
                     {bill.isRecurring && (
                       <Badge variant="outline" className="gap-1">
                         <Repeat className="w-3.5 h-3.5" />
-                        {bill.recurringFrequency === 'biweekly' ? 'Every 2 weeks' : bill.recurringFrequency || 'Recurring'}
+                        {repeatLabel(bill)}
                       </Badge>
                     )}
                     {bill.status === 'archived' && <Badge variant="secondary">Archived</Badge>}

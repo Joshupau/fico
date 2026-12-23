@@ -5,22 +5,27 @@
 
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { IonContent, IonPage } from '@ionic/react'
+import toast from 'react-hot-toast'
 import { Link, useHistory, useLocation } from 'react-router-dom'
 import { BattleScreen } from '@/components/pet/battle-screen'
 import { MonsterSprite } from '@/components/pet/monster-sprites'
 import { PlantSprite } from '@/components/pet/page-sprites'
 import { PixelPet, type PixelPiece } from '@/components/pet/pixel-pet'
 import { BridgeSprite, EnvelopeSprite, NestSprite } from '@/components/pet/pixel-sprites'
+import { SayBubble, WorldPlayers } from '@/components/pet/world-players'
 import { SoundButtons } from '@/components/pet/sound-buttons'
 import { TextBox } from '@/components/pet/text-box'
 import { CampSprite, GroundLayer, HouseSprite, SignSprite, isHouse } from '@/components/pet/world-art'
 import { usePetGame } from '@/hooks/use-pet-game'
+import { useLiveWorld, type Other } from '@/hooks/use-live-world'
 import { useWorldFacts } from '@/hooks/use-world-facts'
 import { Gate } from '@/ionic-pages/PetPage'
 import { playSound, requestTune } from '@/lib/sound'
 import { cn } from '@/lib/utils'
+import { PHRASES, joinFight, type Look } from '@/queries/user/world/live-world'
+import { useBattleHand } from '@/store/battle-store'
 import { useWorldStore } from '@/store/world-store'
-import { monsterById, monsterState } from '@/utils/battle'
+import { monsterById, monsterState, validHand } from '@/utils/battle'
 import { bossById, bossState } from '@/utils/bosses'
 import { LANDS } from '@/utils/page-scenes'
 import { nestStage } from '@/utils/pet-scene'
@@ -59,6 +64,15 @@ function World({ state }: { state: PetState }) {
   const [notice, setNotice] = useState<{ speaker: string; line: string } | null>(null)
   /** Places and lands, as a list over the map. */
   const [list, setList] = useState(false)
+
+  // Other players, once the player has said yes to it.
+  const online = useWorldStore((s) => s.online)
+  const setOnline = useWorldStore((s) => s.setOnline)
+  const [asking, setAsking] = useState(online === null)
+  const [saying, setSaying] = useState(false)
+  const live = useLiveWorld({ on: here && online === true, spot, stepMs: STEP_MS })
+  const savedHand = useBattleHand((s) => s.hand)
+  const [joining, setJoining] = useState(false)
 
   const at = useRef(spot)
   const held = useRef<Dir | null>(null)
@@ -147,6 +161,22 @@ function World({ state }: { state: PetState }) {
     playSound('open')
     history.push(says.action.href ?? (says.action.boss ? `/pet/battle?boss=${says.action.boss}` : `/pet/battle?fight=${says.action.fight}`))
   }
+  const together = online && live.status === 'on' && thing?.kind === 'boss' ? thing.id : null
+  const waiting = live.parties.find((p) => p.boss === together)?.count ?? 0
+  const fightTogether = () => {
+    if (!together || joining) return
+    playSound('open')
+    setJoining(true)
+    joinFight(together, { name: state.name, look: state.look, wearing: state.drawn, level: state.level, hand: validHand(savedHand, state), leftTurn: null })
+      .then((id) => {
+        live.partyNews()
+        history.push(`/pet/team?fight=${id}`)
+      })
+      .catch(() => toast.error('Could not join the party. Check your connection and try again.'))
+      .finally(() => setJoining(false))
+  }
+  const party = live.parties[0]
+  const idle = party ? `${party.count === 1 ? 'A player waits' : `${party.count} players wait`} at ${bossById(party.boss)?.name}. Walk up to join them!` : `${state.name || 'Fico'} looks around. Walk up to something.`
   const actRef = useRef(act)
   actRef.current = act
 
@@ -190,22 +220,52 @@ function World({ state }: { state: PetState }) {
         <button type="button" onClick={leave} className="game-outline h-11 shrink-0 bg-card px-3 text-sm font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
           <span aria-hidden="true">◀{'\uFE0E'} </span>Leave
         </button>
-        <h1 className="min-w-0 flex-1 truncate font-heading text-xl leading-tight text-foreground">{land.name}</h1>
+        <h1 className="min-w-0 flex-1 truncate font-heading text-lg leading-tight sm:text-xl text-foreground">{land.name}</h1>
+        <button
+          type="button"
+          aria-pressed={!!online}
+          onClick={() => (online ? setOnline(false) : setAsking(true))}
+          aria-label={online ? `Online${live.status === 'on' ? `, ${live.others.length} other players here` : ''}. Go offline` : 'Go online'}
+          className="flex h-11 shrink-0 items-center gap-1.5 border-2 border-(--ink) bg-card px-2.5 text-xs font-semibold tabular-nums text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        >
+          <span aria-hidden="true" className={cn('size-2', live.status === 'on' ? 'bg-success' : online ? 'bg-gold' : 'bg-muted-foreground')} />
+          {live.status === 'on' ? live.others.length + 1 : ''}
+          <span className={cn(live.status === 'on' && 'max-sm:hidden')}>{!online ? 'Offline' : live.status === 'on' ? 'here' : live.status === 'lost' ? 'Retrying' : 'Joining'}</span>
+        </button>
         <button type="button" aria-expanded={list} onClick={() => setList(!list)} className={cn('h-11 shrink-0 border-2 border-(--ink) px-3 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary', list ? 'bg-primary text-primary-foreground' : 'bg-card text-foreground')}>
           Places
         </button>
         <SoundButtons className="max-sm:hidden" />
       </div>
 
-      <Scene key={spot.land} spot={spot} state={state} facts={facts} onTile={walkTo} />
+      <Scene key={spot.land} spot={spot} state={state} facts={facts} onTile={walkTo} others={live.others} parties={live.parties} mySay={live.mySay} />
 
       {/* One height for every line, so the buttons below stay under the thumb. */}
-      <TextBox
-        key={notice?.line ?? thing?.id ?? 'idle'}
-        speaker={notice ? notice.speaker : says?.title}
-        pages={[notice?.line ?? says?.line ?? `${name} looks around. Walk up to something.`]}
-        className="mt-3 min-h-[6.75rem] shrink-0"
-      />
+      {saying && live.status === 'on' ? (
+        <div role="group" aria-label="Say something" className="mt-3 grid min-h-[6.75rem] shrink-0 grid-cols-2 gap-2">
+          {PHRASES.map((p, i) => (
+            <button
+              key={p}
+              type="button"
+              onClick={() => {
+                playSound('select')
+                live.say(i)
+                setSaying(false)
+              }}
+              className="min-h-11 border-2 border-(--ink) bg-card px-2 text-sm font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              {p}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <TextBox
+          key={notice?.line ?? thing?.id ?? idle}
+          speaker={notice ? notice.speaker : says?.title}
+          pages={[notice?.line ?? says?.line ?? idle]}
+          className="mt-3 min-h-[6.75rem] shrink-0"
+        />
+      )}
 
       <div className="mt-3 flex shrink-0 items-center justify-between gap-4">
         <Pad onPress={press} onRelease={release} />
@@ -213,10 +273,51 @@ function World({ state }: { state: PetState }) {
           <button type="button" onClick={act} disabled={!says?.action} className="h-14 w-full max-w-60 truncate bg-primary px-3 text-base font-semibold text-primary-foreground disabled:opacity-40">
             {says?.action?.label ?? 'Nothing here'}
           </button>
+          {together ? (
+            <button type="button" disabled={joining} onClick={fightTogether} className="h-11 w-full max-w-60 truncate border-2 border-(--ink) bg-gold/20 px-3 text-sm font-semibold text-foreground disabled:opacity-50">
+              {waiting ? `Join ${waiting} waiting here` : 'Fight together'}
+            </button>
+          ) : live.status === 'on' ? (
+            <button type="button" aria-expanded={saying} onClick={() => setSaying(!saying)} className="h-11 w-full max-w-60 border-2 border-(--ink) bg-card px-3 text-sm font-semibold text-foreground">
+              {saying ? 'Never mind' : 'Say something'}
+            </button>
+          ) : (
+            <>
           <p className="text-center text-xs text-muted-foreground max-lg:hidden">Arrow keys to walk, Enter to open</p>
           <p className="text-center text-xs text-muted-foreground lg:hidden">Or tap the map to walk there</p>
+            </>
+          )}
         </div>
       </div>
+
+      {asking && !list && (
+        <section aria-label="Walk with others" className="game-window absolute inset-x-2 top-20 z-10 p-4">
+          <h2 className="font-heading text-xl leading-tight text-foreground">Walk with other players?</h2>
+          <p className="mt-2 text-sm text-foreground">See everyone else on the Map and fight bosses together.</p>
+          <p className="mt-2 text-sm text-muted-foreground">They see your pet&rsquo;s name, look and level while you&rsquo;re here. Never your username or anything about your money.</p>
+          <button
+            type="button"
+            onClick={() => {
+              playSound('open')
+              setOnline(true)
+              setAsking(false)
+            }}
+            className="mt-4 h-12 w-full bg-primary text-base font-semibold text-primary-foreground"
+          >
+            Go online
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setOnline(false)
+              setAsking(false)
+            }}
+            className="mt-2 h-11 w-full text-sm font-semibold text-muted-foreground hover:text-foreground"
+          >
+            Walk alone
+          </button>
+        </section>
+      )}
 
       {list && (
         <section aria-label="Places and lands" className="absolute inset-x-0 bottom-0 top-14 z-10 overflow-y-auto overscroll-contain border-2 border-(--ink) bg-background p-3">
@@ -250,7 +351,7 @@ function World({ state }: { state: PetState }) {
 }
 
 /** The land under a camera that follows the pet and stops at the edges. */
-function Scene({ spot, state, facts, onTile }: { spot: Spot; state: PetState; facts: WorldFacts; onTile: (x: number, y: number) => void }) {
+function Scene({ spot, state, facts, onTile, others, parties, mySay }: { spot: Spot; state: PetState; facts: WorldFacts; onTile: (x: number, y: number) => void; others: Other[]; parties: Look['parties']; mySay: string | null }) {
   const view = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState<{ w: number; h: number } | null>(null)
   useLayoutEffect(() => {
@@ -281,11 +382,17 @@ function Scene({ spot, state, facts, onTile }: { spot: Spot; state: PetState; fa
       {size && (
         <div className={slide} style={{ position: 'absolute', width: W, height: H, transform: `translate(${Math.round(cx)}px, ${Math.round(cy)}px)`, transitionDuration: `${STEP_MS}ms` }}>
           <GroundLayer land={spot.land} />
-          <Things land={spot.land} facts={facts} beaten={state.beaten} earned={state.earned} bosses={state.bosses} />
+          <Things land={spot.land} facts={facts} beaten={state.beaten} earned={state.earned} bosses={state.bosses} parties={parties} />
+          <WorldPlayers others={others} tile={TILE} stepMs={STEP_MS} turn={TURN} />
           <div className={slide} style={{ position: 'absolute', zIndex: spot.y * 2 + 3, width: TILE, height: TILE, transform: `translate(${spot.x * TILE}px, ${spot.y * TILE}px)`, transitionDuration: `${STEP_MS}ms` }}>
             <div key={`${spot.x},${spot.y}`} className="world-hop absolute -left-2 bottom-0 h-20 w-16">
               <PixelPet piece={state.look} wear={state.drawn} spin={false} facing={TURN[spot.dir]} className="h-full w-full" />
             </div>
+            {mySay && (
+              <span className="absolute bottom-16 left-1/2">
+                <SayBubble text={mySay} />
+              </span>
+            )}
           </div>
         </div>
       )}
@@ -293,12 +400,15 @@ function Scene({ spot, state, facts, onTile }: { spot: Spot; state: PetState; fa
   )
 }
 
-const Things = memo(function Things({ land, facts, beaten, earned, bosses }: { land: Spot['land']; facts: WorldFacts; beaten: string[]; earned: Set<string>; bosses: string[] }) {
+const Things = memo(function Things({ land, facts, beaten, earned, bosses, parties }: { land: Spot['land']; facts: WorldFacts; beaten: string[]; earned: Set<string>; bosses: string[]; parties: Look['parties'] }) {
   return (
     <>
       {THINGS.filter((t) => t.land === land).map((t) => (
         <div key={t.id} className="absolute flex items-end justify-center" style={{ left: t.x * TILE, top: t.y * TILE, width: t.w * TILE, height: t.h * TILE, zIndex: (t.y + t.h - 1) * 2 + 2 }}>
           <ThingArt t={t} facts={facts} beaten={beaten} earned={earned} bosses={bosses} />
+          {t.kind === 'boss' && parties.some((p) => p.boss === t.id) && (
+            <span className="absolute left-1/2 top-full z-10 -translate-x-1/2 whitespace-nowrap border-2 border-[#0B1020] bg-[#F0A630] px-1.5 text-[11px] font-bold leading-4 text-[#0B1020]">Party {parties.find((p) => p.boss === t.id)!.count}/4</span>
+          )}
         </div>
       ))}
     </>
