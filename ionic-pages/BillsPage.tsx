@@ -10,6 +10,8 @@ import { BillsFilters, BillsFilterState } from '@/components/page/bills/bills-fi
 import { BillsList } from '@/components/page/bills/bills-list'
 import { BillModal } from '@/components/page/bills/bill-modal'
 import { DeleteBillDialog } from '@/components/page/bills/delete-bill-dialog'
+import { showBillSettled } from '@/components/pet/fed-toast'
+import { usePetGame } from '@/hooks/use-pet-game'
 import { MarkPaidDialog } from '@/components/page/bills/mark-paid-dialog'
 import {
   useBillSummary,
@@ -98,6 +100,7 @@ export default function BillsPage() {
   const { data: overdueResponse, isLoading: overdueLoading } = useOverdueBills()
 
   const { mutate: markPaid } = useMarkBillPaid()
+  const { state: petState } = usePetGame()
   const { mutate: markUnpaid } = useMarkBillUnpaid()
   const { mutate: archiveBill, isPending: isArchiving } = useArchiveBill()
   const { mutate: unarchiveBill } = useUnarchiveBill()
@@ -156,7 +159,7 @@ export default function BillsPage() {
       {
         onSuccess: () => {
           const isIncome = markPaidBill?.type === 'income'
-          toast.success(isIncome ? 'Income marked as received' : 'Bill marked as paid')
+          showBillSettled(petState, markPaidBill?.name || (isIncome ? 'Income' : 'Bill'), isIncome)
           setProcessingBillId(null)
           setMarkPaidDialogOpen(false)
           setMarkPaidBill(null)

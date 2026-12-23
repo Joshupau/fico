@@ -9,7 +9,7 @@ import { format } from 'date-fns'
 import toast from 'react-hot-toast'
 import { useHistory } from 'react-router-dom'
 import { PixelPet } from '@/components/pet/pixel-pet'
-import { celebrate } from '@/store/celebration-store'
+import { celebrate, type Celebration } from '@/store/celebration-store'
 import { currentPetName, savePet, usePetFacts, usePetRow } from '@/queries/user/pet/pet'
 import {
   CLOTHES,
@@ -114,18 +114,21 @@ export function usePetGame({ drive = false }: { drive?: boolean } = {}): PetGame
           const look = lookFor(after)
           const grew = look !== lookFor(before) && look !== 'egg' ? GREW[look] : null
           const unlocked = clothesBetween(before, after)
-          celebrate({
+          const news: Celebration = {
             kind: 'confetti',
             // Read when the pop-up opens: a rename while it waits shows the new name.
             title: () => (grew ? grew.title(name()) : `${name()} reached level ${after}`),
             message: grew ? grew.message : 'Keep logging and finishing goals to climb the milestone map.',
             highlight: `Level ${after}`,
             extra: unlocked.length ? `New in the wardrobe: ${unlocked.map((c) => `${c.em} ${c.name}`).join(', ')}` : after === 12 ? 'Max level: the name turns gold.' : undefined,
-            art: <PixelPet piece={look} wear={state.wearing} className="mx-auto h-36 w-40" />,
-            evolution: grew ? { from: lookFor(before), to: look, wear: state.wearing, name } : undefined,
+            art: <PixelPet piece={look} wear={state.drawn} className="mx-auto h-36 w-40" />,
+            evolution: grew ? { from: lookFor(before), to: look, wear: state.drawn, name } : undefined,
             actionLabel: unlocked.length ? 'Try it on' : 'Nice',
             onAction: () => history.push(unlocked.length ? '/pet/dress' : '/pet'),
-          })
+          }
+          // Growing up fills the screen: let the coin or the chest that caused it be seen first.
+          if (grew) setTimeout(() => celebrate(news), 1800)
+          else celebrate(news)
         }
       })
       .catch((e) => {

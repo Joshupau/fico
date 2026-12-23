@@ -39,6 +39,7 @@ import SettingsPage from '@/ionic-pages/SettingsPage';
 import ProfilePage from '@/ionic-pages/ProfilePage';
 import PrivacyPage from '@/ionic-pages/PrivacyPage';
 import AdminPage from '@/ionic-pages/AdminPage';
+import BattlePage from '@/ionic-pages/BattlePage';
 import PetPage, { PetDressPage, PetMilestonesPage } from '@/ionic-pages/PetPage';
 import FriendsPage from '@/ionic-pages/FriendsPage';
 import { rememberReferral } from '@/utils/referral';
@@ -92,6 +93,7 @@ const GuardedTransactions = withAuth(TransactionsPage);
 const GuardedWallets = withAuth(WalletsPage);
 const GuardedAdmin = withAuth(AdminPage);
 const GuardedPet = withAuth(PetPage);
+const GuardedBattle = withAuth(BattlePage);
 const GuardedPetDress = withAuth(PetDressPage);
 const GuardedPetMilestones = withAuth(PetMilestonesPage);
 const GuardedFriends = withAuth(FriendsPage);
@@ -167,6 +169,7 @@ function AppShellInner() {
           <Route exact path="/profile" component={GuardedProfile} />
           <Route exact path="/admin" component={GuardedAdmin} />
           <Route exact path="/pet" component={GuardedPet} />
+          <Route exact path="/pet/battle" component={GuardedBattle} />
           <Route exact path="/pet/dress" component={GuardedPetDress} />
           <Route exact path="/pet/milestones" component={GuardedPetMilestones} />
           <Route exact path="/pet/friends" component={GuardedFriends} />
@@ -176,7 +179,8 @@ function AppShellInner() {
         </IonRouterOutlet>
       </div>
       <UpdateBar />
-      {!fullScreen && <FloatingAgent />}
+      {/* The chat button would sit on the cards during a battle. */}
+      {!fullScreen && location.pathname !== '/pet/battle' && <FloatingAgent />}
       {isAuthenticated && !onCallback && <AppBadge />}
     </div>
   );

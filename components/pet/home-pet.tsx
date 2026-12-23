@@ -10,6 +10,8 @@ import { cn } from '@/lib/utils'
 
 /** Facing the add button (bottom centre) from the top right of Home. */
 const LOOK_AT_ADD = -0.95
+/** Facing the bill across the field. */
+const LOOK_AT_BILL = -0.6
 
 /**
  * Home's pet, standing on the balance card: the user's own pet with its stage and outfit, its tail
@@ -28,14 +30,14 @@ export function HomePet({ scene, className }: { scene: HomeScene; className?: st
     return <PixelPet piece="peacock" fan={scene.fan ?? 'open'} spin={false} label="Fico, your financial advisor" className={cn('shrink-0', className)} />
   }
   const name = state.name || 'Your pet'
-  const wear = scene.envelope ? [...state.wearing, 'envelope'] : state.wearing
+  const wear = scene.envelope ? [...state.drawn, 'envelope'] : state.drawn
   return (
     <Link
       to="/pet"
       aria-label={`${name}, ${LOOK_NAME[state.look].toLowerCase()}, level ${state.level}. Open your pet.`}
       className={cn('block shrink-0 rounded-3xl transition-transform duration-[var(--dur-press)] active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary', className)}
     >
-      <PixelPet piece={state.look} wear={wear} fan={scene.fan ?? 'open'} facing={scene.nudge ? LOOK_AT_ADD : undefined} spin={false} className="h-full w-full" />
+      <PixelPet piece={state.look} wear={wear} fan={scene.fan ?? 'open'} facing={scene.nudge ? LOOK_AT_ADD : LOOK_AT_BILL} spin={false} className="h-full w-full" />
     </Link>
   )
 }

@@ -1,5 +1,6 @@
 // Gamified pet rules. Run: npx tsx scripts/test-pet.mts
-import { feed, lookBefore, CLOTHES, NO_FACTS, evaluate, levelFor, lockText, cleanName, streaks, toggleWear, clothesBetween, owns, type PetRow } from '../utils/pet'
+import { dailyQuests } from '../utils/quests'
+import { XP_PER_CHEST, feed, lookBefore, CLOTHES, NO_FACTS, evaluate, levelFor, lockText, cleanName, streaks, toggleWear, clothesBetween, owns, type PetRow } from '../utils/pet'
 
 let failures = 0
 const check = (label: string, ok: boolean, extra?: unknown) => {
@@ -62,6 +63,14 @@ check('second log of the day earns nothing', JSON.stringify(feed({ pct: 40, leve
 check('the bar stops at full', feed({ pct: 95, levelSpan: 50, isMax: false }, false).to === 100)
 check('max level keeps a full bar', feed({ pct: 100, levelSpan: 0, isMax: true }, false).to === 100)
 check('shape before', lookBefore('egg') === null && lookBefore('young') === 'chick' && lookBefore('peacock') === 'young')
+
+// Daily quests.
+const q0 = dailyQuests({ loggedToday: false, wonToday: false, marks: [] })
+check('three quests, none done', q0.quests.length === 3 && !q0.allDone && q0.quests.every((q) => !q.done))
+check('nothing spent counts as logged', dailyQuests({ loggedToday: false, wonToday: false, marks: ['none-spent'] }).quests[0].done)
+check('all three open the chest', dailyQuests({ loggedToday: true, wonToday: true, marks: ['saw-bills'] }).allDone && !dailyQuests({ loggedToday: true, wonToday: true, marks: [] }).allDone)
+const chest = evaluate({ ...pet, earned: { [`quest:${today}`]: today, 'quest:bad': today } }, NO_FACTS, today)
+check('the chest pays once a day', chest.xp === XP_PER_CHEST && chest.chestToday && chest.fresh.length === 0, chest)
 
 // Clothes.
 check('30 clothes in five slots', CLOTHES.length === 30 && new Set(CLOTHES.map((c) => c.slot)).size === 5)
