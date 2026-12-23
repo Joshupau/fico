@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/icons'
 import { format } from 'date-fns'
 import { useQuestStore } from '@/store/quest-store'
+import { PAGE_MARKS } from '@/utils/quests'
 import { useThemeStore } from '@/store/theme-store'
 import { useAuthStore, useUser } from '@/store/auth-store'
 import { useLogout } from '@/queries/auth/auth'
@@ -52,10 +53,11 @@ export default function DNavbar() {
     history.replace(location.pathname + (rest ? '?' + rest : ''))
   }, [location.search, location.pathname, history])
 
-  // Opening Bills does the day's "look at your next bill" quest.
+  // Opening a page ticks the day's "look at" challenge for it (utils/quests.ts).
   const markQuest = useQuestStore((s) => s.mark)
   useEffect(() => {
-    if (location.pathname === '/bills') markQuest(format(new Date(), 'yyyy-MM-dd'), 'saw-bills')
+    const mark = PAGE_MARKS[location.pathname]
+    if (mark) markQuest(format(new Date(), 'yyyy-MM-dd'), mark)
   }, [location.pathname, markQuest])
 
   const pageTitle = getPageTitle(location.pathname)

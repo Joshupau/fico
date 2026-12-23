@@ -18,6 +18,8 @@
 // deleting a budget or spending from a goal never takes XP, a level or clothes away. Missing a day
 // only resets the streak.
 
+import { NO_PERKS, perksOf, shieldDays, talentById, talentPoints, takenTalents } from './talents'
+
 export type Look = 'egg' | 'chick' | 'young' | 'peacock'
 export type Slot = 'head' | 'face' | 'neck' | 'body' | 'back'
 
@@ -234,7 +236,22 @@ export interface PetFacts {
   friendCount: number
   /** Someone joined with my invite link, or I joined with theirs. */
   referred: boolean
+  /** A savings goal is set up (opens the Saver branch of the talent tree). */
+  hasGoal: boolean
+  /** What was entered today, for the day's challenge (utils/quests.ts). Never an amount. */
+  today: TodayFacts
 }
+
+export interface TodayFacts {
+  /** An entry made today has a note. */
+  noted: boolean
+  /** An entry was made before noon. */
+  early: boolean
+  /** Income and expenses made today, and how many of them have no category. */
+  entries: number
+  uncategorized: number
+}
+export const NO_TODAY: TodayFacts = { noted: false, early: false, entries: 0, uncategorized: 0 }
 
 export const NO_FACTS: PetFacts = {
   loggedDays: [],
@@ -253,6 +270,8 @@ export const NO_FACTS: PetFacts = {
   allGoalsDone: false,
   friendCount: 0,
   referred: false,
+  hasGoal: false,
+  today: NO_TODAY,
 }
 
 export interface PetRow {
@@ -286,10 +305,10 @@ export function logDays(entries: { made: string; dated: string | null }[]): stri
 
 const NO_SPEND = /^none:(\d{4}-\d\d-\d\d)$/
 /** "Nothing spent" days that count, oldest first: at most NO_SPEND_PER_WEEK in any seven. */
-export function noSpendDays(earned: Record<string, string>): string[] {
+export function noSpendDays(earned: Record<string, string>, perWeek = NO_SPEND_PER_WEEK + perksOf(earned).restDays): string[] {
   const kept: string[] = []
   for (const day of Object.keys(earned).flatMap((k) => NO_SPEND.exec(k)?.[1] ?? []).sort()) {
-    if (kept.filter((d) => dayNum(day) - dayNum(d) < 7).length < NO_SPEND_PER_WEEK) kept.push(day)
+    if (kept.filter((d) => dayNum(day) - dayNum(d) < 7).length < perWeek) kept.push(day)
   }
   return kept
 }
@@ -389,14 +408,23 @@ export interface PetState {
   chestToday: boolean
   trophyCount: number
   achievementCount: number
+  /** Talent tree points (utils/talents.ts). */
+  talent: { total: number; spent: number; free: number }
+  /** Every taken perk added up. */
+  perks: typeof NO_PERKS
+  /** Days the streak shield covered. */
+  shielded: string[]
 }
 
 const TROPHY_IDS = new Set<string>(TROPHIES.map((t) => t.id))
 const ACH_BY_ID = new Map(ACHIEVEMENTS.map((a) => [a.id as string, a]))
 
 export function evaluate(pet: PetRow, facts: PetFacts, today: string): PetState {
+  const perks = perksOf(pet.earned)
   const noSpend = noSpendDays(pet.earned)
-  const { streak, best } = streaks([...facts.loggedDays, ...facts.activeDays], today, noSpend)
+  const shieldFrom = pet.earned['talent:s5']
+  const shielded = perks.shield && shieldFrom ? shieldDays([...facts.loggedDays, ...facts.activeDays, ...noSpend], today, shieldFrom) : []
+  const { streak, best } = streaks([...facts.loggedDays, ...facts.activeDays], today, [...noSpend, ...shielded])
   const now = satisfied(pet, facts, best, today)
   const earned = new Set<string>([...Object.keys(pet.earned).filter((k) => TROPHY_IDS.has(k) || ACH_BY_ID.has(k)), ...now])
   const fresh = [...now].filter((k) => !(k in pet.earned))
@@ -411,7 +439,7 @@ export function evaluate(pet: PetRow, facts: PetFacts, today: string): PetState 
   for (const k of Object.keys(pet.earned)) {
     const [, what, day] = /^(win|quest):(\d{4}-\d\d-\d\d)$/.exec(k) ?? []
     // Won first and logged later the same day still counts, because this looks again every time.
-    if (day && (real.has(day) || day < OLD_RULES_UNTIL)) xp += what === 'win' ? XP_PER_WIN_DAY : XP_PER_CHEST
+    if (day && (real.has(day) || day < OLD_RULES_UNTIL)) xp += what === 'win' ? XP_PER_WIN_DAY : XP_PER_CHEST + chestBonus(pet.earned, day)
   }
   let trophyCount = 0
   let achievementCount = 0
@@ -459,7 +487,15 @@ export function evaluate(pet: PetRow, facts: PetFacts, today: string): PetState 
     chestToday: `quest:${today}` in pet.earned,
     trophyCount,
     achievementCount,
+    talent: talentPoints(pet.earned, real),
+    perks,
+    shielded,
   }
+}
+
+/** Extra chest XP from talents taken on or before that day, so a new perk never pays for old chests. */
+export function chestBonus(earned: Record<string, string>, day: string): number {
+  return takenTalents(earned).reduce((s, id) => s + (earned[`talent:${id}`] <= day ? talentById(id)!.perk.chestXp ?? 0 : 0), 0)
 }
 
 /** What saving a transaction does to the EXP bar: only the day's first log earns XP. A bar that fills stops at 100. */

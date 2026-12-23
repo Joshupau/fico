@@ -9,7 +9,7 @@ export interface NavItem {
 }
 
 /** Pages that live under Manage. They get a back arrow to /manage on small screens. */
-export const MANAGE_ROUTES = ['/budgets', '/goals', '/bills', '/planned', '/wishlist', '/debts', '/investments', '/categories', '/rules', '/pay', '/statistics', '/profile', '/settings', '/pet']
+export const MANAGE_ROUTES = ['/budgets', '/goals', '/bills', '/planned', '/wishlist', '/debts', '/investments', '/categories', '/rules', '/pay', '/statistics', '/profile', '/settings', '/pet', '/talents']
 
 /** The four main destinations, shared by the bottom tab bar and the desktop top nav. */
 export const NAV_ITEMS: NavItem[] = [
@@ -27,6 +27,7 @@ export const PAGE_TITLES: Record<string, string> = {
   '/pet/milestones': 'Trail',
   '/pet/friends': 'Friends',
   '/pet': 'Pet',
+  '/talents': 'Talent tree',
   '/budgets': 'Budgets',
   '/goals': 'Goals',
   '/bills': 'Bills',

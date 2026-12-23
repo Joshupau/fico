@@ -1,6 +1,6 @@
 // Gamified pet rules. Run: npx tsx scripts/test-pet.mts
-import { dailyQuests } from '../utils/quests'
-import { OLD_RULES_UNTIL, XP_PER_CHEST, XP_PER_DAY, XP_PER_WIN_DAY, canSayNoSpend, logDays, noSpendDays, feed, lookBefore, CLOTHES, NO_FACTS, evaluate, levelFor, lockText, cleanName, streaks, toggleWear, clothesBetween, owns, type PetRow } from '../utils/pet'
+import { CHALLENGES, PAGE_MARKS, challengeFor, dailyQuests } from '../utils/quests'
+import { OLD_RULES_UNTIL, XP_PER_CHEST, XP_PER_DAY, XP_PER_WIN_DAY, canSayNoSpend, logDays, noSpendDays, feed, lookBefore, CLOTHES, NO_FACTS, NO_TODAY, evaluate, levelFor, lockText, cleanName, streaks, toggleWear, clothesBetween, owns, type PetRow } from '../utils/pet'
 
 let failures = 0
 const check = (label: string, ok: boolean, extra?: unknown) => {
@@ -92,11 +92,15 @@ check('the bar stops at full', feed({ pct: 95, levelSpan: 50, isMax: false }, fa
 check('max level keeps a full bar', feed({ pct: 100, levelSpan: 0, isMax: true }, false).to === 100)
 check('shape before', lookBefore('egg') === null && lookBefore('young') === 'chick' && lookBefore('peacock') === 'young')
 
-// Daily quests.
-const q0 = dailyQuests({ loggedToday: false, noSpendToday: false, wonToday: false, marks: [] })
-check('three quests, none done', q0.quests.length === 3 && !q0.allDone && q0.quests.every((q) => !q.done))
-check('nothing spent counts as logged', dailyQuests({ loggedToday: false, noSpendToday: true, wonToday: false, marks: [] }).quests[0].done)
-check('all three open the chest', dailyQuests({ loggedToday: true, noSpendToday: false, wonToday: true, marks: ['saw-bills'] }).allDone && !dailyQuests({ loggedToday: true, noSpendToday: false, wonToday: true, marks: [] }).allDone)
+// Daily quests: log something, then the day's challenge.
+const look = CHALLENGES.find((c) => !c.needsEntry)!
+const lookDay = Array.from({ length: 30 }, (_, i) => `2026-12-${String(i + 1).padStart(2, '0')}`).find((d) => challengeFor(d).id === look.id)!
+const q = (o: Partial<Parameters<typeof dailyQuests>[0]>) => dailyQuests({ loggedToday: false, noSpendToday: false, today: NO_TODAY, marks: [], day: lookDay, ...o })
+const q0 = q({})
+check('two quests, none done', q0.quests.length === 2 && !q0.allDone && q0.quests.every((x) => !x.done))
+check('nothing spent counts as logged', q({ noSpendToday: true }).quests[0].done)
+const mark = PAGE_MARKS[look.href!]
+check('both open the chest', q({ loggedToday: true, marks: [mark] }).allDone && !q({ loggedToday: true }).allDone, look)
 const chest = evaluate({ ...pet, earned: { [`quest:${today}`]: today, 'quest:bad': today } }, NO_FACTS, today)
 check('the chest pays once a day', chest.xp === XP_PER_CHEST && chest.chestToday && chest.fresh.length === 0, chest)
 

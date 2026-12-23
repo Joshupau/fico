@@ -86,7 +86,7 @@ export const showBillSettled = (state: PetState | null, bill: string, income: bo
 }
 
 /** The daily quest chest. */
-export const showChest = (name: string) => {
+export const showChest = (name: string, xp: number = XP_PER_CHEST) => {
   playSound('chest')
   return toast(
     <div className="flex items-center gap-3">
@@ -99,7 +99,7 @@ export const showChest = (name: string) => {
       <div className="min-w-0 flex-1">
         <p className="text-sm font-medium leading-snug text-foreground">The chest is open!</p>
         <p className="mt-1 text-xs font-semibold text-muted-foreground">
-          {name} gained {XP_PER_CHEST} XP. New quests tomorrow.
+          {name} gained {xp} XP and 1 talent point. New quests tomorrow.
         </p>
       </div>
     </div>,
