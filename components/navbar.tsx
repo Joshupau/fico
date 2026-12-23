@@ -12,6 +12,8 @@ import {
   ArrowLeft,
   Plus,
 } from 'lucide-react'
+import { format } from 'date-fns'
+import { useQuestStore } from '@/store/quest-store'
 import { useThemeStore } from '@/store/theme-store'
 import { useAuthStore, useUser } from '@/store/auth-store'
 import { useLogout } from '@/queries/auth/auth'
@@ -49,6 +51,12 @@ export default function DNavbar() {
     const rest = params.toString()
     history.replace(location.pathname + (rest ? '?' + rest : ''))
   }, [location.search, location.pathname, history])
+
+  // Opening Bills does the day's "look at your next bill" quest.
+  const markQuest = useQuestStore((s) => s.mark)
+  useEffect(() => {
+    if (location.pathname === '/bills') markQuest(format(new Date(), 'yyyy-MM-dd'), 'saw-bills')
+  }, [location.pathname, markQuest])
 
   const pageTitle = getPageTitle(location.pathname)
   const showBack = isManageSubRoute(location.pathname)

@@ -9,6 +9,7 @@ import { Link } from 'react-router-dom'
 import { format, subDays } from 'date-fns'
 import { ChevronRight, Map as MapIcon, Shirt } from 'lucide-react'
 import { EmptyState } from '@/components/peacock-mascot'
+import { BadgeCase } from '@/components/pet/badge-case'
 import { PixelIcon } from '@/components/pet/pixel-icons'
 import { PixelPet } from '@/components/pet/pixel-pet'
 import { FlagSprite } from '@/components/pet/pixel-sprites'
@@ -125,23 +126,10 @@ export default function PetPage() {
                   {state.trophyCount} of {TROPHIES.length}
                 </span>
               </div>
-              <p className="mt-0.5 px-1 text-sm text-muted-foreground">Earned once, by real money milestones. +100 XP each.</p>
-              <ul className="mt-3 grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-4">
-                {TROPHIES.map((t) => {
-                  const on = state.earned.has(t.id)
-                  return (
-                    <li key={t.id} className="text-center" aria-label={`${t.name}: ${on ? 'earned' : `locked, ${t.how}`}`}>
-                      <div className="relative">
-                        <PixelPet piece={t.id} locked={!on} className="h-28 w-full" />
-                        {/* the ledge the trophies stand on */}
-                        <span aria-hidden="true" className="absolute inset-x-0 -bottom-1 h-2.5 rounded-[3px] bg-gradient-to-b from-muted to-secondary shadow-ios" />
-                      </div>
-                      <p className="mt-3 text-sm font-semibold text-foreground">{t.name}</p>
-                      <p className={cn('text-xs', on ? 'text-gold' : 'text-muted-foreground')}>{on ? 'Earned · +100 XP' : t.how}</p>
-                    </li>
-                  )
-                })}
-              </ul>
+              <p className="mt-0.5 px-1 text-sm text-muted-foreground">Won once, by real money milestones. Tap one to see its story.</p>
+              <div className="mt-3">
+                <BadgeCase state={state} facts={game.facts} earnedOn={game.pet?.earned ?? {}} />
+              </div>
             </section>
             <NameDialog open={naming} onOpenChange={setNaming} current={state.name} />
           </>
