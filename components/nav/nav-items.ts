@@ -25,6 +25,7 @@ export const PAGE_TITLES: Record<string, string> = {
   '/pet/world': 'Map',
   '/pet/dress': 'Dress up',
   '/pet/milestones': 'Trail',
+  '/pet/friends': 'Friends',
   '/pet': 'Pet',
   '/budgets': 'Budgets',
   '/goals': 'Goals',

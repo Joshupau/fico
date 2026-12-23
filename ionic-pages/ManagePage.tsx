@@ -34,6 +34,7 @@ const MANAGE_GROUPS: ManageGroup[] = [
       { label: 'Map', href: '/pet/world', icon: 'signpost', description: 'Walk your pet through four lands', tone: 'bg-primary/10 text-primary' },
       { label: 'Battle', href: '/pet/battle', icon: 'shield', description: 'Collect cards and beat the money monsters', tone: 'bg-destructive/15 text-destructive' },
       { label: 'Trail', href: '/pet/milestones', icon: 'map', description: 'Every level, the clothes on the way, and your streak', tone: 'bg-success/15 text-success' },
+      { label: 'Friends', href: '/pet/friends', icon: 'gift', description: 'See friends\u2019 pets, and invite one for a Friendship scarf', tone: 'bg-accent/15 text-accent' },
     ],
   },
   {
