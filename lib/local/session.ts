@@ -26,7 +26,7 @@ const storageKey = () => {
 }
 
 export async function readCachedSession(): Promise<CachedSession | null> {
-  if (process.env.NODE_ENV !== 'production' && process.env.NEXT_PUBLIC_DEMO === 'on') return demoSession()
+  if (((process.env.NODE_ENV !== 'production' && process.env.NEXT_PUBLIC_DEMO === 'on') || !process.env.NEXT_PUBLIC_SUPABASE_URL)) return demoSession()
   const key = storageKey()
   if (!key) return null
   try {

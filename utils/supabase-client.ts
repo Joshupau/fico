@@ -31,9 +31,11 @@ const webStorage = {
 
 // withOfflineSupport answers from/rpc calls from the on-device database (synced to Supabase in the
 // background) and passes auth, storage and edge functions straight through. See lib/local/.
+// Gamified preview branch: a build without the Supabase settings (a Vercel preview) runs in demo mode
+// on made-up data instead of crashing, so a placeholder address stands in here and is never called.
 export const supabase = withOfflineSupport(createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+  process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://demo.invalid',
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'demo',
   {
     auth: {
       storage: Capacitor.isNativePlatform() ? capacitorPreferencesStorage : webStorage,

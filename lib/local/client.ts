@@ -159,7 +159,7 @@ async function startRuntime(entry: Starting, email?: string, username?: string):
 
   let local: LocalDatabase | null = null
   // Written out (not isDemo()) so production builds drop demo mode and its made-up data entirely.
-  if (process.env.NODE_ENV !== 'production' && process.env.NEXT_PUBLIC_DEMO === 'on') {
+  if (((process.env.NODE_ENV !== 'production' && process.env.NEXT_PUBLIC_DEMO === 'on') || !process.env.NEXT_PUBLIC_SUPABASE_URL)) {
     const { startDemoRuntime } = await import('../demo/runtime')
     return startDemoRuntime(userId, email, username, release)
   }

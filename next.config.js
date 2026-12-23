@@ -1,5 +1,9 @@
 const path = require('path')
 
+// Gamified preview branch: with no Supabase settings (a Vercel preview without them) the app runs in
+// demo mode on made-up data, which needs the Supabase code paths, so the backend defaults to supabase.
+if (!process.env.NEXT_PUBLIC_SUPABASE_URL && !process.env.NEXT_PUBLIC_BACKEND) process.env.NEXT_PUBLIC_BACKEND = 'supabase'
+
 module.exports = {
   basePath: '',
   output: 'export',

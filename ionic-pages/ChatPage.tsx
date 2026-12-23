@@ -40,7 +40,7 @@ const SUGGESTIONS = [
 ]
 
 const MAX_LEN = 2000
-const DEMO = process.env.NODE_ENV !== 'production' && process.env.NEXT_PUBLIC_DEMO === 'on'
+const DEMO = ((process.env.NODE_ENV !== 'production' && process.env.NEXT_PUBLIC_DEMO === 'on') || !process.env.NEXT_PUBLIC_SUPABASE_URL)
 
 function useOnline() {
   const [online, setOnline] = useState(true)
