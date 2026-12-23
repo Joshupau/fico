@@ -4,12 +4,13 @@
 // friends' pets ranked by level. Friends only ever see a pet card (pet name, shape, outfit, level and
 // streak), never money. Data: queries/user/friends/friends.ts (migration 0080).
 
-import { Fragment, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useHistory, useLocation } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
 import { IonContent, IonPage } from '@ionic/react'
 import toast from 'react-hot-toast'
-import { Copy, Share2, Swords, UserPlus } from '@/components/ui/icons'
+import { Copy, Share2, Swords, UserPlus, Zap } from '@/components/ui/icons'
 import { PixelEmoji } from '@/components/ui/pixel-emoji'
 import { EmptyState } from '@/components/peacock-mascot'
 import { PixelPet } from '@/components/pet/pixel-pet'
@@ -23,12 +24,14 @@ import { usePetGame } from '@/hooks/use-pet-game'
 import { cardFor, useSocialSync } from '@/hooks/use-social-sync'
 import { FRIENDS_KEY, recordDuel, useAddFriend, useFriends, useRemoveFriend, useRespond, useSocialMe, type AddResult, type Friend } from '@/queries/user/friends/friends'
 import { PET_KEY, savePet } from '@/queries/user/pet/pet'
+import { challenge } from '@/queries/user/friends/live'
 import { useBattleHand } from '@/store/battle-store'
 import { cardById, validHand } from '@/utils/battle'
 import { rivalFoe, rivalHand } from '@/utils/pvp'
 import { CLOTHES, LOOK_NAME, XP_PER_WIN_DAY, type PetRow, type PetState } from '@/utils/pet'
 import { cleanCode, inviteLink, isCode, showCode } from '@/utils/referral'
 import { cn } from '@/lib/utils'
+import { playSound, requestTune } from '@/lib/sound'
 
 const card = 'rounded-3xl border border-border bg-card shadow-ios'
 const button =
@@ -148,6 +151,8 @@ function AddFriend() {
     }
     mutate(code, {
       onSuccess: (result) => {
+        if (result === 'accepted') playSound('friend')
+        else if (result === 'sent') playSound('challenge')
         setNote({ text: ADD_MESSAGE[result], ok: result === 'sent' || result === 'accepted' })
         if (result === 'sent' || result === 'accepted') setCode('')
       },
@@ -214,7 +219,17 @@ function Requests({ friends }: { friends: Friend[] }) {
               <button
                 type="button"
                 disabled={isPending && variables?.id === f.id}
-                onClick={() => mutate({ id: f.id, accept: true }, { onSuccess: () => toast.success(`You and @${f.username} are friends`) })}
+                onClick={() =>
+                  mutate(
+                    { id: f.id, accept: true },
+                    {
+                      onSuccess: () => {
+                        playSound('friend')
+                        toast.success(`You and @${f.username} are friends`)
+                      },
+                    },
+                  )
+                }
                 className={cn(button, 'h-9 bg-primary text-primary-foreground')}
               >
                 Accept
@@ -286,7 +301,7 @@ function FriendList({ friends, me, onOpen }: { friends: Friend[]; me: { level: n
 }
 
 /** A friend up close: their pet, the score between you, their cards, and Battle. Remove is here too. */
-function FriendSheet({ f, onClose, onBattle }: { f: Friend | null; onClose: () => void; onBattle: (f: Friend) => void }) {
+function FriendSheet({ f, onClose, onBattle, onLive }: { f: Friend | null; onClose: () => void; onBattle: (f: Friend) => void; onLive: (f: Friend) => void }) {
   const [removing, setRemoving] = useState(false)
   const { mutate, isPending } = useRemoveFriend()
   const shown = useRef<Friend | null>(null)
@@ -330,6 +345,11 @@ function FriendSheet({ f, onClose, onBattle }: { f: Friend | null; onClose: () =
                   <Swords className="mr-2 inline h-4 w-4" aria-hidden="true" />
                   Battle {foe.name}
                 </button>
+                <button type="button" onClick={() => onLive(x)} className="-mt-1 h-12 w-full border-2 border-(--ink) bg-card text-base font-semibold text-foreground">
+                  <Zap className="mr-2 inline h-4 w-4" aria-hidden="true" />
+                  Live battle with @{x.username}
+                </button>
+                <p className="-mt-2 text-center text-xs text-muted-foreground">Battle: you play against their pet. Live: they play too, once they accept.</p>
                 <button type="button" onClick={() => setRemoving(true)} className="h-10 text-sm font-semibold text-muted-foreground hover:text-destructive">
                   Remove @{x.username}
                 </button>
@@ -401,7 +421,6 @@ function Duel({ f, state, loggedToday, onLeave }: { f: Friend; state: PetState; 
           lost: `${foe.name} wins this time. Its weak spot is ${foe.weak === 'save' ? 'Save' : foe.weak === 'plan' ? 'Plan' : 'Calm'} cards.`,
         }}
       />
-      <p className="mt-3 px-1 text-center text-xs text-muted-foreground">Your cards: {hand.map((id) => cardById(id)!.name).join(', ')}. Change them on the Battle page.</p>
     </div>
   )
 }
@@ -414,6 +433,10 @@ export default function FriendsPage() {
   const { data: friends, isLoading } = useFriends()
   const [open, setOpen] = useState<Friend | null>(null)
   const [duel, setDuel] = useState<Friend | null>(null)
+  const history = useHistory()
+  // The page stays mounted when another opens on top, so the tune follows the address too.
+  const here = useLocation().pathname === '/pet/friends'
+  useEffect(() => (duel && here ? requestTune('pvp') : undefined), [duel, here])
 
   // Your own pet in the list, so you can see where you stand.
   const me = state
@@ -462,8 +485,18 @@ export default function FriendsPage() {
         f={open}
         onClose={() => setOpen(null)}
         onBattle={(f) => {
+          playSound('versus')
           setOpen(null)
           setDuel(f)
+        }}
+        onLive={(f) => {
+          if (!state) return
+          playSound('challenge')
+          setOpen(null)
+          const mine = cardFor(state, savedHand)
+          challenge(f.id, { username: '', name: mine.petName, look: mine.look, wearing: mine.wearing, level: mine.level, hand: mine.hand })
+            .then((id) => history.push(`/pet/live?match=${id}`))
+            .catch((e) => toast.error(/already waiting/.test(e?.message ?? '') ? 'A challenge is already waiting. Give them a moment.' : 'Could not send the challenge. Check your connection.'))
         }}
       />
     </Shell>

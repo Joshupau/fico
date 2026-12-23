@@ -8,7 +8,7 @@ import { Dialog as DialogPrimitive } from 'radix-ui'
 import { fieldClass } from '@/components/ui/form-sheet'
 import { fillStyle } from '@/lib/motion'
 import { cn } from '@/lib/utils'
-import { useSavePet } from '@/queries/user/pet/pet'
+import { claimPetName, useSavePet } from '@/queries/user/pet/pet'
 import { MAX_LEVEL, NAME_IDEAS, NAME_MAX, cleanName, type PetState } from '@/utils/pet'
 
 /**
@@ -117,9 +117,10 @@ function NameForm({ current, inputRef, onDone }: { current: string; inputRef: Re
   const first = !current
   const [value, setValue] = useState(current)
   const [error, setError] = useState('')
+  const [checking, setChecking] = useState(false)
   const { mutate: save, isPending } = useSavePet()
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
     const name = cleanName(value)
     if (!name) {
@@ -127,17 +128,31 @@ function NameForm({ current, inputRef, onDone }: { current: string; inputRef: Re
       inputRef.current?.focus()
       return
     }
-    if (name !== current) {
-      save(
-        { name },
-        {
-          onSuccess: () => {
-            if (!first) toast.success(`Renamed to ${name}`)
-          },
-          onError: () => toast.error('Could not save the name. Try again.'),
-        }
+    if (name === current) return onDone()
+    // Names are unique across Fico, so check with the server before saving.
+    setChecking(true)
+    const claim = await claimPetName(name)
+    setChecking(false)
+    if (claim !== 'ok') {
+      setError(
+        claim === 'taken'
+          ? `${name} is already taken. Try another name.`
+          : claim === 'bad'
+            ? `Up to ${NAME_MAX} letters.`
+            : 'Can\u2019t check the name right now. Connect to the internet and try again.'
       )
+      inputRef.current?.focus()
+      return
     }
+    save(
+      { name },
+      {
+        onSuccess: () => {
+          if (!first) toast.success(`Renamed to ${name}`)
+        },
+        onError: () => toast.error('Could not save the name. Try again.'),
+      }
+    )
     onDone()
   }
 
@@ -145,7 +160,7 @@ function NameForm({ current, inputRef, onDone }: { current: string; inputRef: Re
     <form onSubmit={submit} noValidate>
       <p className="text-center text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">{first ? 'Name your pet' : 'Rename'}</p>
       <DialogPrimitive.Title className="mt-1 text-center font-heading text-xl font-semibold text-foreground">{first ? 'What should I be called?' : `Not ${current} any more?`}</DialogPrimitive.Title>
-      <DialogPrimitive.Description className="sr-only">Up to {NAME_MAX} letters.</DialogPrimitive.Description>
+      <DialogPrimitive.Description className="sr-only">Up to {NAME_MAX} letters. Every pet in Fico has its own name.</DialogPrimitive.Description>
       <label htmlFor="pet-name" className="sr-only">
         Pet name
       </label>
@@ -189,10 +204,10 @@ function NameForm({ current, inputRef, onDone }: { current: string; inputRef: Re
       {first && <p className="mt-3 text-center text-sm text-muted-foreground">+30 XP for naming me</p>}
       <button
         type="submit"
-        disabled={isPending}
+        disabled={isPending || checking}
         className="mt-4 h-12 w-full rounded-2xl bg-primary text-base font-semibold text-primary-foreground shadow-ios transition-opacity hover:opacity-90 disabled:opacity-60"
       >
-        Save name
+        {checking ? 'Checking\u2026' : 'Save name'}
       </button>
       <DialogPrimitive.Close className="mt-1 h-11 w-full rounded-xl text-sm text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary">
         Cancel

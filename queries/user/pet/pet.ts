@@ -5,7 +5,7 @@
 
 import { useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
-import { supabase } from '@/utils/supabase-client'
+import { supabase, supabaseServer } from '@/utils/supabase-client'
 import { goalProgress } from '@/components/page/goals/goal-progress'
 import type { Goal } from '@/types/goal'
 import { loadSocialFacts } from '@/queries/user/friends/friends'
@@ -68,6 +68,25 @@ export async function savePet(queryClient: QueryClient, patch: PetPatch) {
   if (error) {
     queryClient.setQueryData<PetRow | null>(PET_KEY, (now) => (now ? { ...now, ...Object.fromEntries(Object.keys(patch).map((k) => [k, pet[k as keyof PetRow]])) } : now))
     throw error
+  }
+}
+
+/**
+ * Pet names are unique across Fico (migration 0083), so a name is claimed on the server first. Only
+ * then is it saved like any other change, so a taken name never gets stuck in sync.
+ * 'ok' also when the server doesn't have the check yet; 'offline' when it can't be reached.
+ */
+export async function claimPetName(name: string): Promise<'ok' | 'taken' | 'bad' | 'offline'> {
+  if (!enabledBackend()) return 'ok'
+  try {
+    const { data, error } = await supabaseServer.rpc('pet_claim_name', { p_name: name })
+    if (error) {
+      if (error.code === 'PGRST202' || error.code === '42883') return 'ok'
+      return 'offline'
+    }
+    return data === 'taken' ? 'taken' : data === 'bad' ? 'bad' : 'ok'
+  } catch {
+    return 'offline'
   }
 }
 
