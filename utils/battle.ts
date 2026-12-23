@@ -48,6 +48,26 @@ export interface Monster {
   level: number
   /** Bosses only: added to each hit once it is down to half its HP. */
   rage?: number
+  /** Drawn as this monster (the monster of the day wears another one's look). */
+  sprite?: string
+}
+
+/** A day's twist on the usual rules (utils/daily-foe.ts). Each one is a multiplier, 1 when left out. */
+export interface BattleRules {
+  /** Every heal. */
+  heal?: number
+  /** Every block. */
+  block?: number
+  /** The foe's hits. */
+  foeHit?: number
+  /** The pet's hits. */
+  deal?: number
+  /** Cards of this kind hit 1.5 times harder. */
+  boost?: Kind
+  /** The foe runs off after this many turns. */
+  turns?: number
+  /** The foe's next move is kept hidden, so there is nothing to brace for. */
+  hidden?: boolean
 }
 
 /** In the order they are met. Each one opens when the one before is beaten. */
@@ -179,6 +199,12 @@ export interface Battle {
   intents?: Intent[]
   /** Taken off the foe's first hit (talent perk), then 0. */
   guard?: number
+  /** The monster of the day's twist. */
+  rules?: BattleRules
+  /** Turns left before the foe runs off, with a `turns` rule. */
+  turnsLeft?: number
+  /** Lost because the foe ran off. */
+  fled?: boolean
 }
 
 /**
@@ -204,6 +230,7 @@ export interface BattleOptions {
   fedHp?: number
   /** Taken off the foe's first hit (talent perk). */
   guard?: number
+  rules?: BattleRules
   rng?: () => number
 }
 
@@ -215,6 +242,8 @@ export function startBattle(monster: Monster, hand: string[], level: number, log
   return {
     ...(first ? { intents: [first, rollIntent(first, rng)] } : {}),
     ...(opts.guard ? { guard: opts.guard } : {}),
+    ...(opts.rules ? { rules: opts.rules } : {}),
+    ...(opts.rules?.turns ? { turnsLeft: opts.rules.turns } : {}),
     monster: monster.id,
     level,
     hp: maxHp,
@@ -248,7 +277,7 @@ export const BRACED = 0.25
 
 /** Plays a card and lets the monster answer. `rng` returns 0 to 1. A friend's pet (utils/pvp.ts) is passed as `foe`. */
 export function playTurn(b: Battle, cardId: string, name: string, rng: () => number, foe: Monster | undefined = monsterById(b.monster)): { battle: Battle; steps: Step[] } {
-  const free = cardId === FLAP.id ? FLAP : cardId === BRACE.id && b.intents ? BRACE : null
+  const free = cardId === FLAP.id ? FLAP : cardId === BRACE.id && b.intents && !b.rules?.hidden ? BRACE : null
   const card = free ?? cardById(cardId)
   if (!card || !foe || b.result !== 'on' || (!free && !(b.uses[cardId] > 0))) return { battle: b, steps: [] }
   const steps: Step[] = []
@@ -256,8 +285,9 @@ export function playTurn(b: Battle, cardId: string, name: string, rng: () => num
   const say = (text: string, act?: Step['act']) => steps.push({ text, hp: next.hp, foeHp: next.foeHp, act })
 
   const intent = b.intents?.[0]
+  const rules = b.rules ?? {}
   if (card.power) {
-    const factor = card.kind === foe.weak ? STRONG : card.kind === foe.tough ? WEAK : 1
+    const factor = (card.kind === foe.weak ? STRONG : card.kind === foe.tough ? WEAK : 1) * (rules.deal ?? 1) * (rules.boost === card.kind ? STRONG : 1)
     const braced = intent === 'guard' ? GUARDED : 1
     let dealt = 0
     for (let i = 0; i < (card.hits ?? 1); i++) dealt += Math.max(1, Math.round((card.power + b.level * HIT_PER_LEVEL) * factor * braced * (0.9 + rng() * 0.2)))
@@ -272,7 +302,7 @@ export function playTurn(b: Battle, cardId: string, name: string, rng: () => num
     return { battle: next, steps }
   }
   if (card.heal) {
-    const got = Math.min(card.heal, next.maxHp - next.hp)
+    const got = Math.min(Math.round(card.heal * (rules.heal ?? 1)), next.maxHp - next.hp)
     next.hp += got
     say(got ? `${name} gets ${got} HP back.` : `${name}\u2019s HP is already full.`, 'heal')
   }
@@ -290,9 +320,10 @@ export function playTurn(b: Battle, cardId: string, name: string, rng: () => num
   }
   const [lo, hi] = foe.hit
   const base = Math.max(1, lo + Math.floor(rng() * (hi - lo + 1)) + (next.raged ? foe.rage ?? 0 : 0) - next.softened)
-  const raw = intent === 'heavy' ? Math.round(base * HEAVY) : intent === 'guard' ? Math.max(1, Math.round(base * GUARDED)) : base
+  const plain = Math.round(base * (rules.foeHit ?? 1))
+  const raw = intent === 'heavy' ? Math.round(plain * HEAVY) : intent === 'guard' ? Math.max(1, Math.round(plain * GUARDED)) : plain
   const guard = next.guard ?? 0
-  const hurt = Math.max(0, (card === BRACE ? Math.floor(raw * BRACED) : raw) - (card.block ?? 0) - guard)
+  const hurt = Math.max(0, (card === BRACE ? Math.floor(raw * BRACED) : raw) - Math.round((card.block ?? 0) * (rules.block ?? 1)) - guard)
   if (guard) next.guard = 0
   const move = foe.moves[Math.floor(rng() * foe.moves.length) % foe.moves.length]
   say(intent === 'heavy' ? `${foe.name} winds up a big hit!` : intent === 'guard' ? `${foe.name} braces and swipes.` : `${foe.name} ${move}!`)
@@ -301,6 +332,13 @@ export function playTurn(b: Battle, cardId: string, name: string, rng: () => num
   if (next.hp === 0) {
     next.result = 'lost'
     say(`${name} is tired and needs a rest. Nothing is lost.`, 'pet-rests')
+  } else if (next.turnsLeft !== undefined) {
+    next.turnsLeft--
+    if (next.turnsLeft <= 0) {
+      next.result = 'lost'
+      next.fled = true
+      say(`${foe.name} gets bored and runs off! Nothing is lost.`, 'pet-rests')
+    }
   }
   if (b.intents) next.intents = [b.intents[1], rollIntent(b.intents[1], rng)]
   return { battle: next, steps }

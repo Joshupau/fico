@@ -44,6 +44,8 @@ export const XP_PER_WIN_DAY = 10
 export const XP_PER_CHEST = 15
 /** A boss beaten for the first time (utils/bosses.ts). */
 export const XP_PER_BOSS = 40
+/** First win over the monster of the day (utils/daily-foe.ts), once a day, on a counted day only. */
+export const XP_PER_DAILY = 20
 export const NAME_MAX = 14
 
 export const lookFor = (level: number): Look => (level >= 9 ? 'peacock' : level >= 6 ? 'young' : level >= 3 ? 'chick' : 'egg')
@@ -406,6 +408,10 @@ export interface PetState {
   wonToday: boolean
   /** Today's quest chest is open. */
   chestToday: boolean
+  /** Today's monster of the day is beaten (utils/daily-foe.ts). */
+  dailyToday: boolean
+  /** Monster of the day wins on counted days, all time. */
+  dailyWins: number
   trophyCount: number
   achievementCount: number
   /** Talent tree points (utils/talents.ts). */
@@ -441,6 +447,9 @@ export function evaluate(pet: PetRow, facts: PetFacts, today: string): PetState 
     // Won first and logged later the same day still counts, because this looks again every time.
     if (day && (real.has(day) || day < OLD_RULES_UNTIL)) xp += what === 'win' ? XP_PER_WIN_DAY : XP_PER_CHEST + chestBonus(pet.earned, day)
   }
+  // The monster of the day pays only on a day that really counted, so a faked or empty day earns nothing.
+  const dailyWins = Object.keys(pet.earned).filter((k) => /^daily:\d{4}-\d\d-\d\d$/.test(k) && real.has(k.slice(6)))
+  xp += dailyWins.length * XP_PER_DAILY
   let trophyCount = 0
   let achievementCount = 0
   for (const k of earned) {
@@ -485,6 +494,8 @@ export function evaluate(pet: PetRow, facts: PetFacts, today: string): PetState 
     loot: Object.keys(pet.earned).filter((k) => k.startsWith('loot:')).map((k) => k.slice(5)),
     wonToday: `win:${today}` in pet.earned,
     chestToday: `quest:${today}` in pet.earned,
+    dailyToday: `daily:${today}` in pet.earned,
+    dailyWins: dailyWins.length,
     trophyCount,
     achievementCount,
     talent: talentPoints(pet.earned, real),

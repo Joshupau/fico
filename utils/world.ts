@@ -89,7 +89,7 @@ export type PlaceId = 'bank' | 'shop' | 'post' | 'garden' | 'nest' | 'bridge' | 
 export interface Thing {
   id: string
   land: Land
-  kind: 'place' | 'monster' | 'boss' | 'trophy' | 'sign'
+  kind: 'place' | 'monster' | 'boss' | 'trophy' | 'sign' | 'daily'
   x: number
   y: number
   w: number
@@ -131,6 +131,8 @@ export const THINGS: Thing[] = [
   one('boss', 'grove', 'ogre', 16, 3),
   one('boss', 'lake', 'leech', 1, 8),
   one('boss', 'summit', 'colossus', 15, 4),
+  // Monster of the day (utils/daily-foe.ts): a new one stands here every day.
+  one('daily', 'meadow', 'daily', 12, 8),
 ]
 
 export interface Spot {
@@ -296,6 +298,7 @@ export function talk(t: Thing, facts: WorldFacts, beaten: string[], earned: Set<
     const x = TROPHIES.find((y) => y.id === (t.id as TrophyId))!
     return earned.has(x.id) ? { title: x.name, line: x.message } : { title: 'Dark statue', line: `${x.how} to light it up.` }
   }
+  if (t.kind === 'daily') return { title: 'Monster of the day', line: 'A new monster stands here every day.' }
   return { title: 'Sign', line: SIGNS[t.id] }
 }
 export const landOf = (monster: string): Land => THINGS.find((t) => t.kind === 'monster' && t.id === monster)?.land ?? landAt(1).id
