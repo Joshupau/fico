@@ -323,3 +323,22 @@ export function FlameSprite({ lit, className }: { lit: boolean; className?: stri
   const grid = useMemo(() => FLAME.map((row) => [...row].map((c) => (c === '.' ? '.' : lit ? c : c === 'a' ? 'L' : 'l'))), [lit])
   return <Sprite grid={grid} className={className} />
 }
+
+/* ---------- Logging: the coin the pet eats ---------- */
+
+function coinGrid(): Grid {
+  const g = blank(10, 10)
+  for (let y = 0; y < 10; y++)
+    for (let x = 0; x < 10; x++) {
+      const r = Math.hypot(x - 4.5, y - 4.5)
+      if (r > 5) continue
+      put(g, x, y, r > 3.9 ? (x + y > 10 ? 'q' : 'o') : 'O')
+    }
+  for (let y = 3; y < 7; y++) for (const x of [4, 5]) put(g, x, y, 'o')
+  return g
+}
+
+export function CoinSprite({ className }: { className?: string }) {
+  const grid = useMemo(coinGrid, [])
+  return <Sprite grid={grid} className={className} />
+}

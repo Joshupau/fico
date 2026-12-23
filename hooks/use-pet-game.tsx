@@ -28,7 +28,7 @@ import {
 
 const today = () => format(new Date(), 'yyyy-MM-dd')
 
-const GREW: Record<Exclude<Look, 'egg'>, { title: (name: string) => string; message: string }> = {
+export const GREW: Record<Exclude<Look, 'egg'>, { title: (name: string) => string; message: string }> = {
   chick: { title: (n) => `${n} hatched!`, message: 'The egg cracked open, and the clothes still fit.' },
   young: { title: (n) => `${n} is growing up`, message: 'The first tail feathers are in, and a crest.' },
   peacock: { title: (n) => `${n} is a peacock!`, message: 'The whole tail fan is open.' },
@@ -122,6 +122,7 @@ export function usePetGame({ drive = false }: { drive?: boolean } = {}): PetGame
             highlight: `Level ${after}`,
             extra: unlocked.length ? `New in the wardrobe: ${unlocked.map((c) => `${c.em} ${c.name}`).join(', ')}` : after === 12 ? 'Max level: the name turns gold.' : undefined,
             art: <PixelPet piece={look} wear={state.wearing} className="mx-auto h-36 w-40" />,
+            evolution: grew ? { from: lookFor(before), to: look, wear: state.wearing, name } : undefined,
             actionLabel: unlocked.length ? 'Try it on' : 'Nice',
             onAction: () => history.push(unlocked.length ? '/pet/dress' : '/pet'),
           })

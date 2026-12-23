@@ -40,6 +40,8 @@ const isLocalBucketed = (params?: quickStatsTransactionParams) =>
 // transaction) — without this, wallet balances and dashboard stats stay
 // stale in every screen except the one that happens to call its own refetch.
 export const invalidateTransactionAndWalletQueries = (queryClient: ReturnType<typeof useQueryClient>) => {
+  // The pet's XP and streak come from logged days, so they move with every save.
+  queryClient.invalidateQueries({ queryKey: ['pet', 'facts'] });
   queryClient.invalidateQueries({ queryKey: ["wallets"] });
   queryClient.invalidateQueries({ queryKey: ["wallet"] });
   queryClient.invalidateQueries({ queryKey: ["wallet-total-balance"] });

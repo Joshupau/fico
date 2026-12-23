@@ -13,7 +13,8 @@ import { PixelPet } from '@/components/pet/pixel-pet'
 import { FlagSprite } from '@/components/pet/pixel-sprites'
 import { LevelBar, NameDialog, NameTag, StreakChip } from '@/components/pet/pet-parts'
 import { Skeleton } from '@/components/ui/skeleton'
-import { usePetGame, type PetGame } from '@/hooks/use-pet-game'
+import { celebrate } from '@/store/celebration-store'
+import { GREW, usePetGame, type PetGame } from '@/hooks/use-pet-game'
 import { useSavePet } from '@/queries/user/pet/pet'
 import { cn } from '@/lib/utils'
 import {
@@ -25,6 +26,7 @@ import {
   SLOTS,
   TROPHIES,
   lockText,
+  lookBefore,
   owns,
   toggleWear,
   type PetState,
@@ -248,6 +250,14 @@ const trailPoints = (from: number, to: number) => {
   return pts.join(' ')
 }
 
+/** Plays the last evolution again. Nothing is earned or saved. */
+function replayGrowth(state: PetState) {
+  const from = lookBefore(state.look)
+  if (!from || state.look === 'egg') return
+  const name = state.name || 'Fico'
+  celebrate({ kind: 'confetti', title: GREW[state.look].title(name), message: GREW[state.look].message, evolution: { from, to: state.look, wear: state.wearing, name: () => name } })
+}
+
 export function PetMilestonesPage() {
   const game = usePetGame({ drive: true })
   return (
@@ -261,9 +271,13 @@ export function PetMilestonesPage() {
             <>
               <section className={cn(card, 'p-4 sm:p-5')}>
                 <LevelBar state={state} />
+                {state.look !== 'egg' && (
+                  <button type="button" onClick={() => replayGrowth(state)} className={cn(linkButton, 'mt-4 w-full border border-border bg-secondary text-foreground')}>
+                    <span aria-hidden="true" className="text-xs">▶</span>
+                    Watch {state.name || 'Fico'} grow up again
+                  </button>
+                )}
               </section>
-
-
 
               <div className="mt-6 flex items-baseline justify-between gap-3 px-1">
                 <h2 className="font-heading text-lg font-semibold text-foreground">The trail</h2>

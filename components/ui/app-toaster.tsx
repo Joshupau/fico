@@ -10,8 +10,10 @@ const TONES: Record<string, string> = {
   error: 'bg-destructive/15 text-destructive',
   loading: 'bg-primary/10 text-primary',
   blank: 'bg-primary/10 text-primary',
-  custom: 'bg-primary/10 text-primary',
 }
+
+/** Give a toast this className when its message is a whole scene. */
+export const SCENE_TOAST = 'scene-toast'
 
 function ToastCard({ t }: { t: Toast }) {
   const startY = useRef<number | null>(null)
@@ -36,10 +38,17 @@ function ToastCard({ t }: { t: Toast }) {
           : 'animate-out fade-out slide-out-to-top-2 duration-(--dur-sheet-exit) ease-(--ease-leave) fill-mode-forwards'
       )}
     >
-      <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-full', TONES[t.type] ?? TONES.blank)}>
-        <Icon size={18} className={t.type === 'loading' ? 'animate-spin' : undefined} />
-      </span>
-      <p className="min-w-0 flex-1 text-sm font-medium leading-snug">{resolveValue(t.message, t)}</p>
+      {/* A scene (the pet eating a coin) brings its own picture instead of the icon. */}
+      {t.className === SCENE_TOAST ? (
+        <div className="min-w-0 flex-1">{resolveValue(t.message, t)}</div>
+      ) : (
+        <>
+          <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-full', TONES[t.type] ?? TONES.blank)}>
+            <Icon size={18} className={t.type === 'loading' ? 'animate-spin' : undefined} />
+          </span>
+          <p className="min-w-0 flex-1 text-sm font-medium leading-snug">{resolveValue(t.message, t)}</p>
+        </>
+      )}
     </div>
   )
 }
