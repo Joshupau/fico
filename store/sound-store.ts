@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
 interface SoundState {
-  /** Short sounds: coins, hits, chests, steps. */
+  /** Short sounds: coins, hits, chests, steps. Off until the final set is picked. */
   effects: boolean
   /** A tune on the Map and in battles. Off until turned on, so nothing plays by surprise. */
   music: boolean
@@ -12,5 +12,5 @@ interface SoundState {
 
 /** Kept on this device: a phone and a laptop can differ. */
 export const useSoundStore = create<SoundState>()(
-  persist((set) => ({ effects: true, music: false, setEffects: (effects) => set({ effects }), setMusic: (music) => set({ music }) }), { name: 'fico-sound' })
+  persist((set) => ({ effects: false, music: false, setEffects: (effects) => set({ effects }), setMusic: (music) => set({ music }) }), { name: 'fico-sound' })
 )
