@@ -5,7 +5,7 @@
 // streak), never money. Data: queries/user/friends/friends.ts (migration 0080).
 
 import { Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { useHistory, useLocation } from 'react-router-dom'
+import { Link, useHistory, useLocation } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
 import { IonContent, IonPage } from '@ionic/react'
@@ -480,7 +480,15 @@ export default function FriendsPage() {
           <FriendList friends={friends} me={me} onOpen={setOpen} />
         </>
       ) : null}
-      <p className="px-1 text-sm text-muted-foreground">Friends see only your pet: its name, look, level, streak and battle cards. Never your money.</p>
+      <Link to="/together" className={cn(card, 'flex items-center gap-3 p-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:p-5')}>
+        <PixelEmoji emoji="🏔️" className="size-8 shrink-0" />
+        <span className="min-w-0 flex-1">
+          <span className="block font-heading text-base font-bold text-foreground">Plans with friends</span>
+          <span className="block text-sm text-muted-foreground">Save up together, or plan a trip and split the costs</span>
+        </span>
+        <span aria-hidden="true" className="text-[10px] text-muted-foreground">▶</span>
+      </Link>
+      <p className="px-1 text-sm text-muted-foreground">Friends see only your pet: its name, look, level, streak and battle cards. Never your money, except what you add to a plan you share with them.</p>
       <FriendSheet
         f={open}
         onClose={() => setOpen(null)}

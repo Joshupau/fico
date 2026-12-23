@@ -44,6 +44,7 @@ import BattlePage from '@/ionic-pages/BattlePage';
 import WorldPage from '@/ionic-pages/WorldPage';
 import PetPage, { PetDressPage, PetMilestonesPage } from '@/ionic-pages/PetPage';
 import FriendsPage from '@/ionic-pages/FriendsPage';
+import TogetherPage from '@/ionic-pages/TogetherPage';
 import LiveBattlePage from '@/ionic-pages/LiveBattlePage';
 import { ChallengeListener } from '@/components/pet/challenge-listener';
 import { rememberReferral } from '@/utils/referral';
@@ -102,6 +103,7 @@ const GuardedWorld = withAuth(WorldPage);
 const GuardedPetDress = withAuth(PetDressPage);
 const GuardedPetMilestones = withAuth(PetMilestonesPage);
 const GuardedFriends = withAuth(FriendsPage);
+const GuardedTogether = withAuth(TogetherPage);
 const GuardedLiveBattle = withAuth(LiveBattlePage);
 
 setupIonicReact({
@@ -185,6 +187,7 @@ function AppShellInner() {
           <Route exact path="/pet/dress" component={GuardedPetDress} />
           <Route exact path="/pet/milestones" component={GuardedPetMilestones} />
           <Route exact path="/pet/friends" component={GuardedFriends} />
+          <Route exact path="/together" component={GuardedTogether} />
           <Route exact path="/pet/live" component={GuardedLiveBattle} />
           <Route exact path="/">
             {!isAuthLoading && <Redirect to={isAuthenticated ? '/dashboard' : '/signin'} />}
