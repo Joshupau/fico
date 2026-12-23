@@ -8,7 +8,8 @@ import { PET_KEY, savePet } from '@/queries/user/pet/pet'
 import { monsterById, winRewards } from '@/utils/battle'
 import { bossById, bossRewards } from '@/utils/bosses'
 import { dropLine, rollDrop } from '@/utils/loot'
-import { PET_COLORS, type PetRow, type PetState } from '@/utils/pet'
+import { CLOTHES, PET_COLORS, type PetRow, type PetState } from '@/utils/pet'
+import { seasonOfBoss } from '@/utils/seasons'
 
 const today = () => format(new Date(), 'yyyy-MM-dd')
 
@@ -28,6 +29,8 @@ export function saveFightWin(queryClient: QueryClient, state: PetState, id: stri
   const drop = firstBoss ? null : rollDrop(id, today(), pet.earned, state.dayCounted, pet.id)
   const patch = { ...extra, ...(drop?.patch ?? {}) }
   if (Object.keys(patch).length) savePet(queryClient, { earned: { ...pet.earned, ...patch } }).catch(() => toast.error('Could not save the win. Check your connection and try again.'))
+  const season = seasonOfBoss(id)
+  if (firstBoss && season) return `You won the ${CLOTHES.find((c) => c.id === season.outfit)?.name}! Put it on in Dress up.`
   if (firstBoss) return `The ${PET_COLORS.find((c) => 'from' in c && c.from === `boss:${id}`)?.name} pet color is yours!`
   return (drop && dropLine(drop, (b ?? monsterById(id))!.name)) ?? undefined
 }

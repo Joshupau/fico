@@ -20,6 +20,7 @@ import { useBattleHand } from '@/store/battle-store'
 import { FED_BONUS, MONSTERS, monsterById, monsterState, petMaxHp, validHand } from '@/utils/battle'
 import { BOSSES, bossById, bossState } from '@/utils/bosses'
 import { XP_PER_BOSS } from '@/utils/pet'
+import { inSeason, seasonOfBoss } from '@/utils/seasons'
 import type { PetState } from '@/utils/pet'
 import { skyFor } from '@/utils/pet-scene'
 import { cn } from '@/lib/utils'
@@ -49,6 +50,8 @@ function Arena({ state, loggedToday }: { state: PetState; loggedToday: boolean }
   const boss = bossById(monster.id)
   const bossWoken = (id: string) => {
     const b = bossById(id)
+    // A season boss only comes out in its own month.
+    if (b && seasonOfBoss(b.id) && !inSeason(b.id)) return false
     return !!b && bossState(b, state.beaten, new Set(state.bosses.map((x) => `boss:${x}`))) !== 'asleep'
   }
   const name = state.name || 'Fico'
@@ -153,7 +156,7 @@ function Arena({ state, loggedToday }: { state: PetState; loggedToday: boolean }
       <div className="mt-7 flex items-baseline justify-between gap-3 px-1">
         <h2 className="font-heading text-lg font-semibold text-foreground">Bosses</h2>
         <span className="text-sm text-muted-foreground">
-          {state.bosses.length} of {BOSSES.length} beaten
+          {state.bosses.filter((id) => BOSSES.some((b) => b.id === id)).length} of {BOSSES.length} beaten
         </span>
       </div>
       <p className="mt-0.5 px-1 text-sm text-muted-foreground">Each land has one. It wakes up when the last monster of its land is beaten.</p>
