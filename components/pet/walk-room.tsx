@@ -10,6 +10,7 @@ import { isRiding } from '@/components/pet/mount-art'
 import { PixelPet } from '@/components/pet/pixel-pet'
 import { KEEPERS, KeeperSprite } from '@/components/pet/room-scene'
 import { TrailFollower, useTrail } from '@/components/pet/sub-pet-art'
+import { StepDust, useStepTiming } from '@/components/pet/walker'
 import { TextBox } from '@/components/pet/text-box'
 import { Pad } from '@/ionic-pages/WorldPage'
 import { playSound } from '@/lib/sound'
@@ -342,6 +343,7 @@ function Board({ room, spot, stepMs, state, residents, onTile, label }: { room: 
   const keeperAt = KEEPER_AT
   const beds = ROOM_THINGS.find((t) => t.id === 'collection')!
   const trail = useTrail(spot, roomCanStand, room)
+  const timing = useStepTiming(spot.x, spot.y, stepMs)
   return (
     <div
       ref={view}
@@ -366,9 +368,10 @@ function Board({ room, spot, stepMs, state, residents, onTile, label }: { room: 
             <KeeperSprite room={room} className="h-full w-full" />
           </div>
           <TrailFollower wear={state.drawn} trail={trail} tile={tile} stepMs={stepMs} />
-          <div className="world-slide absolute" style={{ zIndex: spot.y * 2 + 3, width: tile, height: tile, transform: `translate(${spot.x * tile}px, ${spot.y * tile}px)`, transitionDuration: `${stepMs}ms` }}>
-            <div key={`${spot.x},${spot.y}`} className="world-hop absolute bottom-0" style={isRiding(state.drawn) ? { left: -tile, width: tile * 3, height: tile * 3 } : { left: -tile / 6, width: tile * 1.33, height: tile * 1.66 }}>
-              <PixelPet ride piece={state.look} wear={state.drawn} spin={false} facing={TURN[spot.dir]} className="h-full w-full" />
+          <StepDust x={spot.x} y={spot.y} tile={tile} dir={spot.dir} big={isRiding(state.drawn)} />
+          <div className="world-slide absolute" style={{ zIndex: spot.y * 2 + 3, width: tile, height: tile, transform: `translate(${spot.x * tile}px, ${spot.y * tile}px)`, ...timing }}>
+            <div className="absolute bottom-0" style={isRiding(state.drawn) ? { left: -tile, width: tile * 3, height: tile * 3 } : { left: -tile / 6, width: tile * 1.33, height: tile * 1.66 }}>
+              <PixelPet ride piece={state.look} wear={state.drawn} spin={false} facing={TURN[spot.dir]} step={`${room}:${spot.x},${spot.y}`} stepMs={stepMs} className="h-full w-full" />
             </div>
           </div>
         </div>

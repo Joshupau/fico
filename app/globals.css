@@ -228,6 +228,8 @@
   transform: translateX(calc((var(--fill, 0) - 1) * 100%));
   transition: transform var(--dur-move) var(--ease-move);
 }
+/* The HP just lost stays light for a moment behind the bar, then drains away, so a hit's size shows. */
+.hp-ghost { position: absolute; inset: 0; background: #fff6d6; transition-duration: 520ms; transition-delay: 380ms; }
 
 h1, h2, h3, h4, h5, h6 {
   font-family: var(--font-heading);
@@ -324,13 +326,81 @@ h1, h2, h3, h4, h5, h6,
   animation: game-bob 1.2s steps(1, end) infinite;
 }
 
-/* The walkable world: the camera and the pet slide one tile per step, and the pet bobs as it lands. */
-@keyframes world-hop {
-  50% { transform: translateY(-3px); }
-}
+/* The walkable world: walkers slide one tile per step (their stride is the pet's rig). */
 @media (prefers-reduced-motion: no-preference) {
   .world-slide { transition-property: transform; transition-timing-function: linear; }
-  .world-hop { animation: world-hop 170ms steps(2, end); }
+}
+
+/* Dust kicked up from the tile a walker steps off (components/pet/walker.tsx): two pixel puffs that
+   drift back and fade in three steps. */
+.step-dust { display: none; }
+.step-dust > i { position: absolute; bottom: 0; background: #F4EEE0; box-shadow: 0 0 0 1px #0B10204D; opacity: 0; }
+@keyframes step-dust {
+  0% { opacity: 0.9; transform: translate(0, 0) scale(1); }
+  100% { opacity: 0; transform: translate(var(--dx, 0px), -5px) scale(0.5); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .step-dust { display: block; }
+  .step-dust > i { animation: step-dust 320ms steps(3, end) both; }
+}
+
+/* Monster bones (components/pet/monster-sprites.tsx). Each part of a flat monster is its own group,
+   turning about its joint (transform-origin is set per part; --s is its side, -1 left or 1 right, and
+   --i its number among parts of its kind). Moves are a pixel or a few degrees, mostly in steps, so they
+   read as pixel-art frames. --beat offsets each monster so a field of them doesn't move in step. */
+.rig .rb-all { transform-origin: 16px 28px; }
+@keyframes rig-breathe { 0%, 100% { transform: none; } 25%, 75% { transform: scale(1, 1.02); } 50% { transform: scale(1, 1.045); } }
+@keyframes rig-look { 0%, 38%, 100% { transform: none; } 46%, 66% { transform: translate(-1px, 0); } 76% { transform: translate(0, -1px); } }
+@keyframes rig-blink { 0%, 93%, 100% { transform: none; } 95.5% { transform: scale(1, 0.15); } }
+@keyframes rig-flap { 0%, 100% { transform: none; } 50% { transform: rotate(calc(var(--s) * -22deg)); } }
+@keyframes rig-flap-rest { 0%, 72%, 100% { transform: none; } 78% { transform: rotate(calc(var(--s) * -18deg)); } 84% { transform: rotate(calc(var(--s) * -4deg)); } 90% { transform: rotate(calc(var(--s) * -14deg)); } }
+@keyframes rig-sway { 0%, 100% { transform: rotate(calc(var(--s) * -3deg)); } 50% { transform: rotate(calc(var(--s) * 6deg)); } }
+@keyframes rig-wag { 0%, 100% { transform: rotate(calc(var(--s) * -9deg)); } 50% { transform: rotate(calc(var(--s) * 7deg)); } }
+@keyframes rig-twitch { 0%, 84%, 100% { transform: none; } 88% { transform: rotate(calc(var(--s) * -14deg)); } 92% { transform: none; } 95% { transform: rotate(calc(var(--s) * -8deg)); } }
+@keyframes rig-lift { 0%, 100% { transform: none; } 50% { transform: translate(0, -1px); } }
+@keyframes rig-puff { 0%, 100% { transform: none; } 50% { transform: scale(1.1); } }
+@keyframes rig-hover { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(0, -1.5px); } }
+@keyframes rig-step { 0%, 100% { transform: none; } 50% { transform: translate(0, -1.5px) rotate(12deg); } }
+@keyframes rig-walkbob { 0%, 100% { transform: none; } 50% { transform: translate(0, -1px) scale(1, 1.02); } }
+@keyframes rig-strike {
+  0%, 100% { transform: none; }
+  30% { transform: translate(2px, 0) rotate(5deg); }
+  55% { transform: translate(-6px, 0) rotate(-7deg) scale(1.04, 0.96); }
+  75% { transform: translate(-2px, 0) rotate(-2deg); }
+}
+@keyframes rig-strike-head { 0%, 100% { transform: none; } 30% { transform: translate(1px, -1px); } 55% { transform: translate(-2px, 1px); } }
+@keyframes rig-strike-limb { 0%, 100% { transform: none; } 30% { transform: rotate(calc(var(--s) * -34deg)); } 55% { transform: rotate(calc(var(--s) * 22deg)); } }
+@keyframes rig-flinch {
+  0%, 100% { transform: none; }
+  14% { transform: translate(4px, 0) skewX(-8deg); }
+  40% { transform: translate(2px, 0) skewX(-3deg); }
+  70% { transform: translate(-1px, 0); }
+}
+@keyframes rig-flinch-head { 0%, 100% { transform: none; } 14% { transform: translate(2px, -1px) rotate(10deg); } 50% { transform: translate(1px, 0) rotate(4deg); } }
+@keyframes rig-squint { 0%, 100% { transform: scale(1, 0.2); } }
+@media (prefers-reduced-motion: no-preference) {
+  .rig .rb-body { animation: rig-breathe 2.4s steps(1, end) var(--beat, 0s) infinite; }
+  .rig .rb-head { animation: rig-look 5.2s steps(1, end) var(--beat, 0s) infinite; }
+  .rig .rb-eye { animation: rig-blink 4.4s steps(1, end) calc(var(--beat, 0s) * 1.7) infinite; }
+  .rig .rb-wing { animation: rig-flap-rest 3.6s ease-in-out var(--beat, 0s) infinite; }
+  .rig-float .rb-wing { animation: rig-flap 0.56s ease-in-out calc(var(--i) * 0.08s) infinite; }
+  .rig .rb-arm { animation: rig-sway 2.6s ease-in-out calc(var(--beat, 0s) + var(--i) * 0.4s) infinite; }
+  .rig .rb-tail { animation: rig-wag 1.5s ease-in-out var(--beat, 0s) infinite; }
+  .rig .rb-ear { animation: rig-twitch 3.4s steps(1, end) calc(var(--beat, 0s) + var(--i) * 0.2s) infinite; }
+  .rig .rb-item { animation: rig-lift 2.4s steps(1, end) calc(var(--beat, 0s) - 0.3s - var(--i) * 0.5s) infinite; }
+  .rig .rb-puff { animation: rig-puff 1.2s steps(2, end) var(--beat, 0s) infinite; }
+  .rig-float .rb-all { animation: rig-hover 2.2s ease-in-out var(--beat, 0s) infinite; }
+  /* Walking (a sub pet on the trail): legs take turns, the body bobs on each step. */
+  .rig-walk .rb-leg { animation: rig-step 0.34s steps(2, end) calc(var(--i) * -0.17s) infinite; }
+  .rig-walk .rb-body { animation: rig-walkbob 0.17s steps(2, end) infinite; }
+  /* Battle: wind up away from the pet, lunge at it, settle; or get knocked back and squint. */
+  .rig-attack .rb-all { animation: rig-strike 0.5s ease-out both; }
+  .rig-attack .rb-head { animation: rig-strike-head 0.5s ease-out both; }
+  .rig-attack .rb-arm, .rig-attack .rb-wing, .rig-attack .rb-tail { animation: rig-strike-limb 0.5s ease-out both; }
+  .rig-hurt .rb-all { animation: rig-flinch 0.4s ease-out both; }
+  .rig-hurt .rb-head { animation: rig-flinch-head 0.4s ease-out both; }
+  .rig-hurt .rb-eye { animation: rig-squint 0.4s steps(1, end) both; }
+  .rig-off .rb, .rig-off .rb-all { animation-play-state: paused; }
 }
 
 /* Logging: a coin arcs in from the right, the pet hops as it eats it. */
@@ -390,6 +460,53 @@ h1, h2, h3, h4, h5, h6,
 @keyframes bt-gone {
   0% { opacity: 1; }
   100% { opacity: 0; transform: translateY(24px); }
+}
+/* Battle pops (components/pet/hit-pops.tsx): damage rises from whoever is hit and fades. A crit-look hit is
+   bigger, punches in, bursts and shakes the field. With reduced motion they stand still and stay readable. */
+.bt-pop { transform: translateX(-50%); }
+.bt-pop-ink {
+  text-shadow: 2px 0 0 var(--ink), -2px 0 0 var(--ink), 0 2px 0 var(--ink), 0 -2px 0 var(--ink), 2px 2px 0 var(--ink), -2px 2px 0 var(--ink), 2px -2px 0 var(--ink), -2px -2px 0 var(--ink), 0 4px 0 rgb(0 0 0 / 0.35);
+}
+.bt-burst {
+  background: conic-gradient(from 0deg, #FFD064 0 10%, transparent 0 20%, #FF8A5B 0 30%, transparent 0 40%, #FFD064 0 50%, transparent 0 60%, #FF8A5B 0 70%, transparent 0 80%, #FFD064 0 90%, transparent 0);
+  clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+  opacity: 0.9;
+}
+.bt-flash { position: absolute; inset: 0; pointer-events: none; background: white; opacity: 0; z-index: 5; }
+@media (prefers-reduced-motion: no-preference) {
+  .bt-pop { animation: bt-pop 1100ms var(--ease-appear) both; }
+  .bt-pop-big { animation: bt-pop-big 1300ms var(--ease-appear) both; }
+  .bt-pop-big .bt-burst { animation: bt-burst 520ms var(--ease-appear) both; }
+  .bt-shake { animation: bt-shake 320ms steps(8, end) 80ms; }
+  .bt-flash { animation: bt-flash 260ms var(--ease-leave) 60ms; }
+}
+@keyframes bt-pop {
+  0% { opacity: 0; transform: translate(-50%, 10px) scale(0.7); }
+  15% { opacity: 1; transform: translate(-50%, -6px) scale(1.1); }
+  25% { transform: translate(-50%, -8px) scale(1); }
+  75% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -34px); }
+}
+@keyframes bt-pop-big {
+  0% { opacity: 0; transform: translate(-50%, 0) scale(2.2); }
+  12% { opacity: 1; transform: translate(-50%, -6px) scale(0.9); }
+  20% { transform: translate(-50%, -8px) scale(1.15); }
+  30% { transform: translate(-50%, -8px) scale(1); }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -30px); }
+}
+@keyframes bt-burst {
+  0% { transform: translate(-50%, -50%) scale(0.2) rotate(0deg); opacity: 1; }
+  100% { transform: translate(-50%, -50%) scale(1.6) rotate(40deg); opacity: 0; }
+}
+@keyframes bt-shake {
+  0%, 50% { transform: translate(-4px, 2px); }
+  25%, 75% { transform: translate(4px, -2px); }
+  100% { transform: none; }
+}
+@keyframes bt-flash {
+  0% { opacity: 0.55; }
+  100% { opacity: 0; }
 }
 /* The deck: a console with four slots. A card stands in the well and its foot goes behind the lip.
    The flight into a slot is in components/pet/deck.tsx. */

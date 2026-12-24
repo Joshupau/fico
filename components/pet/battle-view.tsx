@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { BookCard, MoveButton } from '@/components/pet/battle-card'
 import { BattleScreen } from '@/components/pet/battle-screen'
 import { FieldArt } from '@/components/pet/home-field'
+import { HitPops, hasBig } from '@/components/pet/hit-pops'
 import { HpBar } from '@/components/pet/hp-bar'
 import { MonsterSprite } from '@/components/pet/monster-sprites'
 import { PixelPet } from '@/components/pet/pixel-pet'
@@ -82,6 +83,8 @@ export function BattleView({ monster, hand, state, loggedToday, onWin, onAgain, 
   const foeHp = step?.foeHp ?? battle.foeHp
   const act = playing ? step?.act : undefined
   const foeGone = battle.result === 'won' && (over || act === 'foe-out')
+  const pops = playing ? step?.pops ?? [] : []
+  const big = hasBig(pops)
 
   const next = () => setAt((n) => n + 1)
   useEffect(() => {
@@ -92,9 +95,10 @@ export function BattleView({ monster, hand, state, loggedToday, onWin, onAgain, 
 
   useEffect(() => {
     // A friend battle ends with its own sounds: Champion for a win, Good game for a loss.
-    const sound = act && (rival && act === 'pet-rests' ? 'pvpLose' : STEP_SOUND[act])
+    // A hit with the crit look (a weak spot) plays the Combo sound in place of the punch.
+    const sound = act && (rival && act === 'pet-rests' ? 'pvpLose' : act === 'hit-foe' && hasBig(step?.pops) ? 'crit' : STEP_SOUND[act])
     if (sound) playSound(sound)
-  }, [act, at, rival])
+  }, [act, at, rival, step])
   useEffect(() => {
     if (over && battle.result === 'won') playSound(rival ? 'pvpWin' : 'win')
   }, [over, battle.result, rival])
@@ -172,11 +176,12 @@ export function BattleView({ monster, hand, state, loggedToday, onWin, onAgain, 
           {climb.label}
         </p>
       )}
-      <div className="relative h-64 overflow-hidden border-2 border-(--ink)">
+      <div key={big ? `shake-${at}-${steps.length}` : 'field'} className={cn('relative h-64 overflow-hidden border-2 border-(--ink)', big && 'bt-shake')}>
         <FieldArt sky={sky} />
+        {big && <span className="bt-flash" />}
         <div className="absolute inset-y-0 left-1/2 w-full max-w-[26rem] -translate-x-1/2">
           <div key={`foe-${at}-${steps.length}`} className={cn('absolute right-[6%] top-[13%] h-26', act === 'hit-foe' && 'bt-hit', act === 'hit-pet' && 'bt-lunge-left', foeGone && 'bt-gone')}>
-            {rival ? rival.art : <MonsterSprite id={monster.sprite ?? monster.id} label={monster.name} className="h-full w-auto" />}
+            {rival ? rival.art : <MonsterSprite id={monster.sprite ?? monster.id} label={monster.name} act={act === 'hit-pet' ? { pose: 'attack', key: `${at}-${steps.length}` } : act === 'hit-foe' ? { pose: 'hurt', key: `${at}-${steps.length}` } : null} className="h-full w-auto" />}
           </div>
           <div className="game-window absolute left-3 top-3 w-[46%] px-2.5 py-1.5">
             <p className="truncate font-heading text-base leading-tight text-foreground">{monster.name}</p>
@@ -199,9 +204,15 @@ export function BattleView({ monster, hand, state, loggedToday, onWin, onAgain, 
             )}
           </div>
 
+          <div className="absolute right-[6%] top-[13%] h-26 w-24">
+            <HitPops key={`fp-${at}-${steps.length}`} pops={pops.filter((p) => p.on === 'foe')} />
+          </div>
           <div key={`pet-${at}-${steps.length}`} className={cn('absolute bottom-3 left-[calc(24%-4rem)] h-32 w-32', act === 'hit-pet' && 'bt-hit', act === 'hit-foe' && 'bt-lunge-right', act === 'heal' && 'bt-hop')}>
-            <PixelPet piece={state.look} wear={state.drawn} spin={false} facing={FACING} label={name} className="h-full w-full" />
+            <PixelPet piece={state.look} wear={state.drawn} spin={false} facing={FACING} label={name} act={act === 'hit-foe' ? { pose: 'attack', key: `${at}-${steps.length}` } : act === 'hit-pet' ? { pose: 'hurt', key: `${at}-${steps.length}` } : null} className="h-full w-full" />
             <Follower wear={state.drawn} />
+          </div>
+          <div className="absolute bottom-3 left-[calc(24%-4rem)] h-32 w-32">
+            <HitPops key={`pp-${at}-${steps.length}`} pops={pops.filter((p) => p.on === 'pet')} className="top-0" />
           </div>
           <div className="game-window absolute bottom-3.5 right-3 w-[48%] px-2.5 py-1.5">
             <p className="flex items-baseline justify-between gap-2 font-heading text-base leading-tight text-foreground">

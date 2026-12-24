@@ -6,7 +6,7 @@
 // Its HP grows with the party, faster than its hits do, so four pets have a longer fight than one. What a party adds: two or more
 // attacks of the same kind in one turn are a combo, and a heal also gives half to the others.
 
-import { FLAP, HIT_PER_LEVEL, KIND_NAME, cardById, petMaxHp, type Card, type Kind } from './battle'
+import { FLAP, HIT_PER_LEVEL, KIND_NAME, cardById, hitPops, petMaxHp, type Card, type Kind, type Pop } from './battle'
 import type { Boss } from './bosses'
 import { handOf, seeded, type Side } from './live-pvp'
 
@@ -44,6 +44,8 @@ export interface TeamStep {
   /** Seats that play or are hit in this step. */
   who: number[]
   act?: 'hit-boss' | 'hit-pets' | 'heal' | 'boss-out' | 'rest'
+  /** What pops up over the boss ('boss') or a seat. */
+  pops?: Pop[]
 }
 
 export const teamBossHp = (boss: Boss, party: number) => Math.round(boss.hp * (1 + HP_PER_EXTRA * (party - 1)))
@@ -74,7 +76,7 @@ export function playTeamTurn(boss: Boss, seats: Seat[], state: TeamState, picks:
   if (state.result !== 'on') return { state, steps: [] }
   const next: TeamState = { ...state, turn: state.turn + 1, hp: [...state.hp], uses: state.uses.map((u) => ({ ...u })) }
   const steps: TeamStep[] = []
-  const say = (text: string, who: number[] = [], act?: TeamStep['act']) => steps.push({ text, hp: [...next.hp], bossHp: next.bossHp, who, act })
+  const say = (text: string, who: number[] = [], act?: TeamStep['act'], pops?: Pop[]) => steps.push({ text, hp: [...next.hp], bossHp: next.bossHp, who, act, ...(pops ? { pops } : {}) })
   const up = seats.map((_, i) => i).filter((i) => isIn(seats[i], state.turn) && state.hp[i] > 0)
   const name = (i: number) => seatName(seats[i])
 
@@ -96,12 +98,14 @@ export function playTeamTurn(boss: Boss, seats: Seat[], state: TeamState, picks:
     if (!card.power) continue
     const spot = card.kind === boss.weak ? 1.5 : card.kind === boss.tough ? 0.6 : 1
     const combo = card !== FLAP && attacks[card.kind]! >= 2 ? COMBO : 1
-    let dealt = 0
-    for (let h = 0; h < (card.hits ?? 1); h++) dealt += Math.max(1, Math.round((card.power + seats[i].level * HIT_PER_LEVEL) * spot * combo * (0.9 + rng() * 0.2)))
+    const hits: number[] = []
+    for (let h = 0; h < (card.hits ?? 1); h++) hits.push(Math.max(1, Math.round((card.power + seats[i].level * HIT_PER_LEVEL) * spot * combo * (0.9 + rng() * 0.2))))
+    const dealt = hits.reduce((a, n) => a + n, 0)
     // Everyone rolls even once the boss is down, so the numbers stay the same on every phone.
     if (next.bossHp === 0) continue
     next.bossHp = Math.max(0, next.bossHp - dealt)
-    say(`${name(i)}: ${card.name}! ${spot > 1 ? 'Weak spot, ' : ''}${dealt} damage.`, [i], 'hit-boss')
+    const big = spot > 1 || combo > 1
+    say(`${name(i)}: ${card.name}! ${spot > 1 ? 'Weak spot, ' : ''}${dealt} damage.`, [i], 'hit-boss', hitPops('boss', hits, big ? 'big' : spot < 1 ? 'soft' : 'dmg', spot > 1 ? 'Weak spot!' : combo > 1 ? 'Combo!' : spot < 1 ? 'Resists' : undefined))
   }
   if (next.bossHp === 0) {
     next.result = 'won'
@@ -111,16 +115,21 @@ export function playTeamTurn(boss: Boss, seats: Seat[], state: TeamState, picks:
 
   for (const [i, card] of cards) {
     if (card.heal) {
-      for (const j of up) next.hp[j] = Math.min(next.maxHp[j], next.hp[j] + (j === i ? card.heal : Math.round(card.heal / 2)))
-      say(up.length > 1 ? `${name(i)}: ${card.name}! Everyone gets some HP back.` : `${name(i)}: ${card.name}! Some HP is back.`, up, 'heal')
+      const pops: Pop[] = []
+      for (const j of up) {
+        const was = next.hp[j]
+        next.hp[j] = Math.min(next.maxHp[j], next.hp[j] + (j === i ? card.heal : Math.round(card.heal / 2)))
+        if (next.hp[j] > was) pops.push({ on: j, kind: 'heal', text: `+${next.hp[j] - was}` })
+      }
+      say(up.length > 1 ? `${name(i)}: ${card.name}! Everyone gets some HP back.` : `${name(i)}: ${card.name}! Some HP is back.`, up, 'heal', pops)
     }
     if (card.soften) next.softened = Math.min(Math.floor((boss.hit[0] * 2) / 3), next.softened + card.soften)
   }
-  if (next.softened > state.softened) say(`${boss.name} will hit softer now.`)
+  if (next.softened > state.softened) say(`${boss.name} will hit softer now.`, [], undefined, [{ on: 'boss', kind: 'status', text: 'Softer' }])
 
   if (!next.raged && next.bossHp * 2 <= next.bossMaxHp) {
     next.raged = true
-    say(`${boss.name} is furious! Its hits get harder.`)
+    say(`${boss.name} is furious! Its hits get harder.`, [], undefined, [{ on: 'boss', kind: 'status', text: 'Furious!' }])
   }
 
   const [lo, hi] = boss.hit
@@ -131,7 +140,8 @@ export function playTeamTurn(boss: Boss, seats: Seat[], state: TeamState, picks:
   })
   up.forEach((i, n) => (next.hp[i] = Math.max(0, next.hp[i] - hurt[n])))
   const hit = up.filter((_, n) => hurt[n] > 0)
-  say(`${boss.name} ${move}! ${hit.length ? (up.length === 1 ? `${name(hit[0])} loses ${hurt[0]} HP.` : hit.length === up.length ? 'Everyone is hit.' : `${list(hit.map(name))} ${hit.length > 1 ? 'are' : 'is'} hit.`) : 'All of it is blocked!'}`, hit, 'hit-pets')
+  const hurtPops: Pop[] = up.map((i, n) => (hurt[n] ? { on: i, kind: cards.get(i)?.block ? 'soft' : 'dmg', text: `-${hurt[n]}` } : { on: i, kind: 'block', text: 'Blocked!' }))
+  say(`${boss.name} ${move}! ${hit.length ? (up.length === 1 ? `${name(hit[0])} loses ${hurt[0]} HP.` : hit.length === up.length ? 'Everyone is hit.' : `${list(hit.map(name))} ${hit.length > 1 ? 'are' : 'is'} hit.`) : 'All of it is blocked!'}`, hit, 'hit-pets', hurtPops)
   const down = up.filter((i) => next.hp[i] === 0)
   if (down.length) say(`${list(down.map(name))} ${down.length > 1 ? 'need' : 'needs'} a rest.`, down, 'rest')
 

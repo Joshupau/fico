@@ -8,15 +8,16 @@ import { MonsterSprite } from '@/components/pet/monster-sprites'
 import { cn } from '@/lib/utils'
 import { SUB_RARITY, buddyOf, type Found } from '@/utils/sub-pets'
 import { follow, type At, type Trail } from '@/utils/trail'
+import { useStepTiming, useWalking } from '@/components/pet/walker'
 
 /** Shiny colors: the same art, turned around the color wheel. */
 const SHINY_FILTER = 'hue-rotate(150deg) saturate(1.35) brightness(1.08)'
 
-export function SubPetSprite({ found, hidden, flip = true, label, className }: { found: Found; /** Not found yet: a dark shape. */ hidden?: boolean; /** Face right, like the pet. */ flip?: boolean; label?: string; className?: string }) {
+export function SubPetSprite({ found, hidden, flip = true, walking, label, className }: { found: Found; /** Not found yet: a dark shape. */ hidden?: boolean; /** Face right, like the pet. */ flip?: boolean; /** Mid-step on the trail: its legs take turns. */ walking?: boolean; label?: string; className?: string }) {
   return (
     <span className={cn('relative inline-block', className)}>
       <span className="block h-full w-full" style={{ transform: flip ? 'scaleX(-1)' : undefined, filter: found.shiny && !hidden ? SHINY_FILTER : undefined }}>
-        <MonsterSprite id={found.pet.from} hidden={hidden} label={label} className="h-full w-full" />
+        <MonsterSprite id={found.pet.from} hidden={hidden} walking={walking} label={label} className="h-full w-full" />
       </span>
       {found.shiny && !hidden && <Sparkle className="absolute -right-0.5 -top-0.5 size-[30%]" />}
     </span>
@@ -64,11 +65,13 @@ export function useTrail(at: At, canStand: (x: number, y: number) => boolean, re
  */
 export function TrailFollower({ wear, trail, tile, stepMs }: { wear: string[]; trail: Trail; tile: number; stepMs: number }) {
   const b = buddyOf(wear)
+  const walking = useWalking(`${trail.x},${trail.y}`, stepMs)
+  const timing = useStepTiming(trail.x, trail.y, stepMs)
   if (!b) return null
   return (
-    <div className="world-slide pointer-events-none absolute" style={{ zIndex: trail.y * 2 + 3, width: tile, height: tile, transform: `translate(${trail.x * tile}px, ${trail.y * tile}px)`, transitionDuration: `${stepMs}ms` }}>
-      <span key={`${trail.x},${trail.y}`} className="world-hop absolute bottom-0 left-[5%] block h-[80%] w-[90%]">
-        <SubPetSprite found={b} flip={trail.face === 'right'} className="h-full w-full" />
+    <div className="world-slide pointer-events-none absolute" style={{ zIndex: trail.y * 2 + 3, width: tile, height: tile, transform: `translate(${trail.x * tile}px, ${trail.y * tile}px)`, ...timing }}>
+      <span className="absolute bottom-0 left-[5%] block h-[80%] w-[90%]">
+        <SubPetSprite found={b} flip={trail.face === 'right'} walking={walking} className="h-full w-full" />
       </span>
     </div>
   )

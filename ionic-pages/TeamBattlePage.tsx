@@ -12,6 +12,7 @@ import toast from 'react-hot-toast'
 import { KindTag, MoveButton } from '@/components/pet/battle-card'
 import { BattleScreen } from '@/components/pet/battle-screen'
 import { FieldArt } from '@/components/pet/home-field'
+import { HitPops, hasBig } from '@/components/pet/hit-pops'
 import { HpBar } from '@/components/pet/hp-bar'
 import { MonsterSprite } from '@/components/pet/monster-sprites'
 import { PixelPet } from '@/components/pet/pixel-pet'
@@ -170,9 +171,11 @@ function Fight({ fight, boss, nudge, onBack }: { fight: TeamFight; boss: Boss; n
     setSeen(seen + 1)
   }, [animating, seen, turn, shown.result, fight.id, boss, seats, moves])
   const step = animating ? steps[at] : undefined
+  const pops = step?.pops ?? []
+  const big = hasBig(pops)
   useEffect(() => {
     if (!step) return
-    const sound = step.act && (step.act === 'hit-pets' && !step.who.includes(me) ? (step.who.length ? 'hit' : 'block') : SOUND[step.act])
+    const sound = step.act && (step.act === 'hit-pets' && !step.who.includes(me) ? (step.who.length ? 'hit' : 'block') : step.act === 'hit-boss' && hasBig(step.pops) ? 'crit' : SOUND[step.act])
     if (sound) playSound(sound)
     const t = window.setTimeout(() => setAt((n) => n + 1), stepMs(step.text))
     return () => clearTimeout(t)
@@ -273,8 +276,9 @@ function Fight({ fight, boss, nudge, onBack }: { fight: TeamFight; boss: Boss; n
           {choosing && ` · ${left}s`}
         </span>
       </div>
-      <div className="relative h-72 overflow-hidden border-2 border-(--ink)">
+      <div key={big ? `shake-${seen}-${at}` : 'field'} className={cn('relative h-72 overflow-hidden border-2 border-(--ink)', big && 'bt-shake')}>
         <FieldArt sky={sky} />
+        {big && <span className="bt-flash" />}
         <div className="absolute inset-x-3 top-3 z-10">
           <div className="game-window mx-auto max-w-sm px-2.5 py-1.5">
             <p className="flex items-baseline justify-between gap-2 font-heading text-base leading-tight text-foreground">
@@ -287,14 +291,18 @@ function Fight({ fight, boss, nudge, onBack }: { fight: TeamFight; boss: Boss; n
           </div>
         </div>
         <div key={`b${seen}-${at}`} className={cn('absolute inset-x-0 top-[4.5rem] mx-auto flex h-28 justify-center', act === 'hit-boss' && 'bt-hit', act === 'hit-pets' && 'bt-hop', won && (ended || act === 'boss-out') && 'bt-gone')}>
-          <MonsterSprite id={boss.id} label={boss.name} className="h-full w-auto" />
+          <MonsterSprite id={boss.id} label={boss.name} act={act === 'hit-pets' ? { pose: 'attack', key: `${seen}-${at}` } : act === 'hit-boss' ? { pose: 'hurt', key: `${seen}-${at}` } : null} className="h-full w-auto" />
+        </div>
+        <div className="absolute inset-x-0 top-[4.5rem] h-28">
+          <HitPops key={`bp-${seen}-${at}`} pops={pops.filter((p) => p.on === 'boss')} />
         </div>
         <div className="absolute inset-x-2 bottom-2 mx-auto flex max-w-md justify-around">
           {seats.map((s, i) => (
-            <div key={i} className={cn('h-20 w-1/4 max-w-24', (hp[i] === 0 || !isIn(s, seen)) && 'translate-y-2 opacity-40 grayscale')}>
+            <div key={i} className={cn('relative h-20 w-1/4 max-w-24', (hp[i] === 0 || !isIn(s, seen)) && 'translate-y-2 opacity-40 grayscale')}>
               <div key={`${seen}-${at}`} className={cn('h-full w-full', step?.who.includes(i) && (act === 'hit-boss' ? 'bt-hop' : act === 'hit-pets' ? 'bt-hit' : act === 'heal' ? 'bt-hop' : ''))}>
-                <PixelPet piece={s.look} wear={s.wearing} spin={false} facing={Math.PI - 0.5 + (i / Math.max(1, seats.length - 1)) * 0.9} label={i === me ? 'Your pet' : seatName(s)} className="h-full w-full" />
+                <PixelPet piece={s.look} wear={s.wearing} spin={false} facing={Math.PI - 0.5 + (i / Math.max(1, seats.length - 1)) * 0.9} label={i === me ? 'Your pet' : seatName(s)} act={step?.who.includes(i) && (act === 'hit-boss' || act === 'hit-pets') ? { pose: act === 'hit-boss' ? 'attack' : 'hurt', key: `${seen}-${at}` } : null} className="h-full w-full" />
               </div>
+              <HitPops key={`sp-${seen}-${at}`} pops={pops.filter((p) => p.on === i)} />
             </div>
           ))}
         </div>

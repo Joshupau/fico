@@ -14,6 +14,7 @@ import { MoveButton } from '@/components/pet/battle-card'
 import { BattleScreen } from '@/components/pet/battle-screen'
 import { BattleChat, Bubble, useBattleBubbles, useBattleFriendship } from '@/components/pet/battle-chat'
 import { FieldArt } from '@/components/pet/home-field'
+import { HitPops, hasBig } from '@/components/pet/hit-pops'
 import { HpBar } from '@/components/pet/hp-bar'
 import { PixelPet } from '@/components/pet/pixel-pet'
 import { TextBox } from '@/components/pet/text-box'
@@ -119,7 +120,7 @@ function Waiting({ data, onBack }: { data: MatchData; onBack: () => void }) {
 }
 
 const SOUND_FOR = (step: LiveStep, me: 0 | 1) =>
-  step.act === 'hit' ? (step.who === me ? 'hurt' : 'hit') : step.act === 'heal' ? 'heal' : step.act === 'block' ? 'block' : null
+  step.act === 'hit' ? (step.who === me ? 'hurt' : hasBig(step.pops) ? 'crit' : 'hit') : step.act === 'heal' ? 'heal' : step.act === 'block' ? 'block' : null
 
 function Fight({ data, onBack, refresh }: { data: MatchData; onBack: () => void; refresh: () => void }) {
   const queryClient = useQueryClient()
@@ -162,6 +163,8 @@ function Fight({ data, onBack, refresh }: { data: MatchData; onBack: () => void;
   }, [animating, seen, done, moves, sides, match.id])
 
   const step = animating ? steps[at] : undefined
+  const pops = step?.pops ?? []
+  const big = hasBig(pops)
   useEffect(() => {
     if (!step) return
     const sound = SOUND_FOR(step, me)
@@ -286,11 +289,15 @@ function Fight({ data, onBack, refresh }: { data: MatchData; onBack: () => void;
           {canPick && ` · ${left}s`}
         </span>
       </div>
-      <div className="relative h-64 overflow-hidden border-2 border-(--ink)">
+      <div key={big ? `shake-${seen}-${at}` : 'field'} className={cn('relative h-64 overflow-hidden border-2 border-(--ink)', big && 'bt-shake')}>
         <FieldArt sky={sky} />
+        {big && <span className="bt-flash" />}
         <div className="absolute inset-y-0 left-1/2 w-full max-w-[26rem] -translate-x-1/2">
+          <div className="absolute right-[6%] top-[11%] h-28 w-24">
+            <HitPops key={`fp-${seen}-${at}`} pops={pops.filter((p) => p.on === foe)} />
+          </div>
           <div key={`foe-${seen}-${at}`} className={cn('absolute right-[6%] top-[11%] h-28 w-24', hitOn(foe) && 'bt-hit', hitOn(me) && 'bt-lunge-left', ended && winnerSide === me && 'bt-gone')}>
-            <PixelPet piece={sides[foe].look} wear={sides[foe].wearing} spin={false} facing={0.95} label={name(foe)} className="h-full w-full" />
+            <PixelPet piece={sides[foe].look} wear={sides[foe].wearing} spin={false} facing={0.95} label={name(foe)} act={hitOn(me) ? { pose: 'attack', key: `${seen}-${at}` } : hitOn(foe) ? { pose: 'hurt', key: `${seen}-${at}` } : null} className="h-full w-full" />
           </div>
           {bubbles.them && (
             <div className="absolute right-[24%] top-[4%]">
@@ -299,7 +306,10 @@ function Fight({ data, onBack, refresh }: { data: MatchData; onBack: () => void;
           )}
           {pane(foe, 'left-3 top-3 w-[46%]')}
           <div key={`me-${seen}-${at}`} className={cn('absolute bottom-3 left-[calc(24%-4rem)] h-32 w-32', hitOn(me) && 'bt-hit', hitOn(foe) && 'bt-lunge-right', act === 'heal' && step?.who === me && 'bt-hop', ended && winnerSide === foe && 'bt-gone')}>
-            <PixelPet piece={sides[me].look} wear={sides[me].wearing} spin={false} facing={-0.95} label={name(me)} className="h-full w-full" />
+            <PixelPet piece={sides[me].look} wear={sides[me].wearing} spin={false} facing={-0.95} label={name(me)} act={hitOn(foe) ? { pose: 'attack', key: `${seen}-${at}` } : hitOn(me) ? { pose: 'hurt', key: `${seen}-${at}` } : null} className="h-full w-full" />
+          </div>
+          <div className="absolute bottom-3 left-[calc(24%-4rem)] h-32 w-32">
+            <HitPops key={`mp-${seen}-${at}`} pops={pops.filter((p) => p.on === me)} className="top-0" />
           </div>
           {bubbles.me && (
             <div className="absolute bottom-[50%] left-[40%]">
