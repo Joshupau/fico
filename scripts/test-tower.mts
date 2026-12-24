@@ -1,6 +1,6 @@
 // Endless tower rules and balance. Run: npx tsx scripts/test-tower.mts
 import { BRACE, FLAP, MONSTERS, bestHand, cardById, playTurn, startBattle, type Battle, type Monster, type Player } from '../utils/battle'
-import { MAX_RUN, TOWER_TRIES, climbAllowed, floorFoe, floorLevel, isGuardFloor, restHp, startFloor, towerCap, triesLeft } from '../utils/tower'
+import { MAX_RUN, TOWER_REWARDS, TOWER_TRIES, nextTowerReward, towerRewardPatch, climbAllowed, floorFoe, floorLevel, isGuardFloor, restHp, startFloor, towerCap, triesLeft } from '../utils/tower'
 
 let failures = 0
 const check = (label: string, ok: boolean, extra?: unknown) => {
@@ -22,6 +22,26 @@ const run = { start: 6, reached: 8 }
 check('only the next floor counts', climbAllowed(run, 9, 12) && !climbAllowed(run, 10, 12) && !climbAllowed(run, 8, 12) && !climbAllowed(run, 9.5, 12))
 check('one try climbs at most MAX_RUN floors', climbAllowed({ start: 6, reached: 6 + MAX_RUN - 2 }, 6 + MAX_RUN - 1, 12) && !climbAllowed({ start: 6, reached: 6 + MAX_RUN - 1 }, 6 + MAX_RUN, 12))
 check('a low level can not claim a high floor', !climbAllowed({ start: 21, reached: 21 }, 22, 1) && towerCap(1) === 13 && climbAllowed({ start: 11, reached: 12 }, 13, 1))
+
+// Rewards: once per floor, from the server's best floor only.
+import { CLOTHES, PET_COLORS, colorLock, lockText, owns, ownsColor } from '../utils/pet'
+import { subPetById } from '../utils/sub-pets'
+import { mountById } from '../utils/mounts'
+const day = '2026-12-24'
+check('every reward points at a real item', TOWER_REWARDS.every((r) => (r.kind === 'sub' ? subPetById(r.id)?.rarity === 'common' : r.kind === 'mount' ? mountById(r.id)?.rarity === 'common' : r.kind === 'color' ? PET_COLORS.some((c) => c.id === r.id && 'from' in c && c.from === `tower:${r.floor}`) : CLOTHES.some((c) => c.id === r.id && c.tower === r.floor))))
+check('reward floors are guardian floors, in order', TOWER_REWARDS.every((r, i) => r.floor % 5 === 0 && (i === 0 || r.floor > TOWER_REWARDS[i - 1].floor)))
+const none = towerRewardPatch(4, {}, day)
+check('nothing below floor 5', Object.keys(none.patch).length === 0 && nextTowerReward(4)?.floor === 5)
+const first = towerRewardPatch(12, {}, day)
+check('floor 12 gives the basic sub pet and the basic mount', first.got.map((r) => r.id).join() === 'impy,pony' && 'sub:impy' in first.patch && 'mount:pony' in first.patch && 'tower:5' in first.patch && 'tower:10' in first.patch, first)
+check('each reward comes once', Object.keys(towerRewardPatch(12, first.patch, day).patch).length === 0)
+const shiny = towerRewardPatch(10, { 'sub:impy': '2026-12-01' }, day)
+check('an owned sub pet comes Shiny', 'sub:impy:shiny' in shiny.patch && shiny.got[0].shiny)
+const both = towerRewardPatch(5, { 'sub:impy': 'x', 'sub:impy:shiny': 'x' }, day)
+check('owning both only marks the floor', both.got.length === 0 && Object.keys(both.patch).join() === 'tower:5')
+const all = towerRewardPatch(60, {}, day)
+check('the tower colors and clothes unlock with their floor', ownsColor('granite', all.patch) && !ownsColor('granite', {}) && owns(CLOTHES.find((c) => c.id === 'helm')!, 1, new Set(Object.keys(all.patch))) && !owns(CLOTHES.find((c) => c.id === 'helm')!, 12, new Set()))
+check('locks say which floor', colorLock('beacon') === 'Tower floor 35' && lockText(CLOTHES.find((c) => c.id === 'banner')!) === 'Tower floor 45')
 
 // Balance: a sensible player climbs with one hand for the whole try, reading the foe's moves.
 function choose(b: Battle, m: Monster): string {

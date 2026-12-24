@@ -39,9 +39,14 @@ const SKINS = {
   aurora: [["#0B4C44", "#187F72", "#2BB3A0", "#62D6C4", "#A8F0E4"], ["#5A2C99", "#8C55D6", "#C78BFF", "#DEB8FF", "#F3E4FF"], ["#06332D", "#10594F", "#187F72", "#36A193", "#68C4B7"]],
   sunset: [["#7A2A0C", "#B44A1E", "#F0703C", "#F79B6E", "#FCC9AE"], ["#9A6A0E", "#D69A22", "#FFD36B", "#FFE6A6", "#FFF6DD"], ["#541C07", "#823412", "#B44A1E", "#D46C3F", "#EE9A73"]],
   starlight: [["#0C0B2A", "#17154A", "#22205C", "#3E3B8A", "#7470C2"], ["#9A7A12", "#D6AE2E", "#FFE27A", "#FFF0B0", "#FFFBE6"], ["#07061C", "#0F0E36", "#17154A", "#2C2A6E", "#5452A0"]],
+  granite: [["#2E343C", "#4C5560", "#7C8794", "#A7B0BB", "#D3D9E0"], ["#8A6A1E", "#BF9530", "#E9C46A", "#F3DC9C", "#FBF1D2"], ["#1F242A", "#363D46", "#4C5560", "#6B7480", "#959DA8"]],
+  beacon: [["#05282B", "#0A4246", "#0F5E63", "#2E8A8F", "#6CB9BC"], ["#9A4F0A", "#D27A1C", "#FFB347", "#FFD08A", "#FFEBCB"], ["#031A1C", "#062F32", "#0A4246", "#1D6468", "#4C8F92"]],
   storm: [["#2B3446", "#465166", "#66738C", "#8C9AB3", "#BAC6DA"], ["#8A6A0A", "#C79A12", "#FFD12E", "#FFE57E", "#FFF6CC"], ["#1C2332", "#313B4E", "#465166", "#64728A", "#8E9BB2"]],
 };
 const SKIN_AT = {};
+// Polished steel for the tower's Knight helm and banner pole.
+const STEEL = RAMPS.length;
+RAMPS.push(["#141922", "#252D3A", "#3F4A5D", "#6A778D", "#A6B2C4"].map(hex));
 for (const [id, ramps] of Object.entries(SKINS)) {
   SKIN_AT[id] = RAMPS.length;
   for (const r of ramps) RAMPS.push(r.map(hex));
@@ -335,6 +340,20 @@ function dress(V, wear, a) {
     }
     V.set(cx, a.hy + a.cr + 1, a.tz, 3); V.set(cx - 0.5, a.hy + a.cr + 1, a.tz, 3); // front gem
   }
+  if (wear.has("helm")) {                                      // tower Knight helm: steel dome, gold band, dark visor slit, red plume
+    const r = a.cr + 1.8, h = a.cr * 1.35;
+    for (let z = a.tz - 2; z <= a.tz + h; z += 0.5) {
+      const t = Math.max(0, (z - a.tz) / h), rr = r * Math.sqrt(1 - t * t * 0.92);
+      V.fill((x, y, zz) => (zz === R(z) && Math.hypot(x - cx, y - a.hy) <= rr + 0.3 && Math.hypot(x - cx, y - a.hy) >= rr - 1.6 ? STEEL : 0));
+    }
+    for (let z = a.tz - 2; z <= a.tz - 1; z++) ring(a.hy, z, r + 0.3, 7, 2);                       // gold band
+    for (let x = cx - r * 0.6; x <= cx + r * 0.6; x += 0.5) for (const z of [a.tz - 0.4, a.tz + 0.3]) for (const dy of [0, 0.6]) V.set(x, a.hy + r + dy, z, 5);  // visor slit
+    V.box(R(cx), R(a.hy + r - 0.4), R(a.tz + 0.5), R(cx), R(a.hy + r + 0.4), R(a.tz + h * 0.7), 7); // gold nose ridge
+    for (let i = 0; i <= 8; i++) {                                                                  // plume sweeping back
+      const t = i / 8;
+      V.ellipsoid(cx, a.hy + r * 0.4 - t * r * 1.5, a.tz + h + 1.6 + Math.sin(t * Math.PI) * 2.6 - t * 2, 1.9 - t * 0.6, 1.8, 1.8 - t * 0.5, 13);
+    }
+  }
   if (wear.has("flowers")) {
     for (let z = a.tz - 0.5; z <= a.tz + 0.5; z++) ring(a.hy, z, a.cr + 0.6, 3);
     for (let k = 0; k < 7; k++) {
@@ -444,6 +463,19 @@ function dress(V, wear, a) {
       if (d <= lim) for (const dy of [2, 3]) V.set(cx + x, y0 - dy, sz + z, d < r0 * 0.3 ? 13 : 7);
     }
     for (let i = 1; i <= 4; i++) V.set(cx + (i % 2 ? 1 : -1), y0 - 2.5, sz - r0 - i, 13);  // tassel
+  }
+  if (wear.has("banner")) {                                    // tower banner: a steel pole on the back with a blue flag and a gold tower
+    const [y0, zc] = backAt(0.1), px = cx + a.brx * 0.55, top = Math.max(a.tz + a.cr * 1.6, zc + a.brz * 2.4);
+    for (let z = zc - a.brz * 0.4; z <= top; z += 0.5) for (const dy of [2, 3]) V.set(px, y0 - dy, z, STEEL);
+    V.ellipsoid(px, y0 - 2.5, top + 0.8, 1, 1, 1, 7);                                                 // gold finial
+    const fw = Math.max(9, a.brx * 2.1), fh = Math.max(7, a.brz * 1.4);
+    for (let u = 0; u <= fw; u += 0.5) for (let v = 0; v <= fh; v += 0.5) {
+      const wave = Math.sin(u * 0.55) * 0.9;
+      if (u > fw - 2 && Math.abs(v - fh / 2) < (u - (fw - 2)) * 1.4) continue;                        // swallowtail
+      const edge = v < 1 || v > fh - 1 || u < 0.6;
+      const tw = fw * 0.4, tower = (Math.abs(u - tw) < 1.8 && v > fh * 0.25 && v < fh * 0.85) || (Math.abs(u - tw) < 2.8 && v > fh * 0.18 && v < fh * 0.34 && R(u) % 2 === 0);
+      V.set(px + u, y0 - 2.5 + wave, top - 1 - v, edge || tower ? 7 : 1);
+    }
   }
   if (wear.has("batwings")) {                                  // dark bat wings spread out at the sides
     const [y0, zc] = backAt(0.3), span = a.brx * 2.3;

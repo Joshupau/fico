@@ -4,8 +4,8 @@
 // item slots, block bars, and small sprites that take their look from the data. Amounts are always written out;
 // the art is the fast read beside them.
 
-import { useMemo, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { useCallback, useMemo, type ReactNode } from 'react'
+import { Link, useHistory, useLocation } from 'react-router-dom'
 import { PixelIcon, type PixelIconName } from '@/components/pet/pixel-icons'
 import { Sprite, blank, put } from '@/components/pet/pixel-sprites'
 import { fillStyle } from '@/lib/motion'
@@ -127,3 +127,71 @@ export function CoinTile({ level, className }: { level: number; className?: stri
     </svg>
   )
 }
+
+/* ---------- Sub tabs ---------- */
+
+export interface SubTab<T extends string> {
+  value: T
+  label: string
+  /** A small count or note after the label. */
+  badge?: ReactNode
+}
+
+/**
+ * The tab picked on a game page, kept in the address as `?tab=` so going back, or reloading, opens the same
+ * one. Pages on the Map show one part at a time: a row of these buttons on top, and only the open part
+ * below it, instead of every card stacked at once.
+ */
+export function useSubTab<T extends string>(tabs: readonly T[], fallback: T = tabs[0]): [T, (t: T) => void] {
+  const location = useLocation()
+  const history = useHistory()
+  const asked = new URLSearchParams(location.search).get('tab') as T | null
+  const tab = asked && tabs.includes(asked) ? asked : fallback
+  const setTab = useCallback(
+    (t: T) => {
+      const q = new URLSearchParams(location.search)
+      if (t === fallback) q.delete('tab')
+      else q.set('tab', t)
+      const search = q.toString()
+      history.replace({ pathname: location.pathname, search: search ? `?${search}` : '' })
+    },
+    [history, location.pathname, location.search, fallback],
+  )
+  return [tab, setTab]
+}
+
+/** A row of pixel buttons that open one part of a page at a time. Scrolls sideways on a narrow phone. */
+export function SubTabs<T extends string>({ label, tabs, value, onChange, className }: { label: string; tabs: SubTab<T>[]; value: T; onChange: (t: T) => void; className?: string }) {
+  return (
+    <div role="tablist" aria-label={label} className={cn('-mx-1 flex gap-2 overflow-x-auto px-1 pb-2 pt-0.5 [scrollbar-width:none]', className)}>
+      {tabs.map((t) => {
+        const on = t.value === value
+        return (
+          <button
+            key={t.value}
+            type="button"
+            role="tab"
+            id={`tab-${t.value}`}
+            aria-selected={on}
+            aria-controls={`panel-${t.value}`}
+            onClick={() => onChange(t.value)}
+            className={cn(
+              'flex h-11 shrink-0 items-center gap-1.5 border-2 border-(--ink) px-3.5 font-heading text-sm transition-transform duration-(--dur-press) active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+              on ? 'game-plate translate-y-0.5' : 'bg-card text-foreground shadow-[0_3px_0_var(--ink)]',
+            )}
+          >
+            {t.label}
+            {t.badge != null && <span className={cn('text-xs tabular-nums', on ? 'text-white/80' : 'text-muted-foreground')}>{t.badge}</span>}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+/** The open part under a SubTabs row. */
+export const TabPanel = ({ value, children, className }: { value: string; children: ReactNode; className?: string }) => (
+  <div role="tabpanel" id={`panel-${value}`} aria-labelledby={`tab-${value}`} className={className}>
+    {children}
+  </div>
+)
