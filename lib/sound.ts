@@ -182,28 +182,48 @@ let tune: { name: TuneName; gain: GainNode; timer: number } | null = null
 /** Who wants music right now, latest last: the screen on top wins. */
 const wanted: { name: TuneName }[] = []
 
+/* Only one Fico tune on a device. A page can end up with two copies of this file (an open page from
+   before an update meeting files from the new one), and the iPhone can keep an old page alive in the
+   background. Each copy has its own tune, so without this they play over each other. In one page the
+   newest copy retires the older one (see installSound); across open Fico pages, the page that starts
+   a tune tells the others on a shared channel to go quiet. */
+const me = Math.random().toString(36).slice(2)
+const ownerKey = '__ficoSound'
+type Owner = { id: string; retire: () => void }
+let channel: BroadcastChannel | null = null
+/** Another page started its tune: stop ours and put the sound engine to sleep until the next tap here. */
+function silenceHere() {
+  stopTune()
+  void ctx?.suspend().catch(() => {})
+}
+
 /** Called from a real tap or key press: the only moment a browser lets sound start. */
 function wake() {
   const { effects, music } = useSoundStore.getState()
   if (!effects && !music) return stopTune()
-  try {
-    if (!ctx) {
+  // Only ever one sound engine: a second one would play its tune over the first one's.
+  if (!ctx) {
+    try {
       // "Ambient" keeps the person's own music playing, and follows the iPhone's silent switch.
       const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession
       if (session) session.type = 'ambient'
-      ctx = new AudioContext()
-      out = ctx.createGain()
+      const c = new AudioContext()
+      out = c.createGain()
       out.gain.value = 0.6
-      out.connect(ctx.destination)
-      noise = ctx.createBuffer(1, ctx.sampleRate / 2, ctx.sampleRate)
+      out.connect(c.destination)
+      noise = c.createBuffer(1, c.sampleRate / 2, c.sampleRate)
       const d = noise.getChannelData(0)
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
+      // iPhone pauses the engine for a call, an alarm or Siri ("interrupted"): the tune follows it.
+      c.onstatechange = syncTune
+      ctx = c
+    } catch {
+      ctx = null // no sound on this device: the game goes on without
+      return
     }
-    if (ctx.state !== 'running' && !document.hidden) void ctx.resume().then(syncTune, () => {})
-    else syncTune()
-  } catch {
-    ctx = null // no sound on this device: the game goes on without
   }
+  if (ctx.state !== 'running' && !document.hidden) void ctx.resume().then(syncTune, () => {})
+  else syncTune()
 }
 
 function note([wave, from, to, , len, vol]: Note, at: number, dest: AudioNode) {
@@ -243,13 +263,18 @@ export function playSound(name: SoundName) {
 }
 
 function stopTune() {
-  if (!tune || !ctx) return
+  if (!tune) return
   clearInterval(tune.timer)
   const g = tune.gain
-  g.gain.cancelScheduledValues(ctx.currentTime)
-  g.gain.setTargetAtTime(0, ctx.currentTime, 0.05)
-  window.setTimeout(() => g.disconnect(), 400)
   tune = null
+  try {
+    const now = g.context.currentTime
+    g.gain.cancelScheduledValues(now)
+    g.gain.setTargetAtTime(0, now, 0.05)
+  } catch {
+    // already gone
+  }
+  window.setTimeout(() => g.disconnect(), 400)
 }
 
 /** Starts, switches or stops the tune to match the setting and the screen. */
@@ -259,21 +284,24 @@ function syncTune() {
   if (!on) return stopTune()
   if (tune?.name === name) return
   stopTune()
+  channel?.postMessage({ playing: me })
+  const c = ctx!
   const song: Tune = TUNES[name]
   const steps = (s: string) => s.split(' ').map((n) => (n === '.' ? 0 : f(Number(n) || n)))
   const lead = steps(song.lead)
   const low = steps(song.bass)
   const drums = song.drums ? [...song.drums] : []
   const { beat } = song
-  const gain = ctx!.createGain()
+  const gain = c.createGain()
   gain.gain.value = 0.5
   gain.connect(out!)
   let i = 0
-  let at = ctx!.currentTime + 0.08
+  let at = c.currentTime + 0.08
   // A little ahead of the clock, so a busy page doesn't make the tune stutter.
   const fill = () => {
-    if (at < ctx!.currentTime) at = ctx!.currentTime + 0.05
-    while (at < ctx!.currentTime + 0.5) {
+    if (tune?.gain !== gain) return clearInterval(timer)
+    if (at < c.currentTime) at = c.currentTime + 0.05
+    while (at < c.currentTime + 0.5) {
       const l = lead[i % lead.length]
       const b = low[i % low.length]
       const d = drums.length ? drums[i % drums.length] : '.'
@@ -286,8 +314,9 @@ function syncTune() {
       i++
     }
   }
+  const timer = window.setInterval(fill, 150)
+  tune = { name, gain, timer }
   fill()
-  tune = { name, gain, timer: window.setInterval(fill, 150) }
 }
 
 /** Asks for a tune while a screen is open. Returns the way to stop asking. */
@@ -303,6 +332,9 @@ export function requestTune(name: TuneName) {
 
 /** Mount once: wakes sound on taps, sleeps with the app, and follows the settings. */
 export function installSound() {
+  const w = window as unknown as Record<string, Owner | undefined>
+  const older = w[ownerKey]
+  if (older && older.id !== me) older.retire()
   const events = ['pointerup', 'touchend', 'keydown'] as const
   events.forEach((e) => window.addEventListener(e, wake, { passive: true, capture: true }))
   const hide = () => {
@@ -312,13 +344,39 @@ export function installSound() {
       void ctx.suspend().catch(() => {})
     } else void ctx.resume().then(syncTune, () => {})
   }
+  // Leaving the page (or the iPhone freezing it) must silence it too, or it can come back still playing.
+  const leave = () => {
+    stopTune()
+    void ctx?.suspend().catch(() => {})
+  }
+  if (typeof BroadcastChannel !== 'undefined') {
+    channel = new BroadcastChannel('fico-sound')
+    channel.onmessage = (e: MessageEvent<{ playing?: string }>) => {
+      if (e.data?.playing && e.data.playing !== me) silenceHere()
+    }
+  }
   document.addEventListener('visibilitychange', hide)
+  window.addEventListener('pagehide', leave)
+  document.addEventListener('freeze', leave)
   // Turning a switch on is itself a tap, so sound may start right there.
   const off = useSoundStore.subscribe(wake)
-  return () => {
+  const uninstall = () => {
+    if (w[ownerKey]?.retire === retire) w[ownerKey] = undefined
     events.forEach((e) => window.removeEventListener(e, wake, { capture: true }))
     document.removeEventListener('visibilitychange', hide)
+    window.removeEventListener('pagehide', leave)
+    document.removeEventListener('freeze', leave)
+    channel?.close()
+    channel = null
     off()
     stopTune()
   }
+  // Retired by a newer copy of this file: let go of the speaker for good.
+  const retire = () => {
+    uninstall()
+    void ctx?.close().catch(() => {})
+    ctx = null
+  }
+  w[ownerKey] = { id: me, retire }
+  return uninstall
 }
