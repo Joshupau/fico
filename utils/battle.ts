@@ -277,12 +277,33 @@ export function startBattle(monster: Monster, hand: string[], level: number, log
   }
 }
 
+/**
+ * A number or word that pops up over a fighter as a step plays: damage, a heal, a block or a status. Only
+ * for show; the rules never read it. `big` is a hit that lands extra hard (a weak spot, a combo, a big hit,
+ * one kind beating another) and gets the crit look; `soft` is one that lands weak (it resists, it guards).
+ */
+export interface Pop {
+  /** Who it shows over: 'foe' or 'pet' in a solo battle, a side (0, 1) in live PvP, 'boss' or a seat in a raid. */
+  on: 'foe' | 'pet' | 'boss' | number
+  kind: 'dmg' | 'big' | 'soft' | 'heal' | 'block' | 'status'
+  text: string
+  /** A short reason shown with it, such as "Weak spot!". */
+  tag?: string
+  /** Its place in a run of hits (a multi-hit card), so they come one after another. */
+  at?: number
+}
+/** One hit's pops, one per hit of a multi-hit card, with the tag on the first. */
+export function hitPops(on: Pop['on'], hits: number[], kind: Pop['kind'], tag?: string): Pop[] {
+  return hits.map((n, i) => ({ on, kind, text: `-${n}`, at: i, ...(i === 0 && tag ? { tag } : {}) }))
+}
+
 /** One thing that happens, with the HP to show after it. */
 export interface Step {
   text: string
   hp: number
   foeHp: number
   act?: 'hit-foe' | 'hit-pet' | 'heal' | 'block' | 'foe-out' | 'pet-rests'
+  pops?: Pop[]
 }
 
 const STRONG = 1.5
@@ -303,18 +324,25 @@ export function playTurn(b: Battle, cardId: string, name: string, rng: () => num
   if (!card || !foe || b.result !== 'on' || (!free && !(b.uses[cardId] > 0))) return { battle: b, steps: [] }
   const steps: Step[] = []
   const next: Battle = { ...b, uses: free ? b.uses : { ...b.uses, [cardId]: b.uses[cardId] - 1 } }
-  const say = (text: string, act?: Step['act']) => steps.push({ text, hp: next.hp, foeHp: next.foeHp, act })
+  const say = (text: string, act?: Step['act'], pops?: Pop[]) => steps.push({ text, hp: next.hp, foeHp: next.foeHp, act, ...(pops ? { pops } : {}) })
 
   const intent = b.intents?.[0]
   const rules = b.rules ?? {}
   if (card.power) {
     const factor = (card.kind === foe.weak ? STRONG : card.kind === foe.tough ? WEAK : 1) * (rules.deal ?? 1) * (rules.boost === card.kind ? STRONG : 1)
     const braced = intent === 'guard' ? GUARDED : 1
-    let dealt = 0
-    for (let i = 0; i < (card.hits ?? 1); i++) dealt += Math.max(1, Math.round((card.power + b.level * HIT_PER_LEVEL) * factor * braced * (0.9 + rng() * 0.2)))
+    const hits: number[] = []
+    for (let i = 0; i < (card.hits ?? 1); i++) hits.push(Math.max(1, Math.round((card.power + b.level * HIT_PER_LEVEL) * factor * braced * (0.9 + rng() * 0.2))))
+    const dealt = hits.reduce((a, n) => a + n, 0)
     say(`${name} plays ${card.name}!`)
     next.foeHp = Math.max(0, next.foeHp - dealt)
-    say(`${braced < 1 ? 'It\u2019s guarding! ' : factor > 1 ? 'That\u2019s its weak spot! ' : factor < 1 ? 'It hardly notices. ' : ''}${foe.name} loses ${dealt} HP.`, 'hit-foe')
+    const weak = card.kind === foe.weak
+    const pops =
+      braced < 1 ? hitPops('foe', hits, 'soft', 'Guarded') :
+      factor > 1 ? hitPops('foe', hits, 'big', weak ? 'Weak spot!' : 'Boosted!') :
+      factor < 1 ? hitPops('foe', hits, 'soft', 'Resists') :
+      hitPops('foe', hits, 'dmg')
+    say(`${braced < 1 ? 'It\u2019s guarding! ' : factor > 1 ? 'That\u2019s its weak spot! ' : factor < 1 ? 'It hardly notices. ' : ''}${foe.name} loses ${dealt} HP.`, 'hit-foe', pops)
   } else say(`${name} plays ${card.name}!`)
 
   if (next.foeHp === 0) {
@@ -325,19 +353,19 @@ export function playTurn(b: Battle, cardId: string, name: string, rng: () => num
   if (card.heal) {
     const got = Math.min(Math.round(card.heal * (rules.heal ?? 1)), next.maxHp - next.hp)
     next.hp += got
-    say(got ? `${name} gets ${got} HP back.` : `${name}\u2019s HP is already full.`, 'heal')
+    say(got ? `${name} gets ${got} HP back.` : `${name}\u2019s HP is already full.`, 'heal', [{ on: 'pet', kind: got ? 'heal' : 'status', text: got ? `+${got}` : 'Full HP' }])
   }
   if (card.soften) {
     // Never below a third of its hit, so the battle still means something.
     next.softened = Math.min(Math.floor((foe.hit[0] * 2) / 3), next.softened + card.soften)
-    say(`${foe.name} will hit softer now.`)
+    say(`${foe.name} will hit softer now.`, undefined, [{ on: 'foe', kind: 'status', text: 'Softer' }])
   }
-  if (card.block) say(`${name} is covered for the next hit.`, 'block')
-  if (card === BRACE) say(`${name} braces for it.`, 'block')
+  if (card.block) say(`${name} is covered for the next hit.`, 'block', [{ on: 'pet', kind: 'block', text: `Shield ${Math.round(card.block * (rules.block ?? 1))}` }])
+  if (card === BRACE) say(`${name} braces for it.`, 'block', [{ on: 'pet', kind: 'block', text: 'Brace' }])
 
   if (foe.rage && !next.raged && next.foeHp * 2 <= next.foeMaxHp) {
     next.raged = true
-    say(`${foe.name} is furious! Its hits get harder.`)
+    say(`${foe.name} is furious! Its hits get harder.`, undefined, [{ on: 'foe', kind: 'status', text: 'Furious!' }])
   }
   const [lo, hi] = foe.hit
   const base = Math.max(1, lo + Math.floor(rng() * (hi - lo + 1)) + (next.raged ? foe.rage ?? 0 : 0) - next.softened)
@@ -349,7 +377,12 @@ export function playTurn(b: Battle, cardId: string, name: string, rng: () => num
   const move = foe.moves[Math.floor(rng() * foe.moves.length) % foe.moves.length]
   say(intent === 'heavy' ? `${foe.name} winds up a big hit!` : intent === 'guard' ? `${foe.name} braces and swipes.` : `${foe.name} ${move}!`)
   next.hp = Math.max(0, next.hp - hurt)
-  say(hurt ? `${name} loses ${hurt} HP.` : `${name} blocks all of it!`, hurt ? 'hit-pet' : 'block')
+  const stopped = raw - hurt
+  const tag = intent === 'heavy' && card !== BRACE ? 'Big hit!' : stopped > 0 ? `Blocked ${stopped}` : intent === 'guard' ? 'Weak swipe' : undefined
+  const hurtPop: Pop = hurt
+    ? { on: 'pet', kind: intent === 'heavy' && card !== BRACE ? 'big' : intent === 'guard' || stopped > 0 ? 'soft' : 'dmg', text: `-${hurt}`, ...(tag ? { tag } : {}) }
+    : { on: 'pet', kind: 'block', text: 'Blocked!' }
+  say(hurt ? `${name} loses ${hurt} HP.` : `${name} blocks all of it!`, hurt ? 'hit-pet' : 'block', [hurtPop])
   if (next.hp === 0) {
     next.result = 'lost'
     say(`${name} is tired and needs a rest. Nothing is lost.`, 'pet-rests')

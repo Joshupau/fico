@@ -7,7 +7,7 @@
 // Cards have no weak spots against a pet, but the three kinds go round in a circle (Save beats Calm,
 // Calm beats Plan, Plan beats Save): guessing your friend's card hits harder.
 
-import { FLAP, HIT_PER_LEVEL, KIND_NAME, STARTER_HAND, cardById, petMaxHp, type Card, type Kind } from './battle'
+import { FLAP, HIT_PER_LEVEL, KIND_NAME, STARTER_HAND, cardById, hitPops, petMaxHp, type Card, type Kind, type Pop } from './battle'
 
 export const BEATS: Record<Kind, Kind> = { save: 'calm', calm: 'plan', plan: 'save' }
 const AHEAD = 1.3
@@ -41,6 +41,8 @@ export interface LiveStep {
   /** Who it happens to: side 0 or 1. */
   who?: 0 | 1
   act?: 'hit' | 'heal' | 'block' | 'out'
+  /** What pops up over each pet (side 0 or 1). */
+  pops?: Pop[]
 }
 
 /** A hand that only holds cards that exist; the starters when it's empty. */
@@ -94,39 +96,53 @@ export function playLiveTurn(state: LiveState, sides: [Side, Side], picks: [stri
   }
   const steps: LiveStep[] = []
   const name = (i: 0 | 1) => sides[i].name.trim() || 'Fico'
-  const say = (text: string, who?: 0 | 1, act?: LiveStep['act']) => steps.push({ text, hp: [...next.hp], who, act })
+  const say = (text: string, who?: 0 | 1, act?: LiveStep['act'], pops?: Pop[]) => steps.push({ text, hp: [...next.hp], who, act, ...(pops ? { pops } : {}) })
   for (const i of [0, 1] as const) if (cards[i] !== FLAP) next.uses[i][cards[i].id] -= 1
 
   say(`${name(0)} plays ${cards[0].name}, ${name(1)} plays ${cards[1].name}!`)
   // Hits land together, so a pet knocked out this turn still gets its own hit in.
   const dealt: [number, number] = [0, 0]
+  const hits: [number[], number[]] = [[], []]
+  const aheadOf: [boolean, boolean] = [false, false]
   for (const i of [0, 1] as const) {
     const me = cards[i]
     const them = cards[1 - i]
     if (!me.power) continue
     const ahead = me !== FLAP && them !== FLAP && BEATS[me.kind] === them.kind ? AHEAD : 1
     let total = 0
-    for (let h = 0; h < (me.hits ?? 1); h++) total += Math.max(1, Math.round((me.power + sides[i].level * HIT_PER_LEVEL) * ahead * (0.9 + rng() * 0.2)) - next.weakened[i])
+    for (let h = 0; h < (me.hits ?? 1); h++) {
+      const n = Math.max(1, Math.round((me.power + sides[i].level * HIT_PER_LEVEL) * ahead * (0.9 + rng() * 0.2)) - next.weakened[i])
+      total += n
+      hits[i].push(n)
+    }
     dealt[i] = Math.max(0, total - (them.block ?? 0))
+    aheadOf[i] = ahead > 1
     if (ahead > 1) say(`${KIND_NAME[me.kind]} beats ${KIND_NAME[them.kind]}!`, i)
   }
   for (const i of [0, 1] as const) {
     const foe = (1 - i) as 0 | 1
     if (!cards[i].power) continue
     next.hp[foe] = Math.max(0, next.hp[foe] - dealt[i])
-    say(dealt[i] ? `${name(foe)} loses ${dealt[i]} HP.` : `${name(foe)} blocks all of it!`, foe, dealt[i] ? 'hit' : 'block')
+    const block = cards[foe].block ?? 0
+    // One pop per hit while nothing is blocked; a blocked hit shows what got through.
+    const pops: Pop[] = !dealt[i]
+      ? [{ on: foe, kind: 'block', text: 'Blocked!' }]
+      : block
+        ? [{ on: foe, kind: aheadOf[i] ? 'big' : 'soft', text: `-${dealt[i]}`, tag: aheadOf[i] ? `${KIND_NAME[cards[i].kind]} wins!` : `Blocked ${block}` }]
+        : hitPops(foe, hits[i], aheadOf[i] ? 'big' : 'dmg', aheadOf[i] ? `${KIND_NAME[cards[i].kind]} wins!` : undefined)
+    say(dealt[i] ? `${name(foe)} loses ${dealt[i]} HP.` : `${name(foe)} blocks all of it!`, foe, dealt[i] ? 'hit' : 'block', pops)
   }
   for (const i of [0, 1] as const) {
     const c = cards[i]
     if (c.heal && next.hp[i] > 0) {
       const got = Math.min(c.heal, next.maxHp[i] - next.hp[i])
       next.hp[i] += got
-      say(got ? `${name(i)} gets ${got} HP back.` : `${name(i)}\u2019s HP is already full.`, i, 'heal')
+      say(got ? `${name(i)} gets ${got} HP back.` : `${name(i)}\u2019s HP is already full.`, i, 'heal', [{ on: i, kind: got ? 'heal' : 'status', text: got ? `+${got}` : 'Full HP' }])
     }
     if (c.soften) {
       const foe = (1 - i) as 0 | 1
       next.weakened[foe] = Math.min(4, next.weakened[foe] + c.soften)
-      say(`${name(foe)} will hit softer now.`, foe)
+      say(`${name(foe)} will hit softer now.`, foe, undefined, [{ on: foe, kind: 'status', text: 'Softer' }])
     }
   }
 

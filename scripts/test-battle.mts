@@ -26,6 +26,18 @@ check('a turn uses a play and moves both HPs', t1.battle.uses.coin === 11 && t1.
 check('weak spot hits harder', b0.foeHp - playTurn(b0, 'peck', 'Pip', half).battle.foeHp > b0.foeHp - t1.battle.foeHp)
 check('cover blocks', playTurn(b0, 'umbrella', 'Pip', half).battle.hp === b0.hp)
 check('healing stops at full', playTurn(b0, 'merienda', 'Pip', half).battle.hp <= b0.maxHp)
+// Pops (the numbers on screen) match what the rules did.
+const popsOf = (t: { steps: { pops?: { on: unknown; kind: string; text: string; tag?: string }[] }[] }) => t.steps.flatMap((s) => s.pops ?? [])
+const peckPops = popsOf(playTurn(b0, 'peck', 'Pip', half))
+const peckDealt = b0.foeHp - playTurn(b0, 'peck', 'Pip', half).battle.foeHp
+check('a weak-spot hit pops big with its damage', peckPops.some((p) => p.on === 'foe' && p.kind === 'big' && p.text === `-${peckDealt}` && p.tag === 'Weak spot!'), peckPops)
+check('a plain hit pops plain', popsOf(t1).some((p) => p.on === 'foe' && p.kind === 'dmg' && p.text === `-${b0.foeHp - t1.battle.foeHp}`))
+check('the foe hitting back pops over the pet', popsOf(t1).some((p) => p.on === 'pet' && p.text === `-${b0.hp - t1.battle.hp}`))
+check('a full block pops Blocked', popsOf(playTurn(b0, 'umbrella', 'Pip', half)).some((p) => p.on === 'pet' && p.kind === 'block' && p.text === 'Blocked!'))
+const pockets = popsOf(playTurn(startBattle(imp, ['pockets'], 6, false), 'pockets', 'Pip', half)).filter((p) => p.on === 'foe')
+check('a multi-hit card pops once per hit', pockets.length === 3, pockets)
+const same = (r: number) => JSON.stringify(playTurn(b0, 'coin', 'Pip', seeded(r)).battle) === JSON.stringify(playTurn(b0, 'coin', 'Pip', seeded(r)).battle)
+check('pops change nothing in the rules', same(7) && t1.battle.foeHp === b0.foeHp - Number(popsOf(t1).find((p) => p.on === 'foe')!.text.slice(1)))
 check('a used-up card does nothing', playTurn({ ...b0, uses: { ...b0.uses, coin: 0 } }, 'coin', 'Pip', half).steps.length === 0)
 check('the last step shows the final HP', t1.steps.at(-1)!.hp === t1.battle.hp && t1.steps.at(-1)!.foeHp === t1.battle.foeHp)
 check('out of cards, it can still flap', outOfCards({ ...b0, uses: { coin: 0 } }) && playTurn({ ...b0, uses: { coin: 0 } }, FLAP.id, 'Pip', half).steps.length > 0)

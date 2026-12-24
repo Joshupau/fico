@@ -228,6 +228,8 @@
   transform: translateX(calc((var(--fill, 0) - 1) * 100%));
   transition: transform var(--dur-move) var(--ease-move);
 }
+/* The HP just lost stays light for a moment behind the bar, then drains away, so a hit's size shows. */
+.hp-ghost { position: absolute; inset: 0; background: #fff6d6; transition-duration: 520ms; transition-delay: 380ms; }
 
 h1, h2, h3, h4, h5, h6 {
   font-family: var(--font-heading);
@@ -390,6 +392,53 @@ h1, h2, h3, h4, h5, h6,
 @keyframes bt-gone {
   0% { opacity: 1; }
   100% { opacity: 0; transform: translateY(24px); }
+}
+/* Battle pops (components/pet/hit-pops.tsx): damage rises from whoever is hit and fades. A crit-look hit is
+   bigger, punches in, bursts and shakes the field. With reduced motion they stand still and stay readable. */
+.bt-pop { transform: translateX(-50%); }
+.bt-pop-ink {
+  text-shadow: 2px 0 0 var(--ink), -2px 0 0 var(--ink), 0 2px 0 var(--ink), 0 -2px 0 var(--ink), 2px 2px 0 var(--ink), -2px 2px 0 var(--ink), 2px -2px 0 var(--ink), -2px -2px 0 var(--ink), 0 4px 0 rgb(0 0 0 / 0.35);
+}
+.bt-burst {
+  background: conic-gradient(from 0deg, #FFD064 0 10%, transparent 0 20%, #FF8A5B 0 30%, transparent 0 40%, #FFD064 0 50%, transparent 0 60%, #FF8A5B 0 70%, transparent 0 80%, #FFD064 0 90%, transparent 0);
+  clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+  opacity: 0.9;
+}
+.bt-flash { position: absolute; inset: 0; pointer-events: none; background: white; opacity: 0; z-index: 5; }
+@media (prefers-reduced-motion: no-preference) {
+  .bt-pop { animation: bt-pop 1100ms var(--ease-appear) both; }
+  .bt-pop-big { animation: bt-pop-big 1300ms var(--ease-appear) both; }
+  .bt-pop-big .bt-burst { animation: bt-burst 520ms var(--ease-appear) both; }
+  .bt-shake { animation: bt-shake 320ms steps(8, end) 80ms; }
+  .bt-flash { animation: bt-flash 260ms var(--ease-leave) 60ms; }
+}
+@keyframes bt-pop {
+  0% { opacity: 0; transform: translate(-50%, 10px) scale(0.7); }
+  15% { opacity: 1; transform: translate(-50%, -6px) scale(1.1); }
+  25% { transform: translate(-50%, -8px) scale(1); }
+  75% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -34px); }
+}
+@keyframes bt-pop-big {
+  0% { opacity: 0; transform: translate(-50%, 0) scale(2.2); }
+  12% { opacity: 1; transform: translate(-50%, -6px) scale(0.9); }
+  20% { transform: translate(-50%, -8px) scale(1.15); }
+  30% { transform: translate(-50%, -8px) scale(1); }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -30px); }
+}
+@keyframes bt-burst {
+  0% { transform: translate(-50%, -50%) scale(0.2) rotate(0deg); opacity: 1; }
+  100% { transform: translate(-50%, -50%) scale(1.6) rotate(40deg); opacity: 0; }
+}
+@keyframes bt-shake {
+  0%, 50% { transform: translate(-4px, 2px); }
+  25%, 75% { transform: translate(4px, -2px); }
+  100% { transform: none; }
+}
+@keyframes bt-flash {
+  0% { opacity: 0.55; }
+  100% { opacity: 0; }
 }
 /* The deck: a console with four slots. A card stands in the well and its foot goes behind the lip.
    The flight into a slot is in components/pet/deck.tsx. */
