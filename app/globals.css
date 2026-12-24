@@ -1014,6 +1014,74 @@ html.theme-instant *::after {
   100% { transform: none; opacity: 1; }
 }
 @keyframes fs-word { from { opacity: 0; transform: translateY(8px); } }
+/* Santa hat: only in the Christmas look (html.xmas, utils/holiday.ts). */
+.fs-hat { display: none; transform-box: view-box; transform-origin: 258px 306px; }
+.xmas .fs-hat { display: inline; }
+@media (prefers-reduced-motion: no-preference) {
+  .xmas .fs-hat { animation: fs-hat 420ms var(--ease-appear) 640ms both; }
+}
+@keyframes fs-hat {
+  0% { transform: translateY(-190px) rotate(-14deg); opacity: 0; }
+  70% { transform: translateY(5px) rotate(2deg); opacity: 1; }
+  100% { transform: none; opacity: 1; }
+}
+
+/* ── Christmas look (html.xmas, from 1 Dec to 6 Jan; utils/holiday.ts) ────────────────────────────
+   Pixel snow resting on every game window, a string of blinking lights under the top bar, and
+   festive red window lines. Falling snow is a canvas (components/festive-layer.tsx). */
+.xmas {
+  --window-line: #E07A86;
+  --snow: #FFFFFF;
+  --snow-shade: #DCE7F4;
+  --snow-edge: #9FB6D3;
+}
+.xmas.dark {
+  --window-line: #8A3042;
+  --snow: #EEF4FC;
+  --snow-shade: #C3D2E8;
+  --snow-edge: #5D7398;
+}
+/* Snow resting on each window's top edge: the top line is painted in the background so pixel drifts
+   can lie over it and hang into the window, shaded icy blue underneath. */
+.xmas :is(.shadow-ios, .shadow-ios-lg).bg-card:not(button, a, nav, .rounded-full, [class*='bg-gradient'], [class*='bg-[url']),
+.xmas .game-window {
+  border-top-color: transparent;
+  background-origin: border-box;
+  background-clip: border-box;
+  background-image:
+    linear-gradient(90deg, var(--snow) 0 8px, transparent 8px),
+    linear-gradient(90deg, transparent 0 12px, var(--snow) 12px 17px, transparent 17px),
+    linear-gradient(90deg, var(--snow-shade) 0 8px, transparent 8px),
+    linear-gradient(90deg, transparent 0 12px, var(--snow-shade) 12px 17px, transparent 17px),
+    linear-gradient(90deg, var(--snow-edge) 0 8px, transparent 8px),
+    linear-gradient(90deg, transparent 0 12px, var(--snow-edge) 12px 17px, transparent 17px),
+    linear-gradient(var(--window-line) 0 3px, transparent 3px);
+  background-size: 24px 4px, 24px 3px, 24px 7px, 24px 5px, 24px 8px, 24px 6px, 100% 100%;
+  background-position: 3px 0, 3px 0, 3px 0, 3px 0, 3px 0, 3px 0, 0 0;
+  background-repeat: repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, no-repeat;
+}
+/* A string of lights under the top bar: red, green, gold, blue, chasing in two hard steps. */
+.xmas .top-bar::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -9px;
+  height: 7px;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--ink) 0 1px, transparent 1px) 0 0 / 100% 100% no-repeat,
+    linear-gradient(90deg, #E8384F 0 4px, transparent 4px) 6px 2px / 48px 5px repeat-x,
+    linear-gradient(90deg, #2FB36B 0 4px, transparent 4px) 18px 2px / 48px 5px repeat-x,
+    linear-gradient(90deg, #FFC531 0 4px, transparent 4px) 30px 2px / 48px 5px repeat-x,
+    linear-gradient(90deg, #3D9BFF 0 4px, transparent 4px) 42px 2px / 48px 5px repeat-x;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .xmas .top-bar::after { animation: xmas-chase 1.4s steps(1) infinite; }
+}
+@keyframes xmas-chase {
+  50% { background-position: 0 0, 18px 2px, 30px 2px, 42px 2px, 54px 2px; }
+}
 
 /* Dark theme: blue text (links like "Open", "Details") uses the lighter --primary-text so it meets 4.5:1. */
 .dark .text-primary:not(.bg-white) {

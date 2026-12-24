@@ -15,8 +15,12 @@
  *  560  coin drops in with a small settle                  460 ms
  *  980  eyes blink once                                    200 ms
  * 1100  intro done: leaves as soon as the app is ready     220 ms fade, leave curve
+ *  640  Christmas look only: Santa hat drops onto the head    420 ms, same settle as the coin
  * Reduced motion: the finished logo shows with no movement and leaves the moment the app is ready.
  */
+
+import { SANTA_HAT_SHAPES } from '@/components/santa-hat'
+import { CHRISTMAS_CLASS_SCRIPT } from '@/utils/holiday'
 
 const TIMING = { minMs: 1100, maxMs: 4000, exitMs: 220 }
 
@@ -86,12 +90,14 @@ const LOGO_SVG = `<svg class="fs-logo" viewBox="0 0 512 512" aria-hidden="true" 
 <path d="M-1 -26V-20M-1 20V27" stroke="#B86A00" stroke-width="7" stroke-linecap="round"/>
 <path d="M-28 -22C-18 -36 -2 -42 14 -40" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".7"/>
 </g></g>
+<g class="fs-hat">${SANTA_HAT_SHAPES}</g>
 <path d="M0 0H512V150C380 200 130 200 0 150Z" fill="#fff" opacity=".08"/>
 <rect x="3" y="3" width="506" height="506" rx="113" fill="none" stroke="url(#fs-rim)" stroke-width="6"/>
 </g>
 </svg>`
 
-// Runs before the splash paints: use the saved theme so a dark-mode user never sees a white flash.
+// Runs before the splash paints: use the saved theme so a dark-mode user never sees a white flash,
+// and turn on the Christmas look (Santa hat) in season.
 const THEME_SCRIPT = `try{var s=JSON.parse(localStorage.getItem('theme-storage')||'{}');if(s&&s.state&&s.state.isDarkMode){document.documentElement.classList.add('dark')}}catch(e){}`
 
 const DISMISS_SCRIPT = `(function(){
@@ -106,7 +112,7 @@ setTimeout(hide,MAX);
 el.addEventListener('click',hide);
 })();`
 
-const SPLASH_HTML = `<script>${THEME_SCRIPT}</script>
+const SPLASH_HTML = `<script>${THEME_SCRIPT}${CHRISTMAS_CLASS_SCRIPT}</script>
 <div id="fico-splash" class="fico-splash" role="status" aria-label="Opening Fico">
 <div class="fs-stage">${LOGO_SVG}<span class="fs-word" aria-hidden="true">Fico</span></div>
 </div>
