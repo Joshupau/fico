@@ -15,6 +15,7 @@ import { PixelPet, type PixelPiece } from '@/components/pet/pixel-pet'
 import { BridgeSprite, EnvelopeSprite, NestSprite } from '@/components/pet/pixel-sprites'
 import { SayBubble, WorldPlayers } from '@/components/pet/world-players'
 import { SubTabs, TabPanel } from '@/components/pet/game-ui'
+import { GuideList, MapTour } from '@/components/pet/guide'
 import { SoundButtons } from '@/components/pet/sound-buttons'
 import { TextBox } from '@/components/pet/text-box'
 import { StableSprite, isRiding } from '@/components/pet/mount-art'
@@ -36,6 +37,7 @@ import { LANDS } from '@/utils/page-scenes'
 import { nestStage } from '@/utils/pet-scene'
 import type { PetState } from '@/utils/pet'
 import { seasonFor } from '@/utils/seasons'
+import { nextStep, thingById } from '@/utils/guides'
 import { rideOf, rideStepMs } from '@/utils/mounts'
 import { AREAS, PLACES, areaAt, sizeOf, spotBeside, whereIs, SEASON_START, THINGS, facing, isOpen, landInfo, pathTo, step, talk, tileAt, validSpot, wildFoe, type Dir, type PlaceId, type Spot, type Thing, type WorldFacts } from '@/utils/world'
 import { Follower } from '@/components/pet/sub-pet-art'
@@ -72,7 +74,7 @@ export default function WorldPage() {
   )
 }
 
-type ListTab = 'land' | 'pet' | 'places' | 'lands'
+type ListTab = 'land' | 'guide' | 'pet' | 'places' | 'lands'
 
 function World({ state }: { state: PetState }) {
   const history = useHistory()
@@ -91,6 +93,10 @@ function World({ state }: { state: PetState }) {
   /** Places and lands, as a list over the map. */
   const [list, setList] = useState(false)
   const [listTab, setListTab] = useState<ListTab>('land')
+  /** The first-time tour: once by itself, then again from the Guide tab. */
+  const toured = useWorldStore((s) => s.toured)
+  const setToured = useWorldStore((s) => s.setToured)
+  const [touring, setTouring] = useState(false)
 
   // Other players, once the player has said yes to it.
   const online = useWorldStore((s) => s.online)
@@ -190,10 +196,10 @@ function World({ state }: { state: PetState }) {
     for (let r = 0; r < 10; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (pathTo(at.current, a.x + (a.w >> 1) + dx, a.y + (a.h >> 1) + dy)) return walkTo(a.x + (a.w >> 1) + dx, a.y + (a.h >> 1) + dy)
   }
 
-  /** Take the pet straight to a monster or boss, from "Show on map" on the Battle page or the list below the mini map. */
+  /** Take the pet straight to a monster, boss or place: from "Show on map" on the Battle page, the list below the mini map, a guide or the next step. */
   const goTo = useCallback(
     (id: string) => {
-      const t = whereIs(id)
+      const t = whereIs(id) ?? thingById(id)
       const to = t && spotBeside(t)
       if (!t || !to) return
       held.current = null
@@ -206,7 +212,7 @@ function World({ state }: { state: PetState }) {
       at.current = to
       setSpot(to)
       playSound('travel')
-      const name = monsterById(id)?.name ?? bossById(id)?.name ?? 'It'
+      const name = monsterById(id)?.name ?? bossById(id)?.name ?? (t.kind === 'place' ? `The ${PLACES[t.id as PlaceId].name}` : t.kind === 'daily' ? 'The monster of the day' : t.kind === 'gate' ? 'The Season Gate' : 'It')
       const area = areaAt(to.land, to.x, to.y)
       if (area) useWorldStore.getState().find(`${area.land}-${area.id}`)
       keepNotice.current = 4
@@ -253,8 +259,17 @@ function World({ state }: { state: PetState }) {
   const daily = dailyFoe(format(new Date(), 'yyyy-MM-dd'), state.level)
   const dailyNow = dailyState(state.dayCounted, state.dailyToday)
   const says: ReturnType<typeof talk> | null = thing?.kind === 'daily' ? dailyTalk(daily, dailyNow) : thing ? talk(thing, facts, state.beaten, state.earned, state.bosses) : null
+  // Nothing in front of the pet: the text box says where to go next, and the big button goes there.
+  const next = thing ? null : nextStep(state)
   const act = () => {
-    if (!says?.action || taken) return
+    if (taken) return
+    if (next) {
+      playSound('open')
+      if (next.thing) goTo(next.thing)
+      else if (next.href) history.push(next.href)
+      return
+    }
+    if (!says?.action) return
     if (says.action.travel) {
       held.current = null
       route.current = []
@@ -282,7 +297,7 @@ function World({ state }: { state: PetState }) {
       .finally(() => setJoining(false))
   }
   const party = live.parties[0]
-  const idle = party ? `${party.count === 1 ? 'A player waits' : `${party.count} players wait`} at ${bossById(party.boss)?.name}. Walk up to join them!` : `${state.name || 'Fico'} looks around. Walk up to something.`
+  const idle = party ? `${party.count === 1 ? 'A player waits' : `${party.count} players wait`} at ${bossById(party.boss)?.name}. Walk up to join them!` : (next?.line ?? `${state.name || 'Fico'} looks around. Walk up to something.`)
   const actRef = useRef(act)
   actRef.current = act
 
@@ -389,7 +404,7 @@ function World({ state }: { state: PetState }) {
       ) : (
         <TextBox
           key={notice?.line ?? thing?.id ?? idle}
-          speaker={notice ? notice.speaker : says?.title}
+          speaker={notice ? notice.speaker : (says?.title ?? (party ? undefined : 'Where to next'))}
           pages={[notice?.line ?? says?.line ?? idle]}
           className="mt-3 min-h-[6.75rem] shrink-0"
         />
@@ -398,8 +413,8 @@ function World({ state }: { state: PetState }) {
       <div className="mt-3 flex shrink-0 items-center justify-between gap-4">
         <Pad onPress={press} onRelease={release} />
         <div className="grid min-w-0 flex-1 justify-items-center gap-2">
-          <button type="button" onClick={act} disabled={!says?.action} className="h-14 w-full max-w-60 truncate bg-primary px-3 text-base font-semibold text-primary-foreground disabled:opacity-40">
-            {says?.action?.label ?? 'Nothing here'}
+          <button type="button" onClick={act} disabled={!says?.action && !next} className="h-14 w-full max-w-60 truncate bg-primary px-3 text-base font-semibold text-primary-foreground disabled:opacity-40">
+            {says?.action?.label ?? next?.label ?? 'Nothing here'}
           </button>
           {together ? (
             <button type="button" disabled={joining} onClick={fightTogether} className="h-11 w-full max-w-60 truncate border-2 border-(--ink) bg-gold/20 px-3 text-sm font-semibold text-foreground disabled:opacity-50">
@@ -447,6 +462,15 @@ function World({ state }: { state: PetState }) {
         </section>
       )}
 
+      {(touring || (!toured && online !== null)) && !asking && !list && !taken && (
+        <MapTour
+          onDone={() => {
+            setToured(true)
+            setTouring(false)
+          }}
+        />
+      )}
+
       {taken && (
         <section role="alertdialog" aria-labelledby="map-taken-h" className="absolute inset-0 z-20 grid place-items-center bg-background/90 p-4">
           <div className="game-window w-full max-w-sm p-5 text-center">
@@ -471,6 +495,7 @@ function World({ state }: { state: PetState }) {
             label="Map menu"
             tabs={[
               { value: 'land', label: 'Here', badge: foes.length || undefined },
+              { value: 'guide', label: 'Guide' },
               { value: 'pet', label: 'Pet' },
               { value: 'places', label: 'Places' },
               { value: 'lands', label: 'Lands' },
@@ -515,6 +540,17 @@ function World({ state }: { state: PetState }) {
             </>
           )}
           {spot.land === 'season' && !foes.length && <p className="px-1 text-sm text-muted-foreground">Nothing to fight here right now.</p>}
+          </TabPanel>
+          )}
+          {listTab === 'guide' && (
+          <TabPanel value="guide">
+            <GuideList
+              onShow={goTo}
+              onTour={() => {
+                setList(false)
+                setTouring(true)
+              }}
+            />
           </TabPanel>
           )}
           {listTab === 'pet' && (

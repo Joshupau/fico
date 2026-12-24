@@ -3,6 +3,8 @@
 // Gamified Fico: the pet (name, level, streak) with its trophy shelf, the Dress up page and the
 // Trail map. Design source: Joshupau/Skills-Mods showcase/fico-gamified.html.
 
+import { GuideButton } from '@/components/pet/guide'
+import type { GuideId } from '@/utils/guides'
 import { PixelEmoji } from '@/components/ui/pixel-emoji'
 import { useState, type ReactNode } from 'react'
 import { IonContent, IonPage } from '@ionic/react'
@@ -45,14 +47,17 @@ import {
   type Slot,
 } from '@/utils/pet'
 
-export function Shell({ eyebrow, title, children }: { eyebrow: string; title: string; children: ReactNode }) {
+export function Shell({ eyebrow, title, guide, children }: { eyebrow: string; title: string; /** Adds a "How it works" button under the title. */ guide?: GuideId; children: ReactNode }) {
   return (
     <IonPage>
       <IonContent className="bg-background text-foreground">
         <main className="mx-auto max-w-3xl px-4 pb-10 pt-5 sm:px-6">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">{eyebrow}</p>
           <h1 className="mt-1 font-heading text-2xl font-semibold leading-tight text-foreground sm:text-3xl">{title}</h1>
-          <div className="mt-5">{children}</div>
+          <div className="mt-5">
+            {guide && <GuideButton id={guide} />}
+            {children}
+          </div>
         </main>
       </IonContent>
     </IonPage>
@@ -113,7 +118,7 @@ export default function PetPage() {
   const [naming, setNaming] = useState(false)
   const [tab, setTab] = useSubTab(PET_TABS)
   return (
-    <Shell eyebrow="Levels, clothes and trophies" title="Pet">
+    <Shell eyebrow="Levels, clothes and trophies" title="Pet" guide="day">
       <Gate game={game}>
         {(state) => (
           <>

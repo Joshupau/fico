@@ -42,7 +42,7 @@ const today = () => format(new Date(), "yyyy-MM-dd");
 export default function TalentsPage() {
   const game = usePetGame();
   return (
-    <Shell eyebrow="Tracker" title="Talent tree">
+    <Shell eyebrow="Tracker" title="Talent tree" guide="talents">
       <Gate game={game}>
         {(state) =>
           game.pet ? (
