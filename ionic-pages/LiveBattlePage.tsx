@@ -297,7 +297,7 @@ function Fight({ data, onBack, refresh }: { data: MatchData; onBack: () => void;
             <HitPops key={`fp-${seen}-${at}`} pops={pops.filter((p) => p.on === foe)} />
           </div>
           <div key={`foe-${seen}-${at}`} className={cn('absolute right-[6%] top-[11%] h-28 w-24', hitOn(foe) && 'bt-hit', hitOn(me) && 'bt-lunge-left', ended && winnerSide === me && 'bt-gone')}>
-            <PixelPet piece={sides[foe].look} wear={sides[foe].wearing} spin={false} facing={0.95} label={name(foe)} className="h-full w-full" />
+            <PixelPet piece={sides[foe].look} wear={sides[foe].wearing} spin={false} facing={0.95} label={name(foe)} act={hitOn(me) ? { pose: 'attack', key: `${seen}-${at}` } : hitOn(foe) ? { pose: 'hurt', key: `${seen}-${at}` } : null} className="h-full w-full" />
           </div>
           {bubbles.them && (
             <div className="absolute right-[24%] top-[4%]">
@@ -306,7 +306,7 @@ function Fight({ data, onBack, refresh }: { data: MatchData; onBack: () => void;
           )}
           {pane(foe, 'left-3 top-3 w-[46%]')}
           <div key={`me-${seen}-${at}`} className={cn('absolute bottom-3 left-[calc(24%-4rem)] h-32 w-32', hitOn(me) && 'bt-hit', hitOn(foe) && 'bt-lunge-right', act === 'heal' && step?.who === me && 'bt-hop', ended && winnerSide === foe && 'bt-gone')}>
-            <PixelPet piece={sides[me].look} wear={sides[me].wearing} spin={false} facing={-0.95} label={name(me)} className="h-full w-full" />
+            <PixelPet piece={sides[me].look} wear={sides[me].wearing} spin={false} facing={-0.95} label={name(me)} act={hitOn(foe) ? { pose: 'attack', key: `${seen}-${at}` } : hitOn(me) ? { pose: 'hurt', key: `${seen}-${at}` } : null} className="h-full w-full" />
           </div>
           <div className="absolute bottom-3 left-[calc(24%-4rem)] h-32 w-32">
             <HitPops key={`mp-${seen}-${at}`} pops={pops.filter((p) => p.on === me)} className="top-0" />
