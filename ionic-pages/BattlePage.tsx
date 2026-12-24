@@ -184,7 +184,7 @@ function Arena({ state, loggedToday }: { state: PetState; loggedToday: boolean }
                 onClick={() => setPicked(m.id)}
                 className={cn('game-outline flex h-22 w-full flex-col items-center justify-center gap-1 px-1 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary', on ? 'bg-gold/20' : 'bg-card')}
               >
-                <MonsterSprite id={m.id} hidden={s === 'ahead'} className={cn('h-11 w-auto', s === 'ahead' && 'opacity-50')} />
+                <MonsterSprite id={m.id} hidden={s === 'ahead'} still className={cn('h-11 w-auto', s === 'ahead' && 'opacity-50')} />
                 <span className={cn('text-[11px] font-semibold leading-tight', s === 'beaten' ? 'text-success' : 'text-muted-foreground')}>{s === 'beaten' ? '✓ Beaten' : s === 'next' ? 'Next' : '???'}</span>
               </button>
             </li>
@@ -217,7 +217,7 @@ function Arena({ state, loggedToday }: { state: PetState; loggedToday: boolean }
                 onClick={() => setPicked(b.id)}
                 className={cn('game-outline flex h-22 w-full flex-col items-center justify-center gap-1 px-1 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary', on ? 'bg-gold/20' : 'bg-card')}
               >
-                <MonsterSprite id={b.id} hidden={s === 'asleep'} className={cn('h-11 w-auto', s === 'asleep' && 'opacity-50')} />
+                <MonsterSprite id={b.id} hidden={s === 'asleep'} still className={cn('h-11 w-auto', s === 'asleep' && 'opacity-50')} />
                 <span className={cn('text-[11px] font-semibold leading-tight', s === 'beaten' ? 'text-success' : s === 'awake' ? 'text-warning' : 'text-muted-foreground')}>{s === 'beaten' ? '✓ Beaten' : s === 'awake' ? 'Awake!' : 'Asleep'}</span>
               </button>
             </li>

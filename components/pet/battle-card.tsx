@@ -25,7 +25,7 @@ export function KindTag({ kind, className }: { kind: Kind; className?: string })
 }
 
 export function CardArt({ card, className }: { card: Card; className?: string }) {
-  return card.monster ? <MonsterSprite id={card.monster} className={className} /> : <PixelIcon name={ART[card.id] ?? 'plus'} className={className} />
+  return card.monster ? <MonsterSprite id={card.monster} still className={className} /> : <PixelIcon name={ART[card.id] ?? 'plus'} className={className} />
 }
 
 /** A card to pick from: its art, what it does, which slot it is in, or how to get it. */

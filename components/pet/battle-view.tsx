@@ -176,7 +176,7 @@ export function BattleView({ monster, hand, state, loggedToday, onWin, onAgain, 
         <FieldArt sky={sky} />
         <div className="absolute inset-y-0 left-1/2 w-full max-w-[26rem] -translate-x-1/2">
           <div key={`foe-${at}-${steps.length}`} className={cn('absolute right-[6%] top-[13%] h-26', act === 'hit-foe' && 'bt-hit', act === 'hit-pet' && 'bt-lunge-left', foeGone && 'bt-gone')}>
-            {rival ? rival.art : <MonsterSprite id={monster.sprite ?? monster.id} label={monster.name} className="h-full w-auto" />}
+            {rival ? rival.art : <MonsterSprite id={monster.sprite ?? monster.id} label={monster.name} act={act === 'hit-pet' ? { pose: 'attack', key: `${at}-${steps.length}` } : act === 'hit-foe' ? { pose: 'hurt', key: `${at}-${steps.length}` } : null} className="h-full w-auto" />}
           </div>
           <div className="game-window absolute left-3 top-3 w-[46%] px-2.5 py-1.5">
             <p className="truncate font-heading text-base leading-tight text-foreground">{monster.name}</p>
@@ -200,7 +200,7 @@ export function BattleView({ monster, hand, state, loggedToday, onWin, onAgain, 
           </div>
 
           <div key={`pet-${at}-${steps.length}`} className={cn('absolute bottom-3 left-[calc(24%-4rem)] h-32 w-32', act === 'hit-pet' && 'bt-hit', act === 'hit-foe' && 'bt-lunge-right', act === 'heal' && 'bt-hop')}>
-            <PixelPet piece={state.look} wear={state.drawn} spin={false} facing={FACING} label={name} className="h-full w-full" />
+            <PixelPet piece={state.look} wear={state.drawn} spin={false} facing={FACING} label={name} act={act === 'hit-foe' ? { pose: 'attack', key: `${at}-${steps.length}` } : act === 'hit-pet' ? { pose: 'hurt', key: `${at}-${steps.length}` } : null} className="h-full w-full" />
             <Follower wear={state.drawn} />
           </div>
           <div className="game-window absolute bottom-3.5 right-3 w-[48%] px-2.5 py-1.5">
