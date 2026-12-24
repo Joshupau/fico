@@ -17,7 +17,7 @@ import toast from 'react-hot-toast'
 import { ArrowRight, Check, ChevronLeft, MessageCircle, PiggyBank, Plus, Receipt, Settings, Trash2, UserPlus, Users, X } from '@/components/ui/icons'
 import { EmptyState } from '@/components/peacock-mascot'
 import { PixelPet } from '@/components/pet/pixel-pet'
-import { BlockBar, Plate, StatBox, StatLine } from '@/components/pet/game-ui'
+import { BlockBar, Plate, StatBox, StatLine, SubTabs, TabPanel, useSubTab } from '@/components/pet/game-ui'
 import { PixelEmoji } from '@/components/ui/pixel-emoji'
 import { ConfirmSheet } from '@/components/ui/confirm-sheet'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -198,8 +198,11 @@ function PlanCard({ p }: { p: PlanSummary }) {
   )
 }
 
+const LIST_TABS = ['active', 'done'] as const
+
 function PlanList({ onNew }: { onNew: (k: PlanKind) => void }) {
   const { data: plans, isLoading } = usePlans()
+  const [pickedTab, setTab] = useSubTab(LIST_TABS)
   if (isLoading) return <Skeleton className="h-64 rounded-3xl" />
   if (!plans) {
     return (
@@ -211,9 +214,23 @@ function PlanList({ onNew }: { onNew: (k: PlanKind) => void }) {
   const joined = plans.filter((p) => p.myStatus === 'joined')
   const active = joined.filter((p) => p.status === 'active')
   const done = joined.filter((p) => p.status === 'done')
+  const tab = done.length ? pickedTab : 'active'
   return (
     <>
       <Invites plans={plans} />
+      {done.length > 0 && (
+        <SubTabs
+          label="Plans"
+          tabs={[
+            { value: 'active', label: 'Active', badge: active.length || undefined },
+            { value: 'done', label: 'Done', badge: done.length },
+          ]}
+          value={tab}
+          onChange={setTab}
+        />
+      )}
+      {tab === 'active' && (
+      <TabPanel value="active" className="space-y-6">
       <div>
         <SectionTitle title="Your plans" aside={active.length || undefined} />
         {active.length ? (
@@ -238,15 +255,17 @@ function PlanList({ onNew }: { onNew: (k: PlanKind) => void }) {
           Plan an event
         </button>
       </div>
-      {done.length > 0 && (
-        <div>
+      </TabPanel>
+      )}
+      {tab === 'done' && (
+        <TabPanel value="done">
           <SectionTitle title="Done" aside={done.length} />
           <ul className="mt-3 space-y-4">
             {done.map((p) => (
               <PlanCard key={p.id} p={p} />
             ))}
           </ul>
-        </div>
+        </TabPanel>
       )}
     </>
   )
@@ -815,6 +834,8 @@ function InviteSheet({ detail, open, onClose }: { detail: PlanDetail; open: bool
   )
 }
 
+const PLAN_TABS = ['entries', 'people', 'settle', 'budget'] as const
+
 function PlanView({ id }: { id: string }) {
   const history = useHistory()
   const { data: detail, isLoading } = usePlan(id)
@@ -829,6 +850,7 @@ function PlanView({ id }: { id: string }) {
   const [settings, setSettings] = useState(false)
   const [confirm, setConfirm] = useState<'leave' | 'delete' | null>(null)
   const [openEntry, setOpenEntry] = useState<PlanEntry | null>(null)
+  const [pickedTab, setTab] = useSubTab(PLAN_TABS)
   const shownEntry = useRef<PlanEntry | null>(null)
   if (openEntry) shownEntry.current = openEntry
 
@@ -856,6 +878,8 @@ function PlanView({ id }: { id: string }) {
   const spentOn = (lineId: string) => detail.entries.filter((e) => e.kind === 'expense' && e.lineId === lineId).reduce((s, e) => s + e.amount, 0)
   const isCreator = plan.createdBy === detail.me
   const x = shownEntry.current
+  const hasBudget = plan.kind === 'event' && detail.lines.length > 0
+  const tab = (pickedTab === 'settle' && !transfers.length) || (pickedTab === 'budget' && !hasBudget) ? 'entries' : pickedTab
 
   return (
     <>
@@ -913,8 +937,20 @@ function PlanView({ id }: { id: string }) {
         </button>
       </section>
 
-      {transfers.length > 0 && (
-        <section className={card}>
+      <SubTabs
+        label="Plan"
+        tabs={[
+          { value: 'entries', label: plan.kind === 'save' ? 'Savings' : 'Costs', badge: detail.entries.length || undefined },
+          { value: 'people', label: 'People', badge: detail.members.length },
+          ...(transfers.length ? [{ value: 'settle' as const, label: 'Settle up', badge: transfers.length }] : []),
+          ...(hasBudget ? [{ value: 'budget' as const, label: 'Budget' }] : []),
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
+
+      {tab === 'settle' && (
+        <TabPanel value="settle" className={card}>
           <Plate title="To settle up" icon="swap" />
           <ul className="space-y-2">
             {transfers.map((t) => {
@@ -935,11 +971,11 @@ function PlanView({ id }: { id: string }) {
             })}
           </ul>
           <p className="mt-3 text-xs text-muted-foreground">The fewest payments that settle everyone. Pay the usual way, then mark it paid.</p>
-        </section>
+        </TabPanel>
       )}
 
-      {plan.kind === 'event' && detail.lines.length > 0 && (
-        <section className={card}>
+      {tab === 'budget' && (
+        <TabPanel value="budget" className={card}>
           <Plate title="Budget" icon="sack" />
           <dl className="space-y-3">
             {detail.lines.map((l) => {
@@ -954,10 +990,11 @@ function PlanView({ id }: { id: string }) {
               )
             })}
           </dl>
-        </section>
+        </TabPanel>
       )}
 
-      <section className={cn(card, 'p-0 sm:p-0')}>
+      {tab === 'people' && (
+      <TabPanel value="people" className={cn(card, 'p-0 sm:p-0')}>
         <div className="p-4 pb-0 sm:p-5 sm:pb-0">
           <Plate title="People" icon="gift">
             <button type="button" onClick={() => setInviting(true)} className="flex min-h-11 shrink-0 items-center gap-1.5 pl-3 text-sm focus-visible:outline-2 focus-visible:outline-white">
@@ -970,9 +1007,11 @@ function PlanView({ id }: { id: string }) {
             <MemberRow key={x.id} m={x} detail={detail} money={m} onRemoveInvite={() => leave.mutate({ id: plan.id, who: x.id })} />
           ))}
         </ul>
-      </section>
+      </TabPanel>
+      )}
 
-      <section className={cn(card, 'p-0 sm:p-0')}>
+      {tab === 'entries' && (
+      <TabPanel value="entries" className={cn(card, 'p-0 sm:p-0')}>
         <div className="p-4 pb-0 sm:p-5 sm:pb-0">
           <Plate title={plan.kind === 'save' ? 'Savings' : 'Costs and payments'} icon="scroll" />
         </div>
@@ -987,7 +1026,8 @@ function PlanView({ id }: { id: string }) {
             {plan.kind === 'save' ? 'Nothing saved yet. Add what you put aside, and friends add theirs.' : 'No costs yet. Add one when someone pays for something.'}
           </p>
         )}
-      </section>
+      </TabPanel>
+      )}
       <p className="px-1 text-sm text-muted-foreground">
         <Users className="mr-1 inline h-4 w-4" aria-hidden="true" />
         People in this plan see only what&rsquo;s added here. Never your wallets or other spending.

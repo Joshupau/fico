@@ -14,6 +14,7 @@ import { BellRing, Copy, MessageCircle, Share2, Swords, UserPlus, Zap } from '@/
 import { currentPushSubscription, enablePush, pushSupport } from '@/utils/push'
 import { PixelEmoji } from '@/components/ui/pixel-emoji'
 import { EmptyState } from '@/components/peacock-mascot'
+import { SubTabs, TabPanel, useSubTab } from '@/components/pet/game-ui'
 import { PixelPet } from '@/components/pet/pixel-pet'
 import { PixelIcon } from '@/components/pet/pixel-icons'
 import { FlameSprite } from '@/components/pet/pixel-sprites'
@@ -519,6 +520,8 @@ function Duel({ f, state, loggedToday, onLeave }: { f: Friend; state: PetState; 
   )
 }
 
+const FRIEND_TABS = ['friends', 'add', 'settings'] as const
+
 export default function FriendsPage() {
   const game = usePetGame({ drive: true })
   const { state } = game
@@ -527,6 +530,7 @@ export default function FriendsPage() {
   const { data: friends, isLoading } = useFriends()
   const [open, setOpen] = useState<Friend | null>(null)
   const [duel, setDuel] = useState<Friend | null>(null)
+  const [tab, setTab] = useSubTab(FRIEND_TABS)
   const history = useHistory()
   // The page stays mounted when another opens on top, so the tune follows the address too.
   const here = useLocation().pathname === '/pet/friends'
@@ -564,32 +568,54 @@ export default function FriendsPage() {
   }
   return (
     <Shell>
-      <InviteCard />
-      <AddFriend />
-      {isLoading ? (
-        <Skeleton className="h-64 rounded-3xl" />
-      ) : friends ? (
-        <>
-          <Requests friends={friends} />
-          <FriendList friends={friends} me={me} onOpen={setOpen} />
-          <Link to="/pet/ranks" className={cn(card, 'flex min-h-14 items-center gap-3 px-4 text-sm font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-primary sm:px-5')}>
-            <PixelIcon name="crown" className="size-5 shrink-0 text-gold" />
-            <span className="flex-1">Most active days: see who logs the most</span>
-            <span aria-hidden="true" className="text-[10px]">▶</span>
+      <SubTabs
+        label="Friends"
+        tabs={[
+          { value: 'friends', label: 'Friends', badge: friends?.length || undefined },
+          { value: 'add', label: 'Add & invite' },
+          { value: 'settings', label: 'Settings' },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
+      {tab === 'friends' && (
+        <TabPanel value="friends" className="space-y-4">
+          {isLoading ? (
+            <Skeleton className="h-64 rounded-3xl" />
+          ) : friends ? (
+            <>
+              <Requests friends={friends} />
+              <FriendList friends={friends} me={me} onOpen={setOpen} />
+              <Link to="/pet/ranks" className={cn(card, 'flex min-h-14 items-center gap-3 px-4 text-sm font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-primary sm:px-5')}>
+                <PixelIcon name="crown" className="size-5 shrink-0 text-gold" />
+                <span className="flex-1">Most active days: see who logs the most</span>
+                <span aria-hidden="true" className="text-[10px]">▶</span>
+              </Link>
+            </>
+          ) : null}
+          <Link to="/together" className={cn(card, 'flex items-center gap-3 p-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:p-5')}>
+            <PixelEmoji emoji="🏔️" className="size-8 shrink-0" />
+            <span className="min-w-0 flex-1">
+              <span className="block font-heading text-base font-bold text-foreground">Plans with friends</span>
+              <span className="block text-sm text-muted-foreground">Save up together, or plan a trip and split the costs</span>
+            </span>
+            <span aria-hidden="true" className="text-[10px] text-muted-foreground">▶</span>
           </Link>
-        </>
-      ) : null}
-      <NotifyCard />
-      <BlockedList />
-      <Link to="/together" className={cn(card, 'flex items-center gap-3 p-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:p-5')}>
-        <PixelEmoji emoji="🏔️" className="size-8 shrink-0" />
-        <span className="min-w-0 flex-1">
-          <span className="block font-heading text-base font-bold text-foreground">Plans with friends</span>
-          <span className="block text-sm text-muted-foreground">Save up together, or plan a trip and split the costs</span>
-        </span>
-        <span aria-hidden="true" className="text-[10px] text-muted-foreground">▶</span>
-      </Link>
-      <p className="px-1 text-sm text-muted-foreground">Friends see only your pet (its name, look, level, streak and battle cards) and the messages you send them. Never your money, except what you add to a plan you share with them.</p>
+        </TabPanel>
+      )}
+      {tab === 'add' && (
+        <TabPanel value="add" className="space-y-4">
+          <InviteCard />
+          <AddFriend />
+        </TabPanel>
+      )}
+      {tab === 'settings' && (
+        <TabPanel value="settings" className="space-y-4">
+          <NotifyCard />
+          <BlockedList />
+          <p className="px-1 text-sm text-muted-foreground">Friends see only your pet (its name, look, level, streak and battle cards) and the messages you send them. Never your money, except what you add to a plan you share with them.</p>
+        </TabPanel>
+      )}
       <FriendSheet
         f={open}
         onClose={() => setOpen(null)}

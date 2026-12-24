@@ -7,6 +7,7 @@ import { useHistory, useLocation } from 'react-router-dom'
 import { areaAt, landInfo, whereIs } from '@/utils/world'
 import { useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
+import { SubTabs, TabPanel, useSubTab } from '@/components/pet/game-ui'
 import { KindTag } from '@/components/pet/battle-card'
 import { BattleView } from '@/components/pet/battle-view'
 import { Deck } from '@/components/pet/deck'
@@ -38,12 +39,20 @@ export default function BattlePage() {
   )
 }
 
+const BATTLE_TABS = ['fight', 'monsters', 'bosses'] as const
+
 function Arena({ state, loggedToday }: { state: PetState; loggedToday: boolean }) {
   const queryClient = useQueryClient()
   const { hand: saved, setHand } = useBattleHand()
   const hand = validHand(saved, state)
   const nextUp = MONSTERS.find((m) => monsterState(m.id, state.beaten) === 'next') ?? MONSTERS[MONSTERS.length - 1]
-  const [picked, setPicked] = useState<string | null>(null)
+  const [picked, setPickedRaw] = useState<string | null>(null)
+  const [tab, setTab] = useSubTab(BATTLE_TABS)
+  // Picking a monster or boss from its list opens it on the Fight tab.
+  const setPicked = (id: string | null) => {
+    setPickedRaw(id)
+    if (id) setTab('fight')
+  }
   // A number per battle, so "Try again" starts a clean one.
   const [fight, setFight] = useState(0)
   const count = useRef(0)
@@ -105,6 +114,19 @@ function Arena({ state, loggedToday }: { state: PetState; loggedToday: boolean }
 
   return (
     <div ref={top} className="scroll-mt-4">
+      <SubTabs
+        label="Battle"
+        tabs={[
+          { value: 'fight', label: 'Fight' },
+          { value: 'monsters', label: 'Monsters', badge: `${state.beaten.filter((id) => MONSTERS.some((m) => m.id === id)).length}/${MONSTERS.length}` },
+          { value: 'bosses', label: 'Bosses', badge: `${state.bosses.filter((id) => BOSSES.some((b) => b.id === id)).length}/${BOSSES.length}` },
+        ]}
+        value={tab}
+        onChange={setTab}
+        className="mb-3"
+      />
+      {tab === 'fight' && (
+      <TabPanel value="fight">
       <section aria-label={`Next battle: ${monster.name}`}>
         <div className="relative h-44 overflow-hidden border-2 border-(--ink)">
           <FieldArt sky={skyFor(new Date().getHours())} />
@@ -137,8 +159,12 @@ function Arena({ state, loggedToday }: { state: PetState; loggedToday: boolean }
           </p>
         </div>
       </section>
+      </TabPanel>
+      )}
 
-      <div className="mt-7 flex items-baseline justify-between gap-3 px-1">
+      {tab === 'monsters' && (
+      <TabPanel value="monsters">
+      <div className="flex items-baseline justify-between gap-3 px-1">
         <h2 className="font-heading text-lg font-semibold text-foreground">Monsters</h2>
         <span className="text-sm text-muted-foreground">
           {state.beaten.length} of {MONSTERS.length} beaten
@@ -165,8 +191,12 @@ function Arena({ state, loggedToday }: { state: PetState; loggedToday: boolean }
           )
         })}
       </ul>
+      </TabPanel>
+      )}
 
-      <div className="mt-7 flex items-baseline justify-between gap-3 px-1">
+      {tab === 'bosses' && (
+      <TabPanel value="bosses">
+      <div className="flex items-baseline justify-between gap-3 px-1">
         <h2 className="font-heading text-lg font-semibold text-foreground">Bosses</h2>
         <span className="text-sm text-muted-foreground">
           {state.bosses.filter((id) => BOSSES.some((b) => b.id === id)).length} of {BOSSES.length} beaten
@@ -194,6 +224,8 @@ function Arena({ state, loggedToday }: { state: PetState; loggedToday: boolean }
           )
         })}
       </ul>
+      </TabPanel>
+      )}
     </div>
   )
 }

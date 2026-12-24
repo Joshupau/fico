@@ -10,6 +10,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { format, formatDistanceToNowStrict } from 'date-fns'
 import toast from 'react-hot-toast'
 import { BattleView } from '@/components/pet/battle-view'
+import { SubTabs, TabPanel, useSubTab } from '@/components/pet/game-ui'
 import { HpBar } from '@/components/pet/hp-bar'
 import { LootArt, RARITY } from '@/components/pet/loot-art'
 import { MonsterSprite } from '@/components/pet/monster-sprites'
@@ -39,11 +40,14 @@ export default function RaidsPage() {
   )
 }
 
+const CAMP_TABS = ['raids', 'bag'] as const
+
 function Camp({ state }: { state: PetState }) {
   const queryClient = useQueryClient()
   const here = useLocation().pathname === '/pet/raids'
   const raids = useRaids()
   const [fighting, setFighting] = useState<Raid | null>(null)
+  const [tab, setTab] = useSubTab(CAMP_TABS)
 
   // Loot the server picked for a won raid goes into the pet's bag.
   useEffect(() => {
@@ -56,7 +60,19 @@ function Camp({ state }: { state: PetState }) {
   const list = raids.data ?? []
   const open = list.some((r) => r.status === 'open' && r.myState === 'joined')
   return (
-    <div className="grid gap-7">
+    <div>
+      <SubTabs
+        label="Camp"
+        tabs={[
+          { value: 'raids', label: 'Raids', badge: list.filter((r) => r.status === 'open').length || undefined },
+          { value: 'bag', label: 'Loot bag', badge: `${state.loot.length}/${LOOT.length}` },
+        ]}
+        value={tab}
+        onChange={setTab}
+        className="mb-3"
+      />
+      {tab === 'raids' && (
+      <TabPanel value="raids" className="grid gap-7">
       <section aria-labelledby="raids-h">
         <div className="flex items-baseline justify-between gap-3 px-1">
           <h2 id="raids-h" className="font-heading text-lg font-semibold text-foreground">
@@ -84,8 +100,14 @@ function Camp({ state }: { state: PetState }) {
       </section>
 
       {raids.data !== null && !open && <StartRaid state={state} />}
+      </TabPanel>
+      )}
 
-      <Bag state={state} />
+      {tab === 'bag' && (
+        <TabPanel value="bag">
+          <Bag state={state} />
+        </TabPanel>
+      )}
     </div>
   )
 }

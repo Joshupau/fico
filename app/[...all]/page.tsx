@@ -28,6 +28,7 @@ export async function generateStaticParams() {
     { all: ['admin'] },
     { all: ['pet'] },
     { all: ['pet', 'battle'] },
+    { all: ['pet', 'stats'] },
     { all: ['pet', 'dress'] },
     { all: ['pet', 'milestones'] },
     { all: ['pet', 'world'] },
