@@ -30,6 +30,7 @@ import { cn } from '@/lib/utils'
 import { PHRASES, joinFight, type Look } from '@/queries/user/world/live-world'
 import { useBattleHand } from '@/store/battle-store'
 import { useWorldStore } from '@/store/world-store'
+import { useCelebrationStore } from '@/store/celebration-store'
 import { MONSTERS, monsterById, monsterState, validHand } from '@/utils/battle'
 import { bossById, bossState } from '@/utils/bosses'
 import { dailyFoe, dailyState, dailyTalk, type DailyState } from '@/utils/daily-foe'
@@ -97,6 +98,8 @@ function World({ state }: { state: PetState }) {
   const toured = useWorldStore((s) => s.toured)
   const setToured = useWorldStore((s) => s.setToured)
   const [touring, setTouring] = useState(false)
+  /** A pop-up (like the Christmas sleigh gift) is open or waiting: the tour waits until it closes, so the two never cover each other. */
+  const popUp = useCelebrationStore((st) => st.current !== null || st.queue.length > 0)
 
   // Other players, once the player has said yes to it.
   const online = useWorldStore((s) => s.online)
@@ -462,7 +465,7 @@ function World({ state }: { state: PetState }) {
         </section>
       )}
 
-      {(touring || (!toured && online !== null)) && !asking && !list && !taken && (
+      {(touring || (!toured && online !== null)) && !asking && !list && !taken && !popUp && (
         <MapTour
           onDone={() => {
             setToured(true)

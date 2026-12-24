@@ -127,6 +127,7 @@ export const GUIDES: Guide[] = [
     who: 'stable',
     pages: [
       'Mounts drop from wild fights, bosses and a few monsters. Rarer ones are faster.',
+      'One mount is a gift: open Fico on December 25 and Santa\u2019s Sleigh is yours to keep.',
       'Saddle one up in my Stable, just east of town. You walk the Map faster and get a little HP and block.',
     ],
     thing: 'stable',
