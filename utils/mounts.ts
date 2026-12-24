@@ -3,8 +3,8 @@
 // the Map). A mount makes every step on the Map quicker, and gives a little HP and a block in fights.
 //
 // Where they come from: the four land mounts jump out with wild monsters in that land's tall grass, the
-// bosses carry the rarer ones, and two monsters keep a ride with wheels (the Receipt Fog's motorcycle and
-// the Splurge Dragon's car). Each place rolls once a day.
+// bosses carry the rarer ones, and four monsters keep a ride with wheels (a mini, a jeep, a motorcycle and
+// the Splurge Dragon's sports car). Each place rolls once a day.
 //
 // Fair by design (fico-fair-levels): nothing here reads an amount. A roll happens only on a day that
 // counts (something logged, or "Nothing spent"), and it is seeded by the pet id, the place and the day,
@@ -30,7 +30,7 @@ export const MOUNT_RARITY: Record<MountRarity, { speed: number; hp: number; bloc
 }
 
 /** The body the art draws, with its own head piece. */
-export type MountShape = 'pony' | 'goat' | 'stag' | 'ram' | 'boar' | 'ox' | 'moose' | 'yak' | 'reindeer' | 'moto' | 'car'
+export type MountShape = 'pony' | 'goat' | 'stag' | 'ram' | 'boar' | 'ox' | 'moose' | 'yak' | 'reindeer' | 'moto' | 'car' | 'jeep' | 'mini'
 
 export type MountFrom = { wild: string } | { boss: string } | { foe: string }
 
@@ -57,10 +57,14 @@ export const MOUNTS: Mount[] = [
   { id: 'ox', name: 'Bramble Ox', rarity: 'epic', shape: 'ox', colors: ['#8A5A3C', '#3B2416', '#E8D2A8'], from: { boss: 'ogre' }, chance: 0.03, about: 'Pulls a cart. Never fills it.' },
   { id: 'moose', name: 'Tide Moose', rarity: 'epic', shape: 'moose', colors: ['#5E7FA3', '#24384F', '#BFD6EC'], from: { boss: 'leech' }, chance: 0.03, about: 'Wades through the lake so you don\u2019t have to.' },
   { id: 'reindeer', name: 'Sleigh Reindeer', rarity: 'epic', shape: 'reindeer', colors: ['#A0643A', '#4A2A12', '#E2453A'], from: { boss: 'yeti' }, chance: 0.03, about: 'Ran from the Gift-Rush Yeti. Carries one gift each.' },
-  { id: 'moto', name: 'Fog Rider', rarity: 'epic', shape: 'moto', colors: ['#D9304A', '#2A2F3A', '#C9D2DE'], from: { foe: 'fog' }, chance: 0.02, about: 'A little motorcycle that never skips a receipt stop.' },
-  { id: 'car', name: 'Treat Cruiser', rarity: 'legendary', shape: 'car', colors: ['#1D63B5', '#2A2F3A', '#BFE6FF'], from: { foe: 'dragon' }, chance: 0.01, about: 'The Splurge Dragon\u2019s open-top car. Paid for in full.' },
+  { id: 'mini', name: 'Moth Mini', rarity: 'rare', shape: 'mini', colors: ['#F2B705', '#2A2F3A', '#BFE6FF'], from: { foe: 'moth' }, chance: 0.025, about: 'A round little car for morning errands only.' },
+  { id: 'jeep', name: 'Toad Trailer', rarity: 'epic', shape: 'jeep', colors: ['#5E7F3A', '#26282E', '#BFE6FF'], from: { foe: 'toad' }, chance: 0.02, about: 'Goes off the trend road, through any mud.' },
+  { id: 'moto', name: 'Fog Rider', rarity: 'epic', shape: 'moto', colors: ['#1D63B5', '#2A2F3A', '#C9D2DE'], from: { foe: 'fog' }, chance: 0.02, about: 'A little motorcycle that never skips a receipt stop.' },
+  { id: 'car', name: 'Treat Cruiser', rarity: 'legendary', shape: 'car', colors: ['#C81E1E', '#24272F', '#BFE6FF'], from: { foe: 'dragon' }, chance: 0.01, about: 'The Splurge Dragon\u2019s sports car, with a rear wing. Paid for in full.' },
   { id: 'yak', name: 'Cloud Yak', rarity: 'legendary', shape: 'yak', colors: ['#F4F1FA', '#5C5578', '#C9B8F0'], from: { boss: 'colossus' }, chance: 0.01, about: 'Walks on the clouds above Fan Summit.' },
 ]
+/** Rides with wheels: driven, not ridden. */
+export const hasWheels = (m: Mount) => m.shape === 'moto' || m.shape === 'car' || m.shape === 'jeep' || m.shape === 'mini'
 export const mountById = (id: string) => MOUNTS.find((m) => m.id === id)
 export const mountOfLand = (land: string) => MOUNTS.find((m) => 'wild' in m.from && m.from.wild === land)
 export const mountOfBoss = (boss: string) => MOUNTS.find((m) => 'boss' in m.from && m.from.boss === boss)
@@ -102,7 +106,7 @@ export function rollMount(where: MountFrom, today: string, earned: Record<string
 export function mountDropLine(d: MountDrop): string | null {
   if (!d.found) return null
   const { mount, shiny } = d.found
-  return `${shiny ? 'Shiny! ' : ''}${mount.shape === 'moto' || mount.shape === 'car' ? `The ${mount.name} (${mountRarityName(mount.rarity)}) is yours to drive!` : `A ${mount.name} (${mountRarityName(mount.rarity)}) lets you ride it!`} Find it at the Stable.`
+  return `${shiny ? 'Shiny! ' : ''}${hasWheels(mount) ? `The ${mount.name} (${mountRarityName(mount.rarity)}) is yours to drive!` : `A ${mount.name} (${mountRarityName(mount.rarity)}) lets you ride it!`} Find it at the Stable.`
 }
 
 // --- the one being ridden -----------------------------------------------------------------------------------

@@ -789,7 +789,7 @@ const MOUNT_LOOK = {
   pony: ["#C98A4E", "#F2E2B4", "#3B2A1E"], goat: ["#EDE3CC", "#8C7B5A", "#E0A642"], stag: ["#A8744A", "#5A3A20", "#FFE08A"],
   ram: ["#ECE6DA", "#6E6458", "#C8B48C"], boar: ["#6E8B4E", "#3A4F26", "#F1E8D6"], ox: ["#8A5A3C", "#3E2618", "#E8D9B0"],
   moose: ["#5E7FA3", "#2C4462", "#D6E4F2"], reindeer: ["#9C6238", "#F4EEE0", "#7A4A1E"], yak: ["#F1EEF8", "#9A8FC0", "#C9B8F0"],
-  moto: ["#D9304A", "#2A2F3A", "#C9D2DE"], car: ["#1D63B5", "#2A2F3A", "#BFE6FF"],
+  moto: ["#1D63B5", "#2A2F3A", "#C9D2DE"], car: ["#C81E1E", "#24272F", "#BFE6FF"], jeep: ["#5E7F3A", "#26282E", "#BFE6FF"], mini: ["#F2B705", "#2A2F3A", "#BFE6FF"],
 };
 const MOUNT_AT = {};
 for (const [id, cols] of Object.entries(MOUNT_LOOK)) for (const shiny of [false, true]) {
@@ -820,6 +820,8 @@ function SVol(W, D, H, k) {
   return api;
 }
 const MOUNT_SCALE = 1.4;
+// Rides with wheels are drawn a little smaller, so they sit beside the animals without towering.
+const WHEEL_SCALE = 1.1;
 const rideIn = (wear) => { const r = [...wear].find((w) => w.startsWith("ride:")); return r ? r.slice(5) : null; };
 
 // Wheels: a disc standing in the y-z plane, `t` thick across x. Dark tire, chrome rim, dark hub.
@@ -833,7 +835,7 @@ function wheel(V, x0, x1, yc, zc, r, TIRE, CHROME) {
 function vehicle(kind, at) {
   const BODY = at, DARK = at + 1, CHROME = at + 2, LIGHT = 7, RED = 13;
   if (kind === "moto") {
-    const V = SVol(30, 66, 34, MOUNT_SCALE), cx = 14.5;
+    const V = SVol(30, 66, 34, WHEEL_SCALE), cx = 14.5;
     for (const y of [13, 50]) wheel(V, cx - 1.6, cx + 1.6, y, 7.5, 7.5, DARK, CHROME);
     const cap = (a, b, r, m) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) * 2) + 1; for (let i = 0; i <= n; i++) { const t = i / n; V.ellipsoid(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, r, r, r, m); } };
     cap([cx, 13, 7.5], [cx, 30, 13], 1.3, CHROME);                               // swing arm
@@ -849,32 +851,98 @@ function vehicle(kind, at) {
     for (const sx of [-1, 1]) V.ellipsoid(cx + sx * 7, 44, 23, 1.3, 1.3, 1.3, DARK);
     V.ellipsoid(cx, 47.5, 20, 2.4, 1.6, 2.4, CHROME); V.ellipsoid(cx, 49, 20, 1.6, 0.8, 1.6, LIGHT); // headlight
     V.ellipsoid(cx, 8, 15, 1.4, 0.8, 1, RED);                                    // tail light
-    const out = V.inner; out.seat = [cx * MOUNT_SCALE, 24 * MOUNT_SCALE, 16 * MOUNT_SCALE]; return out;
+    const out = V.inner; out.seat = [cx * WHEEL_SCALE, 24 * WHEEL_SCALE, 16 * WHEEL_SCALE]; return out;
   }
-  // An open-top car: the pet sits in the driver's seat behind the windshield.
-  const V = SVol(36, 66, 26, MOUNT_SCALE), cx = 17.5, cy = 33;
-  V.fill((x, y, z) => (z >= 3 && z <= 13 && ((x - cx) / 12.5) ** 4 + ((y - cy) / 25) ** 4 + ((z - 8) / 9) ** 4 <= 1 ? BODY : 0));
-  V.paint((x, y, z, m) => (m === BODY && Math.abs(z - 9) < 0.5 ? DARK : 0));            // a trim line down the sides
-  // Hood slopes down to the front.
-  for (let z = 11; z <= 13; z++) for (let y = 46; y <= 60; y++) for (let x = 0; x < 36; x++) if (z > 13 - (y - 46) * 0.22) V.set(x, y, z, 0);
-  // The cabin: hollow, with two seats.
-  for (let z = 8; z <= 13; z++) for (let y = 18; y <= 42; y++) for (let x = Math.ceil(cx - 10); x <= Math.floor(cx + 10); x++) V.set(x, y, z, 0);
-  V.box(cx - 9, 19, 6, cx + 9, 24, 9, LEATHER); V.box(cx - 9, 19, 9, cx + 9, 20, 12, LEATHER);   // back seat
-  V.box(cx - 9, 30, 6, cx + 9, 35, 8, LEATHER); V.box(cx - 9, 30, 8, cx + 9, 31, 11, LEATHER);     // front seat
-  V.box(cx - 10, 43, 13, cx + 10, 43, 18, CHROME); V.box(cx - 10, 43, 18, cx + 10, 43, 18, DARK); // windshield
-  V.box(cx - 10, 43, 13, cx - 10, 43, 18, DARK); V.box(cx + 10, 43, 13, cx + 10, 43, 18, DARK);
-  V.ellipsoid(cx + 4, 40, 14, 2.4, 0.6, 2.4, DARK);                                  // steering wheel
-  for (const x of [cx - 13.5, cx + 11.5]) for (const y of [19, 48]) wheel(V, x, x + 2.5, y, 5.5, 5.5, DARK, CHROME);
-  V.box(cx - 11, 58, 4, cx + 11, 59, 5, CHROME); V.box(cx - 11, 7, 4, cx + 11, 8, 5, CHROME);   // bumpers
-  for (const sx of [-1, 1]) { V.ellipsoid(cx + sx * 8, 57.5, 9, 2, 1, 1.8, LIGHT); V.ellipsoid(cx + sx * 9, 8.5, 10, 1.6, 0.8, 1.2, RED); }
-  V.box(cx - 4, 58, 6, cx + 4, 58, 8, DARK);                                         // grille
-  const out = V.inner; out.seat = [cx * MOUNT_SCALE, 33 * MOUNT_SCALE, 9 * MOUNT_SCALE]; return out;
+  if (kind === "jeep") {
+    // A boxy off-roader: tall chunky tires, flat fenders, slotted grille, roll bar and a spare on the back.
+    const V = SVol(30, 46, 22, WHEEL_SCALE), cx = 14.5;
+    V.fill((x, y, z) => (z >= 4.5 && z <= 11 && y >= 5 && y <= 41 && Math.abs(x - cx) <= 9.5 - (z > 10 ? 0.6 : 0) - (y > 40 || y < 6 ? 0.6 : 0) ? BODY : 0));
+    V.fill((x, y, z) => (z > 11 && z <= 12 && y >= 29 && y <= 41 && Math.abs(x - cx) <= 8.5 ? BODY : 0));                // hood
+    for (const wy of [11, 35]) {
+      V.fill((x, y, z) => (Math.hypot(y - wy, z - 5.5) < 6.6 && Math.abs(x - cx) > 6 && z < 10.5 ? 255 : 0));
+      for (const sx of [-1, 1]) {
+        const xo = cx + sx * 9.5;
+        V.fill((x, y, z) => { if (Math.abs(x - xo) > 2.2) return 0; const d = Math.hypot(y - wy, z - 5.5), a = Math.atan2(z - 5.5, y - wy); return d > 5.6 ? 0 : d > 4.6 ? (Math.round(a * 4) % 2 ? DARK : 0) || DARK : d > 2.2 ? (d > 3.9 ? DARK : CHROME) : DARK; });
+        V.box(xo - 2, wy - 6.5, 10.5, xo + 2, wy + 6.5, 11, BODY);                                                   // flat fender
+      }
+    }
+    for (let z = 0; z < V.inner.H; z++) for (let y = 0; y < V.inner.D; y++) for (let x = 0; x < V.inner.W; x++) { const i = V.inner.idx(x, y, z); if (V.inner.v[i] === 255) V.inner.v[i] = 0; }
+    for (let z = 7.5; z <= 12; z += 0.5) for (let y = 12; y <= 27; y += 0.5) for (let x = cx - 8; x <= cx + 8; x += 0.5) V.set(x, y, z, 0);   // cabin
+    for (const sx of [-1, 1]) { V.box(cx + sx * 4 - 2.5, 15, 6, cx + sx * 4 + 2.5, 21, 8, LEATHER); V.box(cx + sx * 4 - 2.5, 13, 8, cx + sx * 4 + 2.5, 14, 12, LEATHER); }
+    V.ellipsoid(cx + 4, 26, 11, 2, 0.6, 2, DARK);
+    V.box(cx - 9, 28, 12, cx + 9, 28, 17, CHROME); V.box(cx - 9, 28, 17, cx + 9, 28, 17, DARK); V.box(cx - 9, 28, 12, cx - 9, 28, 17, DARK); V.box(cx + 9, 28, 12, cx + 9, 28, 17, DARK);
+    for (const sx of [-1, 1]) V.box(cx + sx * 8.5, 13, 11, cx + sx * 8.5, 14, 18, DARK);                              // roll bar
+    V.box(cx - 8.5, 13, 18, cx + 8.5, 14, 18, DARK);
+    for (let x = cx - 6; x <= cx + 6; x += 2) V.box(x, 41.5, 6, x, 41.5, 10, DARK);                                    // grille slots
+    for (const sx of [-1, 1]) V.ellipsoid(cx + sx * 7.5, 41.6, 9, 1.4, 0.6, 1.4, LIGHT);
+    V.box(cx - 10, 42, 4.5, cx + 10, 43, 5.5, DARK);                                                                  // bumper
+    V.fill((x, y, z) => { if (y < 2 || y > 4.5) return 0; const d = Math.hypot(x - cx, z - 10); return d < 4 ? (d > 2.4 ? DARK : CHROME) : 0; }); // spare tire
+    for (const sx of [-1, 1]) V.ellipsoid(cx + sx * 8.5, 4.8, 7, 1, 0.5, 0.8, RED);
+    const out = V.inner; out.seat = [cx * WHEEL_SCALE, 18 * WHEEL_SCALE, 6.5 * WHEEL_SCALE]; return out;
+  }
+  if (kind === "mini") {
+    // A round little retro car with a soft top folded back, big round headlights and chrome bumpers.
+    const V = SVol(26, 40, 18, WHEEL_SCALE), cx = 12.5, WHITE = 12;
+    V.fill((x, y, z) => (z >= 2 && ((x - cx) / 10) ** 2 + ((y - 20) / 17) ** 2 + ((z - 5) / 7) ** 2 <= 1 ? BODY : 0));
+    for (const wy of [9, 31]) {
+      V.fill((x, y, z) => (Math.hypot(y - wy, z - 3.6) < 4.4 && Math.abs(x - cx) > 5.5 ? 255 : 0));
+      for (const sx of [-1, 1]) wheel(V, cx + sx * 8 - 1.5, cx + sx * 8 + 1.5, wy, 3.6, 3.6, DARK, CHROME);
+    }
+    for (let z = 0; z < V.inner.H; z++) for (let y = 0; y < V.inner.D; y++) for (let x = 0; x < V.inner.W; x++) { const i = V.inner.idx(x, y, z); if (V.inner.v[i] === 255) V.inner.v[i] = 0; }
+    V.paint((x, y, z, m) => (m === BODY && Math.abs(x - cx) < 2.4 && Math.abs(x - cx) > 0.8 && y > 24 ? WHITE : 0));  // bonnet stripes
+    for (let z = 7; z <= 13; z += 0.5) for (let y = 11; y <= 24; y += 0.5) for (let x = cx - 7; x <= cx + 7; x += 0.5) V.set(x, y, z, 0);
+    V.box(cx - 6, 13, 4, cx + 6, 18, 6, LEATHER); V.box(cx - 6, 12, 6, cx + 6, 13, 9, LEATHER);
+    V.ellipsoid(cx, 9.5, 9.5, 7.5, 2.2, 1.6, WHITE);                                                                 // folded soft top
+    for (let z = 8; z <= 11; z += 0.5) { const y = 25.5 - (z - 8) * 0.7; for (let x = cx - 6.5; x <= cx + 6.5; x += 0.5) V.set(x, y, z, Math.abs(x - cx) > 6 || z >= 11 ? WHITE : CHROME); }
+    for (const sx of [-1, 1]) { V.ellipsoid(cx + sx * 5.5, 36, 6, 1.8, 0.8, 1.8, CHROME); V.ellipsoid(cx + sx * 5.5, 36.6, 6, 1.2, 0.5, 1.2, LIGHT); }
+    V.box(cx - 8, 37, 2.5, cx + 8, 37.5, 3.5, CHROME); V.box(cx - 8, 2.5, 2.5, cx + 8, 3, 3.5, CHROME);
+    for (const sx of [-1, 1]) V.ellipsoid(cx + sx * 6, 3.4, 5.5, 1, 0.5, 1, RED);
+    const out = V.inner; out.seat = [cx * WHEEL_SCALE, 16 * WHEEL_SCALE, 5 * WHEEL_SCALE]; return out;
+  }
+  // A low sports roadster: wedge nose, sculpted sides, big wheels in deep arches, racing stripes, a wrap-
+  // around windshield and a rear wing. The pet sits in the open cockpit.
+  const V = SVol(30, 48, 18, WHEEL_SCALE), cx = 14.5, WHITE = 12;
+  const y0 = 3, y1 = 44, wheelsY = [11, 36], wz = 4, wr = 4.3;
+  const half = (y) => { const t = (y - y0) / (y1 - y0); return t > 0.82 ? 10.8 - (t - 0.82) * 14 : t < 0.08 ? 10.2 + t * 8 : 10.8; };
+  const topAt = (y) => { const t = (y - y0) / (y1 - y0); return t < 0.32 ? 8.6 : t < 0.6 ? 8 : 8.4 - (t - 0.6) * 6.5; };
+  V.fill((x, y, z) => {
+    if (y < y0 || y > y1 || z < 1.6) return 0;
+    const w = half(y), e = Math.abs(x - cx) / w;
+    if (e > 1) return 0;
+    const top = topAt(y) - e ** 4 * 2.6 + (wheelsY.some((wy) => Math.abs(y - wy) < wr + 1.5) && e > 0.7 ? 1.2 : 0); // fender bulges
+    return z <= top ? BODY : 0;
+  });
+  // Deep wheel arches, then the wheels: dark tires, chrome rims.
+  for (const wy of wheelsY) {
+    V.fill((x, y, z) => (Math.abs(x - cx) > half(y) - 4.2 && Math.hypot(y - wy, z - wz) < wr + 0.9 ? -1 : 0));
+  }
+  for (let z = 0; z < V.inner.H; z++) for (let y = 0; y < V.inner.D; y++) for (let x = 0; x < V.inner.W; x++) { const i = V.inner.idx(x, y, z); if (V.inner.v[i] === 255) V.inner.v[i] = 0; }
+  for (const wy of wheelsY) for (const sx of [-1, 1]) { const xo = cx + sx * (half(wy) - 2.2); wheel(V, xo - 1.6, xo + 1.6, wy, wz, wr, DARK, CHROME); V.ellipsoid(xo + sx * 1.4, wy, wz, 0.6, 1.2, 1.2, DARK); }
+  // Racing stripes down the middle, and a dark side intake behind each door.
+  V.paint((x, y, z, m) => (m === BODY && Math.abs(Math.abs(x - cx) - 2) < 0.9 && (y < 15 || y > 30) && z > topAt(y) - 0.8 ? WHITE : 0));
+  V.paint((x, y, z, m) => (m === BODY && Math.abs(x - cx) > half(y) - 1.2 && y > 25 && y < 30 && z > 3.2 && z < 6 ? DARK : 0));
+  // The cockpit: hollow, two low bucket seats and a steering wheel.
+  for (let z = 5.5; z <= 12; z += 0.5) for (let y = 15; y <= 27; y += 0.5) for (let x = cx - 7.5; x <= cx + 7.5; x += 0.5) V.set(x, y, z, 0);
+  for (const sx of [-1, 1]) { V.box(cx + sx * 3.5 - 2, 17, 4, cx + sx * 3.5 + 2, 22, 5, LEATHER); V.box(cx + sx * 3.5 - 2, 16, 5, cx + sx * 3.5 + 2, 17, 9, LEATHER); }
+  V.ellipsoid(cx + 3.5, 25.5, 8, 1.8, 0.5, 1.8, DARK);
+  // Wraparound windshield, leaning back, with a dark frame.
+  for (let z = 8; z <= 11.5; z += 0.5) { const y = 29.5 - (z - 8) * 0.9; for (let x = cx - 7.5; x <= cx + 7.5; x += 0.5) V.set(x, y, z, Math.abs(x - cx) > 7 || z >= 11.5 ? DARK : CHROME); }
+  for (const sx of [-1, 1]) V.ellipsoid(cx + sx * 9.6, 28, 8.6, 1, 0.6, 0.7, BODY);          // mirrors
+  // Rear wing on two struts.
+  for (const sx of [-1, 1]) V.box(cx + sx * 5, 5, 8, cx + sx * 5, 5, 10, DARK);
+  V.box(cx - 10, 3, 10.5, cx + 10, 6, 11, BODY); V.box(cx - 10, 3, 10.5, cx - 10, 6, 12, DARK); V.box(cx + 10, 3, 10.5, cx + 10, 6, 12, DARK);
+  // Lights: slim headlights and a red tail strip; a dark intake, and twin exhausts.
+  for (const sx of [-1, 1]) V.ellipsoid(cx + sx * 6.5, 43.2, 5.4, 2.2, 0.8, 0.8, LIGHT);
+  V.box(cx - 8, 2, 6, cx + 8, 2, 6, RED);
+  V.box(cx - 4, 44, 2.5, cx + 4, 44, 3.5, DARK);
+  for (const sx of [-1, 1]) V.ellipsoid(cx + sx * 3, 2, 3, 0.9, 0.8, 0.9, CHROME);
+  const out = V.inner; out.seat = [cx * WHEEL_SCALE, 19.5 * WHEEL_SCALE, 4 * WHEEL_SCALE]; return out;
 }
 
 function mount(id) {
   const [kind, shine] = id.split(":");
   const at = MOUNT_AT[id] ?? MOUNT_AT[kind] ?? MOUNT_AT.pony;
-  if (kind === "moto" || kind === "car") return vehicle(kind, at);
+  if (kind === "moto" || kind === "car" || kind === "jeep" || kind === "mini") return vehicle(kind, at);
   const BODY = at, MANE = at + 1, HORN = at + 2, EYE = 5, SAD = 13, TRIM = 7;
   const low = kind === "boar", bulky = kind === "ox" || kind === "yak" || kind === "moose", small = kind === "goat";
   const legH = low ? 7 : small ? 9 : bulky ? 10 : 11;
