@@ -1,5 +1,5 @@
 // The walkable world: maps, walking, exits and what things say. Run: npx tsx scripts/test-world.mts
-import { FIRST_TILES as FIRST, FRIEND_LINES, MAP_H, MAP_W, PLACES, START, THINGS, TILES, canStand, facing, isOpen, pathTo, step, talk, thingAt, validSpot, type Spot, type WorldFacts } from '../utils/world'
+import { FIRST_TILES as FIRST, FRIEND_LINES, bossThings, spotBeside, whereIs, MAP_H, MAP_W, PLACES, START, THINGS, TILES, canStand, facing, isOpen, pathTo, step, talk, thingAt, validSpot, type Spot, type WorldFacts } from '../utils/world'
 import { LANDS } from '../utils/page-scenes'
 import { AREAS, areaAt } from '../utils/world-map'
 import { MONSTERS } from '../utils/battle'
@@ -71,6 +71,9 @@ for (const f of [none, zero, { ...zero, wallets: 1, wishes: 1, fits: 1, billsDue
   if (!s.line || !s.title || /null|undefined|NaN|wishs/.test(s.line + s.title)) check(`${t.id} says something sensible`, false, s)
 }
 check('only the next monster and beaten ones can be battled', !talk(THINGS.find((t) => t.id === 'dragon')!, none, [], new Set()).action && talk(THINGS.find((t) => t.id === 'imp')!, none, [], new Set()).action?.fight === 'imp')
+
+// "Show on map": every monster and boss has a free spot right beside it, turned toward it.
+check('every monster and boss can be shown on the map', [...MONSTERS.map((m) => m.id), ...bossThings().map((t) => t.id)].every((id) => { const t = whereIs(id); const s = t && spotBeside(t); return !!s && facing(s) === t }))
 
 console.log(failures ? `\n${failures} failed` : '\nall world checks passed')
 process.exit(failures ? 1 : 0)

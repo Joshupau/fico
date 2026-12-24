@@ -4,6 +4,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { useHistory, useLocation } from 'react-router-dom'
+import { areaAt, landInfo, whereIs } from '@/utils/world'
 import { useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
 import { KindTag } from '@/components/pet/battle-card'
@@ -59,6 +60,9 @@ function Arena({ state, loggedToday }: { state: PetState; loggedToday: boolean }
     return !!b && bossState(b, state.beaten, new Set(state.bosses.map((x) => `boss:${x}`))) !== 'asleep'
   }
   const name = state.name || 'Fico'
+  // Where it stands on the Map, for "Show on map". The monster of the day moves, so it has none.
+  const spotOf = monster.id === DAILY_ID ? null : whereIs(monster.id)
+  const where = spotOf ? (areaAt(spotOf.land, spotOf.x, spotOf.y)?.name ?? landInfo(spotOf.land).name) : null
 
   // Walked into a monster on the Map: the fight starts right away, and leaving it goes back there.
   const history = useHistory()
@@ -122,6 +126,11 @@ function Arena({ state, loggedToday }: { state: PetState; loggedToday: boolean }
           <button type="button" onClick={start} className="mt-4 h-12 w-full bg-primary text-base font-semibold text-primary-foreground">
             {state.beaten.includes(monster.id) || state.bosses.includes(monster.id) ? 'Fight again' : 'Fight'}
           </button>
+          {where && (
+            <button type="button" onClick={() => history.push(`/pet/world?go=${monster.id}`)} className="mt-2 h-11 w-full border-2 border-(--ink) bg-card text-sm font-semibold text-foreground">
+              Show on map <span className="font-normal text-muted-foreground">· {where}</span>
+            </button>
+          )}
           <p className="mt-3 text-xs text-muted-foreground">
             {name} has {petMaxHp(state.level, loggedToday)} HP
             {loggedToday ? `, ${FED_BONUS} of it from logging today.` : `. Log something today for ${FED_BONUS} more.`} Losing costs nothing.
