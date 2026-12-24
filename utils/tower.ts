@@ -16,7 +16,7 @@
 //   * Climbing gives no XP and no cards; the tower is for the leaderboard (pet name and highest floor).
 //     The first win of a logged day still counts as the day's win, the same as any battle.
 
-import { MONSTERS, type Monster } from './battle'
+import { FIRST_MONSTERS as MONSTERS, type Monster } from './battle'
 import { BOSSES } from './bosses'
 
 export const TOWER_TRIES = 3

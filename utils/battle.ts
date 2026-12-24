@@ -80,7 +80,18 @@ export const MONSTERS: Monster[] = [
   { id: 'toad', name: 'Hype Toad', about: 'Everyone has one. Why don\u2019t you?', hp: 130, hit: [12, 17], weak: 'calm', tough: 'plan', moves: ['croaks about a trend', 'puffs up with hype'], level: 6 },
   { id: 'fog', name: 'Forgetful Fog', about: 'Where did the money go? It won\u2019t say.', hp: 118, hit: [13, 18], weak: 'plan', tough: 'calm', moves: ['blurs your memory', 'hides a receipt'], level: 8 },
   { id: 'dragon', name: 'Splurge Dragon', about: 'One big night, a whole month of pay.', hp: 163, hit: [17, 22], weak: 'save', tough: 'plan', moves: ['breathes a hot deal', 'roars "Treat yourself!"'], level: 10 },
+  // The far side of the four lands, once the dragon is beaten: one more round through each land.
+  { id: 'latte', name: 'Latte Lark', about: 'A small treat every day. It adds up to a big one.', hp: 166, hit: [17, 22], weak: 'plan', tough: 'save', moves: ['sings "Just one coffee"', 'adds an extra shot'], level: 10 },
+  { id: 'pigeon', name: 'Promo Pigeon', about: 'Coos about a sale you didn\u2019t need.', hp: 172, hit: [17, 22], weak: 'plan', tough: 'calm', moves: ['drops a promo code', 'coos "Last day!"'], level: 10 },
+  { id: 'owl', name: 'Upsell Owl', about: 'Only a little more for the bigger one?', hp: 182, hit: [18, 23], weak: 'plan', tough: 'save', moves: ['hoots "Make it large?"', 'offers the deluxe one'], level: 11 },
+  { id: 'beetle', name: 'Tab Beetle', about: 'Runs up a small tab everywhere it goes.', hp: 190, hit: [18, 23], weak: 'plan', tough: 'calm', moves: ['opens one more tab', 'says "Pay me later"'], level: 11 },
+  { id: 'eel', name: 'Swipe Eel', about: 'One swipe, then another, then another.', hp: 196, hit: [18, 23], weak: 'plan', tough: 'save', moves: ['swipes in a flash', 'taps to pay again'], level: 11 },
+  { id: 'crane', name: 'Cashback Crane', about: 'Spends more to earn a little back.', hp: 202, hit: [19, 24], weak: 'plan', tough: 'save', moves: ['counts its points', 'says "It pays for itself!"'], level: 12 },
+  { id: 'goat', name: 'Keep-Up Goat', about: 'Climbs wherever the neighbors climb.', hp: 208, hit: [19, 24], weak: 'plan', tough: 'calm', moves: ['peeks over the fence', 'bleats "They got one!"'], level: 12 },
+  { id: 'wyvern', name: 'Payday Wyvern', about: 'Spends the whole pay the day it lands.', hp: 216, hit: [19, 24], weak: 'plan', tough: 'save', moves: ['swoops on payday', 'burns the whole envelope'], level: 12 },
 ]
+/** The first eight. Modes that read the list by place (tower floors, daily looks, friend battles) keep these. */
+export const FIRST_MONSTERS = MONSTERS.slice(0, 8)
 export const monsterById = (id: string) => MONSTERS.find((m) => m.id === id)
 
 export const CARDS: Card[] = [
@@ -110,6 +121,16 @@ export const CARDS: Card[] = [
   { id: 'm-toad', name: 'Toad Boom', kind: 'save', power: 15, uses: 5, monster: 'toad' },
   { id: 'm-fog', name: 'Fog Veil', kind: 'calm', power: 8, block: 14, uses: 4, monster: 'fog' },
   { id: 'm-dragon', name: 'Dragon Deal', kind: 'plan', power: 22, uses: 3, monster: 'dragon' },
+  // From the far side: other ways to play, never a bigger hit than the dragon's card and never a heal, so
+  // they widen the deck without making a high-level pet much stronger.
+  { id: 'm-latte', name: 'Home Brew', kind: 'calm', power: 10, soften: 1, uses: 5, monster: 'latte' },
+  { id: 'm-pigeon', name: 'Unsubscribe', kind: 'calm', power: 7, soften: 2, uses: 4, monster: 'pigeon' },
+  { id: 'm-owl', name: 'Small Size', kind: 'save', power: 12, uses: 5, monster: 'owl' },
+  { id: 'm-beetle', name: 'Close the Tab', kind: 'plan', power: 4, hits: 3, uses: 5, monster: 'beetle' },
+  { id: 'm-eel', name: 'Sleep on It', kind: 'calm', power: 6, block: 13, uses: 4, monster: 'eel' },
+  { id: 'm-crane', name: 'Points Kept', kind: 'save', power: 7, block: 8, uses: 5, monster: 'crane' },
+  { id: 'm-goat', name: 'Own Hill', kind: 'calm', power: 15, uses: 4, monster: 'goat' },
+  { id: 'm-wyvern', name: 'Pay Yourself First', kind: 'save', power: 18, uses: 3, monster: 'wyvern' },
 ]
 export const cardById = (id: string) => CARDS.find((c) => c.id === id)
 

@@ -4,7 +4,7 @@ import { BOSSES, bossById, bossState } from '../utils/bosses'
 import { LOOT, rollDrop } from '../utils/loot'
 import { CLOTHES, NO_FACTS, XP_PER_BOSS, evaluate, lockText, owns, type PetRow } from '../utils/pet'
 import { SEASONS, SEASON_DOOR, inSeason, seasonEnds, seasonFor, seasonOfBoss } from '../utils/seasons'
-import { MAP_H, MAP_W, SEASON_START, THINGS, TILES, canStand, facing, pathTo, step, talk, thingAt, tileAt, validSpot, wildFoe, type Spot, type WorldFacts } from '../utils/world'
+import { SEASON_START, sizeOf, THINGS, TILES, canStand, facing, pathTo, step, talk, thingAt, tileAt, validSpot, wildFoe, type Spot, type WorldFacts } from '../utils/world'
 
 let failures = 0
 const check = (label: string, ok: boolean, extra?: unknown) => {
@@ -42,7 +42,7 @@ check('every season boss has a keepsake for rematches', ids.every((id) => LOOT.f
 check('rematch loot needs a logged day', rollDrop('yeti', '2026-12-24', {}, false, 'p').found === null)
 
 // --- the land -------------------------------------------------------------------------------------
-check(`season land is ${MAP_W} by ${MAP_H}`, TILES.season.length === MAP_H && TILES.season.every((r) => r.length === MAP_W))
+check(`season land is 18 by 14`, TILES.season.length === 14 && TILES.season.every((r) => r.length === 18) && sizeOf("season").w === 18)
 for (const t of THINGS.filter((x) => x.land === 'season')) check(`${t.kind} ${t.id} stands on free ground`, !'T^~<>o'.includes(TILES.season[t.y][t.x]) && thingAt('season', t.x, t.y) === t)
 check('this month\u2019s boss is in the land', THINGS.some((t) => t.land === 'season' && t.kind === 'boss' && t.id === seasonFor().boss.id))
 check('the way in is free ground next to the way back', canStand('season', SEASON_DOOR.x, SEASON_DOOR.y) && tileAt('season', SEASON_DOOR.x - 1, SEASON_DOOR.y) === '<')
