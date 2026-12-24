@@ -12,6 +12,9 @@ interface WorldState {
   /** Areas of the big lands walked into so far, as `land-area` (utils/world-map.ts). Only for show. */
   found: string[]
   find: (key: string) => void
+  /** The first-time tour of the Map was seen or skipped. */
+  toured: boolean
+  setToured: (toured: boolean) => void
 }
 
 export const useWorldStore = create<WorldState>()(
@@ -23,6 +26,8 @@ export const useWorldStore = create<WorldState>()(
       setOnline: (online) => set({ online }),
       found: [],
       find: (key) => set((s) => (s.found.includes(key) ? s : { found: [...s.found, key] })),
+      toured: false,
+      setToured: (toured) => set({ toured }),
     }),
     { name: 'fico-world' }
   )

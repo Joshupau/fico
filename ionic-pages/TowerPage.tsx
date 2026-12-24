@@ -39,7 +39,7 @@ const box = 'game-window p-4'
 export default function TowerPage() {
   const game = usePetGame()
   return (
-    <Shell eyebrow="Endless tower" title="The tower">
+    <Shell eyebrow="Endless tower" title="The tower" guide="tower">
       <Gate game={game}>{(state) => <Tower state={state} loggedToday={game.facts.loggedDays.includes(today())} />}</Gate>
     </Shell>
   )
