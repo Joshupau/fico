@@ -59,6 +59,7 @@ import { rememberReferral } from '@/utils/referral';
 import { TransactionsPage } from '@/ionic-pages/TransactionsPage';
 import { WalletsPage } from '@/ionic-pages/WalletsPage';
 import { FicoLoading } from '@/components/ui/fico-loading';
+import { Snowfall } from '@/components/festive-layer';
 
 /** Pages that need a signed-in user wait for the session check, then render or go to sign-in. */
 function withAuth<P extends object>(Page: React.ComponentType<P>) {
@@ -221,6 +222,7 @@ function AppShellInner() {
         </IonRouterOutlet>
       </div>
       <UpdateBar />
+      <Snowfall />
       {/* The chat button would sit on the cards during a battle, and on the map's buttons. */}
       {!fullScreen && !['/pet/battle', '/pet/world', '/pet/live', '/pet/team', '/pet/tower'].includes(location.pathname) && <FloatingAgent />}
       {isAuthenticated && !onCallback && <AppBadge />}

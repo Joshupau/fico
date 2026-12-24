@@ -1,6 +1,8 @@
 'use client'
 
 import Image from 'next/image'
+import { SantaHat } from '@/components/santa-hat'
+import { useChristmas } from '@/components/festive-layer'
 import { useEffect, useState } from 'react'
 import { Eye, EyeOff, Check, MailCheck } from '@/components/ui/icons'
 import { Link } from 'react-router-dom'
@@ -13,6 +15,7 @@ import { useForm } from 'react-hook-form'
 import { useRootNavigate } from '@/utils/use-root-navigate'
 
 export function SignupForm() {
+  const christmas = useChristmas()
   const [showPassword, setShowPassword] = useState(false)
   const [passwordStrength, setPasswordStrength] = useState(0)
   /** The email a confirmation link went to, once the account is made. */
@@ -111,7 +114,7 @@ export function SignupForm() {
     <div className="w-full max-w-sm mx-auto">
       {/* Logo & heading */}
       <div className="flex flex-col items-center mb-7">
-        <div className="w-[72px] h-[72px] rounded-[20px] overflow-hidden mb-5 shadow-md flex items-center justify-center">
+        <div className="relative w-[72px] h-[72px] rounded-[20px] overflow-hidden mb-5 shadow-md flex items-center justify-center">
           <Image
             src="/icon-512.png"
             alt="Fico"
@@ -119,6 +122,7 @@ export function SignupForm() {
             height={72}
             className="w-[72px] h-[72px] object-cover"
           />
+          {christmas && <SantaHat />}
         </div>
         <h1 className="text-[28px] font-bold text-gray-900 dark:text-white leading-tight">
           Create your account

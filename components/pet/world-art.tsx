@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { Sprite, blank, put } from '@/components/pet/pixel-sprites'
 import { seasonFor, type MapLand, type Season } from '@/utils/seasons'
+import { isChristmasTime } from '@/utils/holiday'
 import { MAP_H, MAP_W, TILES, type PlaceId } from '@/utils/world'
 
 const T = 16
@@ -103,6 +104,30 @@ function drawGround(ctx: CanvasRenderingContext2D, land: MapLand) {
             if (yy < h * 1.1 - 1) continue
             box(px + xx, py + yy, 1, 1, yy < h * 1.1 + 0.4 ? '#1B2A41' : yy < 5 ? '#FFFFFF' : xx < 8 ? '#A9B7CC' : '#7486A2')
           }
+      }
+    }
+  if (isChristmasTime() && land !== 'season' && !g.snow) frost(box, at)
+}
+
+/** The Christmas look on the everyday lands: snow on the grass and on top of the round trees. */
+function frost(box: Box, at: (x: number, y: number) => string) {
+  for (let y = 0; y < MAP_H; y++)
+    for (let x = 0; x < MAP_W; x++) {
+      const c = at(x, y)
+      const px = x * T
+      const py = y * T
+      const s = (x * 5 + y * 11) % 4
+      if (c === '.' || c === '*') {
+        box(px + 1 + s * 3, py + 2 + s, 2, 1, '#FFFFFF')
+        box(px + 11 - s * 2, py + 9 + (s % 2) * 3, 2, 1, '#FFFFFF')
+        box(px + 6 + s, py + 13, 1, 1, '#E3ECF7')
+      } else if (c === 'T') {
+        // A cap on the crown's top rows, inside its outline.
+        for (let yy = 1; yy < 5; yy++) {
+          const half = Math.floor(Math.sqrt(Math.max(0, 1 - ((yy - 6) / 6.6) ** 2)) * 7.8 * 0.84)
+          for (let xx = Math.ceil(7.5 - half); xx <= Math.floor(7.5 + half); xx++)
+            if (yy < 4 || (xx + s) % 3 !== 0) box(px + xx, py + yy, 1, 1, yy === 4 ? '#D8E4F2' : '#FFFFFF')
+        }
       }
     }
 }

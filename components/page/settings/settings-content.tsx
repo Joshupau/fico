@@ -4,11 +4,13 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { format, formatDistanceToNowStrict } from 'date-fns'
 import toast from 'react-hot-toast'
-import { Bell, CalendarDays, Check, ChevronRight, Clock, Coins, Download, EyeOff, House, LayoutList, LogOut, Moon, Music, RefreshCw, RotateCcw, Trash2, UserRound, Volume2 } from '@/components/ui/icons'
+import { Bell, CalendarDays, Check, ChevronRight, Clock, Coins, Download, EyeOff, House, LayoutList, LogOut, Moon, Music, RefreshCw, RotateCcw, Sparkles, Trash2, UserRound, Volume2 } from '@/components/ui/icons'
 import { ConfirmSheet } from '@/components/ui/confirm-sheet'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { DEFAULT_SETTINGS, useSettingsStore } from '@/store/settings-store'
 import { useSoundStore } from '@/store/sound-store'
+import { useFestiveStore } from '@/store/festive-store'
+import { useChristmas } from '@/components/festive-layer'
 import { useAuthStore } from '@/store/auth-store'
 import { useDeleteMyAccount, useLogout, useResetMyData } from '@/queries/auth/auth'
 import { useRootNavigate } from '@/utils/use-root-navigate'
@@ -395,6 +397,8 @@ export function SettingsPageContent() {
 
   // How many of the settings differ from the defaults: shown as a badge on Reset.
   const sound = useSoundStore()
+  const festive = useFestiveStore()
+  const christmas = useChristmas()
   const changedCount = (['currency', 'hideAmountsOnOpen', 'compactLayout', 'defaultLandingPage', 'dateFormat'] as const).filter(
     (key) => settings[key] !== DEFAULT_SETTINGS[key]
   ).length
@@ -456,6 +460,16 @@ export function SettingsPageContent() {
           onRowClick={settings.toggleCompactLayout}
           control={<Toggle checked={settings.compactLayout} onChange={settings.setCompactLayout} label="Compact layout" />}
         />
+        {christmas && (
+          <Row
+            icon={<Sparkles className="size-[18px]" />}
+            tone="primary"
+            label="Snowfall"
+            hint="Christmas snow falling over Fico, until 6 January."
+            onRowClick={() => festive.setSnow(!festive.snow)}
+            control={<Toggle checked={festive.snow} onChange={festive.setSnow} label="Snowfall" />}
+          />
+        )}
       </Group>
 
       <Group title="Game" footer="Sounds follow your phone's silent switch. Music plays on every game screen, with its own tune on the Map, in battles and in the shop. Kept on this device.">
