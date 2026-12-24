@@ -14,6 +14,7 @@ import { PlantSprite } from '@/components/pet/page-sprites'
 import { PixelPet, type PixelPiece } from '@/components/pet/pixel-pet'
 import { BridgeSprite, EnvelopeSprite, NestSprite } from '@/components/pet/pixel-sprites'
 import { SayBubble, WorldPlayers } from '@/components/pet/world-players'
+import { SubTabs, TabPanel } from '@/components/pet/game-ui'
 import { SoundButtons } from '@/components/pet/sound-buttons'
 import { TextBox } from '@/components/pet/text-box'
 import { StableSprite, isRiding } from '@/components/pet/mount-art'
@@ -71,6 +72,8 @@ export default function WorldPage() {
   )
 }
 
+type ListTab = 'land' | 'pet' | 'places' | 'lands'
+
 function World({ state }: { state: PetState }) {
   const history = useHistory()
   const location = useLocation()
@@ -87,6 +90,7 @@ function World({ state }: { state: PetState }) {
   const [notice, setNotice] = useState<{ speaker: string; line: string } | null>(null)
   /** Places and lands, as a list over the map. */
   const [list, setList] = useState(false)
+  const [listTab, setListTab] = useState<ListTab>('land')
 
   // Other players, once the player has said yes to it.
   const online = useWorldStore((s) => s.online)
@@ -463,6 +467,20 @@ function World({ state }: { state: PetState }) {
       {list && (
         <section aria-label="Places and lands" className="absolute inset-x-0 bottom-0 top-14 z-10 overflow-y-auto overscroll-contain border-2 border-(--ink) bg-background p-3">
           <SoundButtons className="mb-3 sm:hidden" />
+          <SubTabs
+            label="Map menu"
+            tabs={[
+              { value: 'land', label: 'Here', badge: foes.length || undefined },
+              { value: 'pet', label: 'Pet' },
+              { value: 'places', label: 'Places' },
+              { value: 'lands', label: 'Lands' },
+            ]}
+            value={listTab}
+            onChange={setListTab}
+            className="mb-2"
+          />
+          {listTab === 'land' && (
+          <TabPanel value="land">
           {spot.land !== 'season' && (
             <>
               <h2 className="px-1 font-heading text-lg text-foreground">Map of {land.name}</h2>
@@ -476,7 +494,7 @@ function World({ state }: { state: PetState }) {
           )}
           {foes.length > 0 && (
             <>
-              <h2 className="mt-6 px-1 font-heading text-lg text-foreground">Boss and monsters here</h2>
+              <h2 className={cn('px-1 font-heading text-lg text-foreground', spot.land !== 'season' && 'mt-6')}>Boss and monsters here</h2>
               <ul className="mt-2 grid gap-2 sm:grid-cols-2">
                 {foes.map((f) => (
                   <li key={f.id} className="flex min-h-14 items-center gap-3 border border-border bg-card px-3 py-2 rounded-2xl">
@@ -496,7 +514,12 @@ function World({ state }: { state: PetState }) {
               </ul>
             </>
           )}
-          <h2 className={cn('px-1 font-heading text-lg text-foreground', spot.land !== 'season' && 'mt-6')}>Your pet</h2>
+          {spot.land === 'season' && !foes.length && <p className="px-1 text-sm text-muted-foreground">Nothing to fight here right now.</p>}
+          </TabPanel>
+          )}
+          {listTab === 'pet' && (
+          <TabPanel value="pet">
+          <h2 className="px-1 font-heading text-lg text-foreground">Your pet</h2>
           <ul className="mt-2 grid gap-2 sm:grid-cols-2">
             {PET_PAGES.map((p) => (
               <li key={p.href}>
@@ -507,7 +530,11 @@ function World({ state }: { state: PetState }) {
               </li>
             ))}
           </ul>
-          <h2 className="mt-6 px-1 font-heading text-lg text-foreground">Places</h2>
+          </TabPanel>
+          )}
+          {listTab === 'places' && (
+          <TabPanel value="places">
+          <h2 className="px-1 font-heading text-lg text-foreground">Places</h2>
           <ul className="mt-2 grid gap-2 sm:grid-cols-2">
             {(Object.keys(PLACES) as PlaceId[]).map((id) => (
               <li key={id}>
@@ -520,7 +547,11 @@ function World({ state }: { state: PetState }) {
               </li>
             ))}
           </ul>
-          <h2 className="mt-6 px-1 font-heading text-lg text-foreground">Lands</h2>
+          </TabPanel>
+          )}
+          {listTab === 'lands' && (
+          <TabPanel value="lands">
+          <h2 className="px-1 font-heading text-lg text-foreground">Lands</h2>
           <ul className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
             {LANDS.map((l) => (
               <li key={l.id} className={cn('border border-border px-3 py-2 text-sm rounded-2xl', isOpen(l.id, state.level) ? 'bg-card text-foreground' : 'bg-secondary text-muted-foreground')}>
@@ -533,6 +564,8 @@ function World({ state }: { state: PetState }) {
               <span className="text-xs text-muted-foreground">{spot.land === 'season' ? `${name} is here` : 'This month, through the Season Gate'}</span>
             </li>
           </ul>
+          </TabPanel>
+          )}
         </section>
       )}
     </div>
