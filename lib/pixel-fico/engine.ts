@@ -4,6 +4,8 @@
 // Sprite-stacked pixel Fico: each piece is a voxel volume drawn as stacked slices, so it can turn.
 // buildPiece(id, wear) makes a volume; renderStack() draws one turn of it into an ImageData.
 
+import { label, merge } from "./rig";
+
 /* ---------- palettes: 5-tone hue-shifted ramps (deep, shadow, mid, light, highlight) ---------- */
 const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 const RAMPS = [
@@ -604,7 +606,20 @@ function peacock(stage = "adult", wear = NO_WEAR, fan = "open") {
   tint(V, wear);
   if (wear.has("envelope")) holdEnvelope(V, cx, 36 + oy, 27, 4.5, 8);
   dress(V, wear, { cx, hy: 21 + oy, hz: 30, hr: 8.6, hrz: 8.8, ny: 20 + oy, nz: 23, nrx: 7.6, nry: 7, hang: 8, ez: 32.5, ex: 3.5, er: 2.3, fy: 32, arm: 6, tz: 37, cr: 5.8, bz: 18, by: 33, bw: 4, bcy: 20 + oy, bcz: 13, brx: 11, bry: 10, brz: 13.5, wz: 11, hem: 3 });
-  return bake(V);
+  const out = bake(V);
+  // Bones: feet under the front, the head (with crest and hat) above the neck, the wings at the sides
+  // and the tail fan behind the body (anything well outside the body, toward the back).
+  const by = 20 + oy, inBody = (x, y, z, g) => ((x - cx) / (11 + g)) ** 2 + ((y - by) / (10 + g)) ** 2 + ((z - 13) / (13.5 + g)) ** 2 <= 1;
+  const wing = (sx) => (x, y, z) => ((x - (cx + sx * 11.3)) / 3.4) ** 2 + ((y - (18.5 + oy)) / 7.5) ** 2 + ((z - 13) / 9.5) ** 2 <= 1;
+  out.rig = label(out, [
+    { name: "footL", pivot: [cx - 4, 26 + oy, 2], test: (x, y, z) => z <= 1.5 && y >= 23.5 + oy && x < cx - 1 },
+    { name: "footR", pivot: [cx + 4, 26 + oy, 2], test: (x, y, z) => z <= 1.5 && y >= 23.5 + oy && x > cx + 1 },
+    { name: "head", pivot: [cx, 21 + oy, 23], test: (x, y, z) => z >= 23 && y >= 12 + oy && !(y < 16 + oy && !inBody(x, y, z, 4)) },
+    { name: "wingL", pivot: [cx - 9, 18.5 + oy, 19], test: wing(-1) },
+    { name: "wingR", pivot: [cx + 9, 18.5 + oy, 19], test: wing(1) },
+    { name: "tail", pivot: [cx, 13 + oy, 11], test: (x, y, z) => y < by && !inBody(x, y, z, 2.5) },
+  ]);
+  return out;
 }
 
 // Stage 1: an egg with blue speckles in a little nest.
@@ -624,7 +639,10 @@ function egg(wear = NO_WEAR) {
   tint(V, wear);
   if (wear.has("envelope")) holdEnvelope(V, cx, 25, 17, 4, 7);
   dress(V, wear, { cx, hy: cy, hz: 17, hr: 9.3, hrz: 11.4, ny: cy, nz: 11, nrx: 9.2, nry: 9.2, hang: 4, ez: 20, ex: 3.3, er: 2, fy: 21.5, arm: 5, gm: 9, tz: 25.5, cr: 5, bz: 12, by: 23, bw: 3, bcy: cy, bcz: 15.5, brx: 9.4, bry: 9.4, brz: 13, wz: 12, hem: 6.5, gt: 17 });
-  return bake(V);
+  const out = bake(V);
+  // One bone: the egg rocks in its nest, which stays put.
+  out.rig = label(out, [{ name: "egg", pivot: [cx, cy, 3], test: (x, y, z, m) => !((m === 7 || m === 8) && z < 6.5 && Math.hypot(x - cx, y - cy) > 6.5) }]);
+  return out;
 }
 
 // Stage 2: a round chick sitting in the bottom half of its shell.
@@ -651,7 +669,15 @@ function chick(wear = NO_WEAR) {
   tint(V, wear);
   if (wear.has("envelope")) holdEnvelope(V, cx, Math.round(cy + 8), 21, 3.5, 6);
   dress(V, wear, { cx, hy: cy + 0.5, hz: 22.5, hr: 6.6, hrz: 6.3, bcy: cy, bcz: 12.5, brx: 8.6, bry: 8.2, brz: 8, ny: cy, nz: 18, nrx: 6.2, nry: 5.8, hang: 5, ez: 24.2, ex: 2.6, er: 1.7, fy: 21, arm: 4, tz: 27.5, cr: 4.4, bz: 14.5, by: 23, bw: 3, wz: 11.5, hem: 5 });
-  return bake(V);
+  const out = bake(V);
+  // Bones: the head above the neck, the stubby wings; the shell stays put.
+  const wing = (sx) => (x, y, z, m) => m !== 12 && ((x - (cx + sx * 8.4)) / 2.6) ** 2 + ((y - (cy - 0.5)) / 4.8) ** 2 + ((z - 13) / 5.4) ** 2 <= 1;
+  out.rig = label(out, [
+    { name: "head", pivot: [cx, cy, 17], test: (x, y, z, m) => z >= 17.5 && m !== 12 },
+    { name: "wingL", pivot: [cx - 7.5, cy - 0.5, 16], test: wing(-1) },
+    { name: "wingR", pivot: [cx + 7.5, cy - 0.5, 16], test: wing(1) },
+  ]);
+  return out;
 }
 
 function coin() {
@@ -884,7 +910,8 @@ function vehicle(kind, at) {
     for (const sx of [-1, 1]) V.ellipsoid(cx + sx * 7, 44, 23, 1.3, 1.3, 1.3, DARK);
     V.ellipsoid(cx, 47.5, 20, 2.4, 1.6, 2.4, CHROME); V.ellipsoid(cx, 49, 20, 1.6, 0.8, 1.6, LIGHT); // headlight
     V.ellipsoid(cx, 8, 15, 1.4, 0.8, 1, RED);                                    // tail light
-    const out = V.inner; out.seat = [cx * WHEEL_SCALE, 24 * WHEEL_SCALE, 16 * WHEEL_SCALE]; return out;
+    const out = V.inner; out.seat = [cx * WHEEL_SCALE, 24 * WHEEL_SCALE, 16 * WHEEL_SCALE];
+    return grounded(out, (x, y, z) => Math.abs(x - cx) <= 2 && [13, 50].some((wy) => Math.hypot(y - wy, z - 7.5) <= 7.8));
   }
   if (kind === "jeep") {
     // A boxy off-roader: tall chunky tires, flat fenders, slotted grille, roll bar and a spare on the back.
@@ -911,7 +938,8 @@ function vehicle(kind, at) {
     V.box(cx - 10, 42, 4.5, cx + 10, 43, 5.5, DARK);                                                                  // bumper
     V.fill((x, y, z) => { if (y < 2 || y > 4.5) return 0; const d = Math.hypot(x - cx, z - 10); return d < 4 ? (d > 2.4 ? DARK : CHROME) : 0; }); // spare tire
     for (const sx of [-1, 1]) V.ellipsoid(cx + sx * 8.5, 4.8, 7, 1, 0.5, 0.8, RED);
-    const out = V.inner; out.seat = [cx * WHEEL_SCALE, 18 * WHEEL_SCALE, 6.5 * WHEEL_SCALE]; return out;
+    const out = V.inner; out.seat = [cx * WHEEL_SCALE, 18 * WHEEL_SCALE, 6.5 * WHEEL_SCALE];
+    return grounded(out, (x, y, z) => Math.abs(x - cx) >= 7 && z < 10.4 && [11, 35].some((wy) => Math.hypot(y - wy, z - 5.5) <= 5.9));
   }
   if (kind === "mini") {
     // A round little retro car with a soft top folded back, big round headlights and chrome bumpers.
@@ -930,7 +958,8 @@ function vehicle(kind, at) {
     for (const sx of [-1, 1]) { V.ellipsoid(cx + sx * 5.5, 36, 6, 1.8, 0.8, 1.8, CHROME); V.ellipsoid(cx + sx * 5.5, 36.6, 6, 1.2, 0.5, 1.2, LIGHT); }
     V.box(cx - 8, 37, 2.5, cx + 8, 37.5, 3.5, CHROME); V.box(cx - 8, 2.5, 2.5, cx + 8, 3, 3.5, CHROME);
     for (const sx of [-1, 1]) V.ellipsoid(cx + sx * 6, 3.4, 5.5, 1, 0.5, 1, RED);
-    const out = V.inner; out.seat = [cx * WHEEL_SCALE, 16 * WHEEL_SCALE, 5 * WHEEL_SCALE]; return out;
+    const out = V.inner; out.seat = [cx * WHEEL_SCALE, 16 * WHEEL_SCALE, 5 * WHEEL_SCALE];
+    return grounded(out, (x, y, z) => Math.abs(x - cx) >= 6.3 && [9, 31].some((wy) => Math.hypot(y - wy, z - 3.6) <= 3.9));
   }
   if (kind === "sleigh") {
     // Santa's sleigh: a red tub on curled gold runners, a scrolled front, white fur along the rim, a
@@ -972,7 +1001,8 @@ function vehicle(kind, at) {
     // A brass lantern on the front corner and a bell.
     V.box(cx + 7, 33, 10, cx + 7, 33, 13, 7); V.ellipsoid(cx + 7, 33, 14.4, 1, 1, 1.2, LIGHT);
     V.ellipsoid(cx - 7.6, 34, 8.4, 0.9, 0.9, 0.9, 7);
-    const out = V.inner; out.seat = [cx * WHEEL_SCALE, 20 * WHEEL_SCALE, 6 * WHEEL_SCALE]; return out;
+    const out = V.inner; out.seat = [cx * WHEEL_SCALE, 20 * WHEEL_SCALE, 6 * WHEEL_SCALE];
+    return grounded(out, (x, y, z) => z <= 2.6 && Math.abs(Math.abs(x - cx) - 7.5) <= 1.4);
   }
   // A low sports roadster: wedge nose, sculpted sides, big wheels in deep arches, racing stripes, a wrap-
   // around windshield and a rear wing. The pet sits in the open cockpit.
@@ -1011,7 +1041,13 @@ function vehicle(kind, at) {
   V.box(cx - 8, 2, 6, cx + 8, 2, 6, RED);
   V.box(cx - 4, 44, 2.5, cx + 4, 44, 3.5, DARK);
   for (const sx of [-1, 1]) V.ellipsoid(cx + sx * 3, 2, 3, 0.9, 0.8, 0.9, CHROME);
-  const out = V.inner; out.seat = [cx * WHEEL_SCALE, 19.5 * WHEEL_SCALE, 4 * WHEEL_SCALE]; return out;
+  const out = V.inner; out.seat = [cx * WHEEL_SCALE, 19.5 * WHEEL_SCALE, 4 * WHEEL_SCALE];
+  return grounded(out, (x, y, z) => wheelsY.some((wy) => Math.abs(Math.abs(x - cx) - (half(wy) - 2.2)) <= 3.2 && Math.hypot(y - wy, z - wz) <= wr + 0.4));
+}
+// Rides on wheels or runners: those stay on the ground while the body rocks on its springs.
+function grounded(out, test) {
+  out.rig = label(out, [{ name: "wheels", pivot: [0, 0, 0], test }], WHEEL_SCALE);
+  return out;
 }
 
 function mount(id) {
@@ -1097,6 +1133,14 @@ function mount(id) {
   V.box(Math.round(cx) - 1, s1, top - 1, Math.round(cx), s1 + 1, top + 1, TRIM);           // the horn at the front
   const out = V.inner;
   out.seat = [cx * MOUNT_SCALE, (by - 1) * MOUNT_SCALE, (top - 1) * MOUNT_SCALE];
+  // Bones: four legs that swing from the hip, the neck and head, and the tail.
+  const leg = (name, x0, y0) => ({ name, pivot: [x0, y0, legH + 2], test: (x, y, z) => z <= legH + 1 && Math.hypot(x - x0, y - y0) <= (bulky ? 5 : 4.2) });
+  out.rig = label(out, [
+    leg("legBL", cx - legX, back), leg("legBR", cx + legX, back), leg("legFL", cx - legX, front), leg("legFR", cx + legX, front),
+    { name: "mhead", pivot: [cx, by + ry - 4, bz + 2], test: (x, y, z) => (low ? y >= by + ry - 1 : y >= by + ry - 4 && z >= bz + 1) },
+    { name: "mtail", pivot: [cx, by - ry + 1, bz + 2], test: (x, y, z) => y <= by - ry + 1 && z >= legH },
+  ], MOUNT_SCALE);
+  out.rigScale = MOUNT_SCALE;
   return out;
 }
 
@@ -1113,14 +1157,21 @@ function rider(petVol, mountVol) {
   const V = Vol(W, D, H);
   for (let z = 0; z < mountVol.H; z++) for (let y = 0; y < mountVol.D; y++) for (let x = 0; x < mountVol.W; x++) { const m = mountVol.v[(z * mountVol.D + y) * mountVol.W + x]; if (m) V.set(x - x0, y - y0, z, m); }
   for (let z = 0; z < petVol.H; z++) for (let y = 0; y < petVol.D; y++) for (let x = 0; x < petVol.W; x++) { const m = petVol.v[(z * petVol.D + y) * petVol.W + x]; if (m) V.set(x + dx - x0, y + dy - y0, z + dz, m); }
-  return bake(V);
+  const out = bake(V);
+  // The mount's bones, and the pet's under "r:" (its body sits on the mount's back and moves with it).
+  out.rig = merge(mountVol.rig, petVol.rig, W, D, H, { base: [-x0, -y0, 0], add: [dx - x0, dy - y0, dz] }, mountVol, petVol, "r:");
+  out.rigScale = mountVol.rigScale ?? WHEEL_SCALE;
+  return out;
 }
 
 const L = (() => { const l = [-0.55, 0.4, 0.74], m = Math.hypot(...l); return l.map(c => c / m); })();
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 
 function renderStack(vol, turn, squash, spacing, frontier, img, BW, BH) {
-  const { W, D, H, v, n, top } = vol;
+  const { W, D, H, v, n, top, src } = vol;
+  // A posed copy (lib/pixel-fico/rig.ts) is cropped to its filled box: where it sits in the full volume,
+  // and which source voxel each cell came from (for its normal).
+  const [X0, Y0, Z0, CW, CD, CH] = vol.crop ?? [0, 0, 0, W, D, H];
   const data = img.data; data.fill(0);
   const c = Math.cos(turn), s = Math.sin(turn);
   const S = Math.ceil(Math.hypot(W, D)) + 2;
@@ -1137,22 +1188,23 @@ function renderStack(vol, turn, squash, spacing, frontier, img, BW, BH) {
     if ((1 - d) * 1.6 * 16 < BAYER[(sy & 3) * 4 + (sx & 3)] + 1) continue;
     const p = (sy * BW + sx) * 4; data[p] = 6; data[p + 1] = 10; data[p + 2] = 16; data[p + 3] = 150;
   }
-  const zMax = Math.min(H, frontier);
-  for (let z = 0; z < zMax; z++) {
+  const zMax = Math.min(Z0 + CH, frontier);
+  for (let z = Z0; z < zMax; z++) {
     const lift = z * spacing;
     const yMid = cy0 - lift;
     const y0 = Math.max(0, Math.floor(yMid - halfH)), y1 = Math.min(BH - 1, Math.ceil(yMid + halfH));
     const x0 = Math.max(0, Math.floor(cx - halfW)), x1 = Math.min(BW - 1, Math.ceil(cx + halfW));
-    const zOff = z * D;
+    const zOff = (z - Z0) * CD;
     for (let sy = y0; sy <= y1; sy++) {
       const wy = (sy - yMid) / squash;
       for (let sx = x0; sx <= x1; sx++) {
         const wx = sx - cx;
-        const ix = Math.round(wx * c + wy * s + ox), iy = Math.round(-wx * s + wy * c + oy);
-        if (ix < 0 || iy < 0 || ix >= W || iy >= D) continue;
-        const i = (zOff + iy) * W + ix, m = v[i];
+        const ix = Math.round(wx * c + wy * s + ox) - X0, iy = Math.round(-wx * s + wy * c + oy) - Y0;
+        if (ix < 0 || iy < 0 || ix >= CW || iy >= CD) continue;
+        const i = (zOff + iy) * CW + ix, m = v[i];
         if (!m) continue;
-        const nx = n[i * 3], ny = n[i * 3 + 1], nz = n[i * 3 + 2];
+        const ni = src ? src[i] : i;
+        const nx = n[ni * 3], ny = n[ni * 3 + 1], nz = n[ni * 3 + 2];
         const rnx = nx * c - ny * s, rny = nx * s + ny * c;
         let d = rnx * L[0] + rny * L[1] + nz * L[2];
         let t = d > 0.62 ? 4 : d > 0.25 ? 3 : d > -0.12 ? 2 : d > -0.45 ? 1 : 0;
@@ -1207,3 +1259,4 @@ export function buildPiece(id: string, wear: string[] = [], fan: "open" | "half"
 }
 
 export { renderStack, silhouette };
+export { posedCached, FRAMES, type PoseName } from "./rig";

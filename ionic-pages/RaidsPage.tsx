@@ -293,7 +293,7 @@ function StartRaid({ state }: { state: PetState }) {
                     onClick={() => setBoss(b.id)}
                     className={cn('game-outline flex h-22 flex-col items-center justify-center gap-1 px-1', on ? 'bg-gold/20' : 'bg-card')}
                   >
-                    <MonsterSprite id={b.id} hidden={!can} className={cn('h-11 w-auto', !can && 'opacity-50')} />
+                    <MonsterSprite id={b.id} hidden={!can} still className={cn('h-11 w-auto', !can && 'opacity-50')} />
                     <span className="text-[11px] font-semibold leading-tight text-muted-foreground">{can ? `Lv${b.level}+` : 'Asleep'}</span>
                   </button>
                 )

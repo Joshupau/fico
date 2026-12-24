@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, type CSSProperties } from 'react'
-import { buildPiece, renderStack, silhouette } from '@/lib/pixel-fico/engine'
+import { buildPiece, renderStack, silhouette, posedCached, FRAMES } from '@/lib/pixel-fico/engine'
 import { cn } from '@/lib/utils'
 
 export type Fan = 'open' | 'half' | 'folded'
@@ -22,6 +22,15 @@ interface PixelPetProps {
   facing?: number
   /** Draw the pet on its mount (a `ride:` entry in `wear`). Off: the mount is left out, as on Home or in battle. */
   ride?: boolean
+  /**
+   * Changes on every step the pet takes (its tile, say). Each change plays half a walk cycle: the
+   * front foot reaches, the body rises as it passes, and it settles back to breathing when it stops.
+   */
+  step?: string | number
+  /** How long one step takes, so the stride keeps time with the slide across the tile. */
+  stepMs?: number
+  /** Play an attack or a flinch once (a new `key` plays it again), then go back to breathing. */
+  act?: { pose: 'attack' | 'hurt'; key: string | number } | null
   /** Sets the size: the art fills the box's height, centred. */
   className?: string
   style?: CSSProperties
@@ -54,10 +63,12 @@ const STEPS = 72
 const START = 0.45
 
 /**
- * Sprite-stacked pixel Fico (or a trophy piece), drawn on a canvas that turns. It only redraws
- * when the turn reaches a new step, and stops while off screen (Ionic keeps old pages mounted).
+ * Sprite-stacked pixel Fico (or a trophy piece), drawn on a canvas that turns. The pet and its mount
+ * have bones (lib/pixel-fico/rig.ts): they breathe and blink when still, step when `step` changes,
+ * and lunge or flinch on `act`. It only redraws when the turn or the pose frame changes, and stops
+ * while off screen (Ionic keeps old pages mounted). Reduced motion keeps it still.
  */
-export function PixelPet({ piece, wear = [], locked, spin = true, turnable, fan = 'open', facing = START, ride = false, className, style, label }: PixelPetProps) {
+export function PixelPet({ piece, wear = [], locked, spin = true, turnable, fan = 'open', facing = START, ride = false, step, stepMs = 170, act, className, style, label }: PixelPetProps) {
   const boxRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   // The mount only shows where riding makes sense (the Map, rooms, the Stable): elsewhere it is left out.
@@ -66,10 +77,37 @@ export function PixelPet({ piece, wear = [], locked, spin = true, turnable, fan 
   const spinRef = useRef(spin)
   const startRef = useRef<(() => void) | null>(null)
 
+  // The way it should face: it turns there over a few frames instead of snapping.
+  const facingRef = useRef(facing)
+  // Steps and acts, read by the running loop.
+  const gait = useRef({ n: 0, at: -1e9, ms: stepMs, key: step })
+  const actRef = useRef<{ pose: 'attack' | 'hurt'; at: number; key: string | number } | null>(null)
+
   useEffect(() => {
     spinRef.current = spin
     if (spin) startRef.current?.()
   }, [spin])
+
+  useEffect(() => {
+    facingRef.current = facing
+    startRef.current?.()
+  }, [facing])
+
+  useEffect(() => {
+    const g = gait.current
+    g.ms = stepMs
+    if (g.key === step) return
+    g.key = step
+    g.n++
+    g.at = performance.now()
+    startRef.current?.()
+  }, [step, stepMs])
+
+  useEffect(() => {
+    if (!act || actRef.current?.key === act.key) return
+    actRef.current = { pose: act.pose, key: act.key, at: performance.now() }
+    startRef.current?.()
+  }, [act])
 
   useEffect(() => {
     const box = boxRef.current
@@ -87,11 +125,12 @@ export function PixelPet({ piece, wear = [], locked, spin = true, turnable, fan 
     const cx = (BW - 1) / 2
     const cy0 = BH - 6 - (S * SQUASH) / 2
     const shadowR = Math.max(vol.W, vol.D) * 0.42
-    const halfW = Math.ceil(Math.max(b.r, shadowR)) + 2
+    // Room for the poses: a stride or a lunge reaches a few voxels past the resting shape.
+    const halfW = Math.ceil(Math.max(b.r, shadowR)) + 4
     const srcX = Math.max(0, Math.floor(cx - halfW))
     const srcW = Math.min(BW - srcX, halfW * 2 + 1)
     const bottom = Math.min(BH, Math.ceil(cy0 + Math.max(b.r * SQUASH, shadowR * SQUASH * 0.9)) + 2)
-    const srcY = Math.max(0, Math.floor(cy0 - b.top - b.r * SQUASH) - 2)
+    const srcY = Math.max(0, Math.floor(cy0 - b.top - b.r * SQUASH) - 4)
     const srcH = bottom - srcY
     const art = document.createElement('canvas')
     art.width = BW
@@ -112,44 +151,95 @@ export function PixelPet({ piece, wear = [], locked, spin = true, turnable, fan 
       canvas.style.width = `${srcW * f}px`
       canvas.style.height = `${srcH * f}px`
       ctx.imageSmoothingEnabled = false
-      lastStep = -1
+      lastKey = ''
     }
 
-    let angle = facing
+    let angle = facingRef.current
     let vel = 0
-    let lastStep = -1
-    let raf = 0
-    let visible = true
     let last = performance.now()
+    let lastKey = ''
+    let raf = 0
+    let timer = 0
+    let visible = true
     let dragging = false
+    // Each pet breathes on its own beat, and blinks every few seconds.
+    const beat = Math.random() * 2400
+    let nextBlink = performance.now() + 1500 + Math.random() * 3000
+    const IDLE_MS = 600
+    const ACT_MS = 130
+    const BLINK_MS = 140
 
-    const draw = () => {
+    /** What to draw now: the pose, its frame, whether the eyes are shut, and when that next changes. */
+    const frameAt = (now: number): { pose: 'idle' | 'walk' | 'attack' | 'hurt'; f: number; blink: boolean; next: number; busy: boolean } => {
+      if (reduce || locked || !vol.rig) return { pose: 'idle', f: 0, blink: false, next: Infinity, busy: false }
+      const a = actRef.current
+      if (a) {
+        const f = Math.floor((now - a.at) / ACT_MS)
+        if (f < FRAMES[a.pose]) return { pose: a.pose, f, blink: a.pose === 'hurt', next: a.at + (f + 1) * ACT_MS, busy: true }
+        actRef.current = null
+      }
+      const g = gait.current
+      const since = now - g.at
+      // A step: contact for the first half, passing for the second. Feet stay apart briefly after the
+      // last step, then it settles, so stopping has a little weight.
+      if (since < g.ms * 1.25) {
+        const half = since < g.ms / 2 ? 0 : 1
+        return { pose: 'walk', f: (g.n % 2) * 2 + half, blink: false, next: g.at + (half ? g.ms * 1.25 : g.ms / 2), busy: true }
+      }
+      if (now >= nextBlink + BLINK_MS) nextBlink = now + 2600 + Math.random() * 3200
+      const t = now + beat
+      const f = Math.floor(t / IDLE_MS) % FRAMES.idle
+      const blink = now >= nextBlink && now < nextBlink + BLINK_MS
+      const next = Math.min(now + (IDLE_MS - (t % IDLE_MS)), blink ? nextBlink + BLINK_MS : nextBlink)
+      return { pose: 'idle', f, blink, next, busy: false }
+    }
+
+    const draw = (now: number) => {
       const a = ((angle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)
       const step = Math.round((a / (Math.PI * 2)) * STEPS) % STEPS
-      if (step === lastStep) return
-      lastStep = step
-      renderStack(vol, (step / STEPS) * Math.PI * 2, SQUASH, 1, vol.H, img, BW, BH)
-      if (locked) silhouette(img.data)
-      actx.putImageData(img, 0, 0)
-      ctx.clearRect(0, 0, canvas.width, canvas.height)
-      ctx.drawImage(art, srcX, srcY, srcW, srcH, 0, 0, srcW * scale, srcH * scale)
+      const fr = frameAt(now)
+      const key = `${step}|${fr.pose}|${fr.f}|${fr.blink}`
+      if (key !== lastKey) {
+        lastKey = key
+        renderStack(posedCached(vol, fr.pose, fr.f, fr.blink), (step / STEPS) * Math.PI * 2, SQUASH, 1, vol.H, img, BW, BH)
+        if (locked) silhouette(img.data)
+        actx.putImageData(img, 0, 0)
+        ctx.clearRect(0, 0, canvas.width, canvas.height)
+        ctx.drawImage(art, srcX, srcY, srcW, srcH, 0, 0, srcW * scale, srcH * scale)
+      }
+      return fr
     }
 
+    const turning = () => {
+      const d = Math.atan2(Math.sin(facingRef.current - angle), Math.cos(facingRef.current - angle))
+      return Math.abs(d) > 0.01 ? d : 0
+    }
     const loop = (now: number) => {
+      raf = 0
       const dt = Math.min(0.05, (now - last) / 1000)
       last = now
+      const spinning = spinRef.current && !reduce
       if (!dragging) {
         if (Math.abs(vel) > 0.0005) {
           angle += vel
           vel *= 0.92
-        } else if (spinRef.current && !reduce) angle += dt * 0.9 * (locked ? 0.3 : 1)
+        } else if (spinning) angle += dt * 0.9 * (locked ? 0.3 : 1)
+        else if (!turnable) {
+          // Turn toward where it is going, quickly at first and easing in, like a head turning.
+          const d = turning()
+          angle = reduce || Math.abs(d) < 0.02 ? facingRef.current : angle + d * Math.min(1, dt * 16)
+        }
       }
-      draw()
-      // Stop when nothing can move (a still pet, not being dragged); a drag or arrow key starts it again.
-      const idle = !dragging && Math.abs(vel) <= 0.0005 && !(spinRef.current && !reduce)
-      raf = visible && !idle ? requestAnimationFrame(loop) : 0
+      const fr = draw(now)
+      if (!visible) return
+      // Smooth frames while turning, spinning or being dragged; otherwise wake only when the pose
+      // changes (a few times a second), which keeps a map full of pets cheap on a phone.
+      const moving = dragging || Math.abs(vel) > 0.0005 || spinning || (!turnable && turning() !== 0)
+      if (moving) raf = requestAnimationFrame(loop)
+      else if (fr.next !== Infinity) timer = window.setTimeout(() => start(), Math.max(16, fr.next - performance.now() + 1))
     }
     const start = () => {
+      window.clearTimeout(timer)
       if (!raf) {
         last = performance.now()
         raf = requestAnimationFrame(loop)
@@ -158,10 +248,11 @@ export function PixelPet({ piece, wear = [], locked, spin = true, turnable, fan 
 
     startRef.current = start
     layout()
-    draw()
+    draw(performance.now())
     const ro = new ResizeObserver(() => {
       layout()
-      draw()
+      lastKey = ''
+      draw(performance.now())
     })
     ro.observe(box)
     const io = new IntersectionObserver(([entry]) => {
@@ -212,6 +303,7 @@ export function PixelPet({ piece, wear = [], locked, spin = true, turnable, fan 
     return () => {
       startRef.current = null
       cancelAnimationFrame(raf)
+      window.clearTimeout(timer)
       ro.disconnect()
       io.disconnect()
       canvas.removeEventListener('pointerdown', down)
@@ -220,7 +312,7 @@ export function PixelPet({ piece, wear = [], locked, spin = true, turnable, fan 
       canvas.removeEventListener('pointercancel', up)
       canvas.removeEventListener('keydown', key)
     }
-  }, [piece, wearKey, locked, turnable, fan, facing])
+  }, [piece, wearKey, locked, turnable, fan])
 
   return (
     <div ref={boxRef} className={cn('flex items-end justify-center', className)} style={style}>

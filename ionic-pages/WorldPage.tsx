@@ -42,6 +42,7 @@ import { nextStep, thingById } from '@/utils/guides'
 import { rideOf, rideStepMs } from '@/utils/mounts'
 import { AREAS, PLACES, canStand, areaAt, sizeOf, spotBeside, whereIs, SEASON_START, THINGS, facing, isOpen, landInfo, pathTo, step, talk, tileAt, validSpot, wildFoe, type Dir, type PlaceId, type Spot, type Thing, type WorldFacts } from '@/utils/world'
 import { TrailFollower, useTrail } from '@/components/pet/sub-pet-art'
+import { StepDust, useSpringCamera, useStepTiming } from '@/components/pet/walker'
 
 /** Size of a tile on screen, and how long one step takes. */
 const TILE = 48
@@ -526,7 +527,7 @@ function World({ state }: { state: PetState }) {
               <ul className="mt-2 grid gap-2 sm:grid-cols-2">
                 {foes.map((f) => (
                   <li key={f.id} className="flex min-h-14 items-center gap-3 border border-border bg-card px-3 py-2 rounded-2xl">
-                    <MonsterSprite id={f.id} hidden={f.hidden} className="h-9 w-12 shrink-0" />
+                    <MonsterSprite id={f.id} hidden={f.hidden} still className="h-9 w-12 shrink-0" />
                     <span className="min-w-0 flex-1">
                       <span className="block text-sm font-semibold text-foreground">
                         {f.title}
@@ -630,6 +631,10 @@ function Scene({ spot, stepMs, state, facts, onTile, others, parties, mySay }: {
   const cy = size ? cam(spot.y, size.h, H) : 0
   const slide = 'world-slide'
   const trail = useTrail(spot, (x, y) => canStand(spot.land, x, y), spot.land)
+  const world = useRef<HTMLDivElement>(null)
+  useSpringCamera(world, cx, cy, `${spot.land}|${size ? 1 : 0}`)
+  const timing = useStepTiming(spot.x, spot.y, stepMs)
+  const riding = isRiding(state.drawn)
   return (
     <div
       ref={view}
@@ -642,14 +647,15 @@ function Scene({ spot, stepMs, state, facts, onTile, others, parties, mySay }: {
       className="relative min-h-40 flex-1 cursor-pointer touch-manipulation overflow-hidden border-2 border-(--ink) bg-[#1B2A41]"
     >
       {size && (
-        <div className={slide} style={{ position: 'absolute', width: W, height: H, transform: `translate(${Math.round(cx)}px, ${Math.round(cy)}px)`, transitionDuration: `${stepMs}ms` }}>
+        <div ref={world} style={{ position: 'absolute', width: W, height: H }}>
           <GroundLayer land={spot.land} />
           <Things land={spot.land} facts={facts} beaten={state.beaten} earned={state.earned} bosses={state.bosses} parties={parties} dailySprite={dailyFoe(format(new Date(), 'yyyy-MM-dd'), state.level).monster.sprite!} dailyNow={dailyState(state.dayCounted, state.dailyToday)} />
           <WorldPlayers others={others} land={spot.land} tile={TILE} stepMs={STEP_MS} turn={TURN} />
           <TrailFollower wear={state.drawn} trail={trail} tile={TILE} stepMs={stepMs} />
-          <div className={slide} style={{ position: 'absolute', zIndex: spot.y * 2 + 3, width: TILE, height: TILE, transform: `translate(${spot.x * TILE}px, ${spot.y * TILE}px)`, transitionDuration: `${stepMs}ms` }}>
-            <div key={`${spot.x},${spot.y}`} className={cn('world-hop absolute bottom-0', isRiding(state.drawn) ? '-left-12 h-36 w-36' : '-left-2 h-20 w-16')}>
-              <PixelPet ride piece={state.look} wear={state.drawn} spin={false} facing={TURN[spot.dir]} className="h-full w-full" />
+          <StepDust x={spot.x} y={spot.y} tile={TILE} dir={spot.dir} big={riding} />
+          <div className={slide} style={{ position: 'absolute', zIndex: spot.y * 2 + 3, width: TILE, height: TILE, transform: `translate(${spot.x * TILE}px, ${spot.y * TILE}px)`, ...timing }}>
+            <div className={cn('absolute bottom-0', riding ? '-left-12 h-36 w-36' : '-left-2 h-20 w-16')}>
+              <PixelPet ride piece={state.look} wear={state.drawn} spin={false} facing={TURN[spot.dir]} step={`${spot.land}:${spot.x},${spot.y}`} stepMs={stepMs} className="h-full w-full" />
             </div>
             {mySay && (
               <span className="absolute bottom-16 left-1/2">
