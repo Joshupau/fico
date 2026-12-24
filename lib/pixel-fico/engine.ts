@@ -822,6 +822,7 @@ const MOUNT_LOOK = {
   ram: ["#ECE6DA", "#6E6458", "#C8B48C"], boar: ["#6E8B4E", "#3A4F26", "#F1E8D6"], ox: ["#8A5A3C", "#3E2618", "#E8D9B0"],
   moose: ["#5E7FA3", "#2C4462", "#D6E4F2"], reindeer: ["#9C6238", "#F4EEE0", "#7A4A1E"], yak: ["#F1EEF8", "#9A8FC0", "#C9B8F0"],
   moto: ["#1D63B5", "#2A2F3A", "#C9D2DE"], car: ["#C81E1E", "#24272F", "#BFE6FF"], jeep: ["#5E7F3A", "#26282E", "#BFE6FF"], mini: ["#F2B705", "#2A2F3A", "#BFE6FF"],
+  sleigh: ["#C8102E", "#E8B023", "#1E7A44"],
 };
 const MOUNT_AT = {};
 for (const [id, cols] of Object.entries(MOUNT_LOOK)) for (const shiny of [false, true]) {
@@ -931,6 +932,48 @@ function vehicle(kind, at) {
     for (const sx of [-1, 1]) V.ellipsoid(cx + sx * 6, 3.4, 5.5, 1, 0.5, 1, RED);
     const out = V.inner; out.seat = [cx * WHEEL_SCALE, 16 * WHEEL_SCALE, 5 * WHEEL_SCALE]; return out;
   }
+  if (kind === "sleigh") {
+    // Santa's sleigh: a red tub on curled gold runners, a scrolled front, white fur along the rim, a
+    // green cushion and the gift sack piled on the back. Kept as small as the cars.
+    const V = SVol(26, 46, 22, WHEEL_SCALE), cx = 12.5, WHITE = 12, GOLD = at + 1, GREEN = at + 2, SACK = LEATHER;
+    const cap = (a, b, r, m) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) * 2) + 1; for (let i = 0; i <= n; i++) { const t = i / n; V.ellipsoid(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, r, r, r, m); } };
+    // Runners: flat along the snow, curling up and back over at the front.
+    for (const sx of [-1, 1]) {
+      const x = cx + sx * 7.5;
+      cap([x, 3, 1.2], [x, 37, 1.2], 0.9, 7);
+      let prev = [x, 37, 1.2];
+      for (let a = -90; a <= 200; a += 15) { const r = a * Math.PI / 180, p = [x, 37 + Math.cos(r) * 4.2, 5.4 + Math.sin(r) * 4.2]; cap(prev, p, 0.9, 7); prev = p; }
+      cap([x, 3, 1.2], [x, 1.5, 2.6], 0.8, 7);
+      for (const y of [9, 20, 31]) cap([x, y, 1.2], [cx + sx * 6.5, y, 4], 0.7, 7);     // struts
+    }
+    // The tub: sides flare a little, the back rises into a rounded seat back, the front sweeps up in a scroll.
+    const top = (y) => (y < 9 ? 14 - ((9 - y) / 6) ** 2 * 2 : y < 30 ? 9 : 9 + ((y - 30) / 8) ** 1.6 * 4);
+    V.fill((x, y, z) => {
+      if (y < 4 || y > 38 || z < 3.5) return 0;
+      const w = 8.5 + (z - 3.5) * 0.12 - (y > 34 ? (y - 34) * 0.7 : 0);
+      return Math.abs(x - cx) <= w && z <= top(y) ? BODY : 0;
+    });
+    // Scroll curl on the nose.
+    for (let a = 0; a <= 300; a += 12) { const r = a * Math.PI / 180; V.ellipsoid(cx, 38 + Math.sin(r) * 2.6, 13.6 + Math.cos(r) * 2.6, 6.2, 1.1, 1.1, BODY); }
+    V.ellipsoid(cx, 38, 13.6, 5.8, 1, 1, GOLD);
+    // Hollow it out where the rider sits, then a green cushion.
+    for (let z = 5.5; z <= 16; z += 0.5) for (let y = 9; y <= 31; y += 0.5) for (let x = cx - 7; x <= cx + 7; x += 0.5) V.set(x, y, z, 0);
+    V.box(cx - 6.5, 15, 4.5, cx + 6.5, 23, 6, GREEN);
+    V.ellipsoid(cx, 14.5, 8.5, 6, 1.2, 2.8, GREEN);
+    // Gold swirl band along each side and a gold edge at the bottom; white fur along the rim.
+    V.paint((x, y, z, m) => (m === BODY && Math.abs(x - cx) > 7.6 && (Math.abs(z - (6.5 + Math.sin(y * 0.55) * 1.3)) < 0.6 || z < 4.2) ? GOLD : 0));
+    V.paint((x, y, z, m) => (m === BODY && z > top(y) - 1.1 && y < 33 && (y < 9.5 || Math.abs(x - cx) > 7) ? WHITE : 0));
+    // The gift sack on the back, tied with gold, and two presents peeking out.
+    V.ellipsoid(cx, 8, 13, 6.4, 4, 6, SACK);
+    V.ellipsoid(cx, 8, 19.5, 2.6, 2, 1.6, SACK);
+    V.ellipsoid(cx, 8, 18.4, 3, 2.3, 0.7, GOLD);
+    V.box(cx - 6, 10, 12, cx - 2, 13, 17, 3); V.box(cx - 4.4, 10, 12, cx - 3.6, 13, 17, 13); V.box(cx - 6, 11.2, 17, cx - 2, 11.8, 17, 13);
+    V.box(cx + 2, 10.5, 11, cx + 6, 13, 15, 1); V.box(cx + 3.6, 10.5, 11, cx + 4.4, 13, 15, 7); V.box(cx + 2, 11.5, 15, cx + 6, 12, 15, 7);
+    // A brass lantern on the front corner and a bell.
+    V.box(cx + 7, 33, 10, cx + 7, 33, 13, 7); V.ellipsoid(cx + 7, 33, 14.4, 1, 1, 1.2, LIGHT);
+    V.ellipsoid(cx - 7.6, 34, 8.4, 0.9, 0.9, 0.9, 7);
+    const out = V.inner; out.seat = [cx * WHEEL_SCALE, 20 * WHEEL_SCALE, 6 * WHEEL_SCALE]; return out;
+  }
   // A low sports roadster: wedge nose, sculpted sides, big wheels in deep arches, racing stripes, a wrap-
   // around windshield and a rear wing. The pet sits in the open cockpit.
   const V = SVol(30, 48, 18, WHEEL_SCALE), cx = 14.5, WHITE = 12;
@@ -974,7 +1017,7 @@ function vehicle(kind, at) {
 function mount(id) {
   const [kind, shine] = id.split(":");
   const at = MOUNT_AT[id] ?? MOUNT_AT[kind] ?? MOUNT_AT.pony;
-  if (kind === "moto" || kind === "car" || kind === "jeep" || kind === "mini") return vehicle(kind, at);
+  if (kind === "moto" || kind === "car" || kind === "jeep" || kind === "mini" || kind === "sleigh") return vehicle(kind, at);
   const BODY = at, MANE = at + 1, HORN = at + 2, EYE = 5, SAD = 13, TRIM = 7;
   const low = kind === "boar", bulky = kind === "ox" || kind === "yak" || kind === "moose", small = kind === "goat";
   const legH = low ? 7 : small ? 9 : bulky ? 10 : 11;

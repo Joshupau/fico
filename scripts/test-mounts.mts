@@ -1,7 +1,7 @@
 // Mounts: rarities, drops, Shiny, riding, speed and the small fight help. Run: npx tsx scripts/test-mounts.mts
 import { petMaxHp } from '../utils/battle'
 import { BOSSES } from '../utils/bosses'
-import { MOUNTS, MOUNT_RARITY, mountOfBoss, mountOfLand, ownsMount, rideHelp, rideOf, rideStepMs, rideTag, rollMount, type MountDrop } from '../utils/mounts'
+import { MOUNTS, MOUNT_RARITY, mountOfBoss, mountOfLand, ownsMount, rideHelp, rideOf, rideStepMs, rideTag, rollMount, giftMount, type MountDrop } from '../utils/mounts'
 import { NO_FACTS, evaluate, outfit, type PetRow } from '../utils/pet'
 import { SUB_RARITY } from '../utils/sub-pets'
 import { LANDS } from '../utils/page-scenes'
@@ -18,7 +18,7 @@ const why = (d: MountDrop) => ('why' in d ? d.why : 'found')
 check('ids are unique and simple', new Set(MOUNTS.map((m) => m.id)).size === MOUNTS.length && MOUNTS.every((m) => /^[a-z]+$/.test(m.id)))
 check('every land has one wild mount', LANDS.every((l) => MOUNTS.filter((m) => 'wild' in m.from && m.from.wild === l.id).length === 1))
 check('every land boss carries one mount', BOSSES.every((b) => MOUNTS.filter((m) => 'boss' in m.from && m.from.boss === b.id).length === 1))
-check('very rare: no mount above 6% a find', MOUNTS.every((m) => m.chance > 0 && m.chance <= 0.06))
+check('very rare: no mount above 6% a find', MOUNTS.every((m) => ('gift' in m.from ? m.chance === 0 : m.chance > 0) && m.chance <= 0.06))
 check('rarer rarities are faster', ['common', 'uncommon', 'rare', 'epic', 'legendary'].every((r, i, all) => i === 0 || MOUNT_RARITY[r as 'rare'].speed < MOUNT_RARITY[all[i - 1] as 'rare'].speed))
 // Fair levels: the best mount plus the best sub pet stay under one level (HP, with a block counted as HP).
 const levelHp = petMaxHp(2, false) - petMaxHp(1, false)
@@ -64,6 +64,15 @@ check('ownsMount', ownsMount('pony', false, earned) && !ownsMount('pony', true, 
 
 // The Stable is a place in town.
 check('the Stable is on the Map', THINGS.some((t) => t.kind === 'place' && t.id === 'stable') && PLACES.stable.href === '/pet/stable')
+
+// Santa's Sleigh: a gift for opening Fico on December 25, any year, kept once given.
+const g = giftMount('2026-12-25', {})
+check('Dec 25 gives the sleigh', g?.mount.id === 'sleigh' && g.patch['mount:sleigh'] === '2026-12-25')
+check('no gift on other days', giftMount('2026-12-24', {}) === null && giftMount('2026-12-26', {}) === null)
+check('no second sleigh', giftMount('2027-12-25', { 'mount:sleigh': '2026-12-25' }) === null)
+check('next Christmas gives it to anyone who missed it', giftMount('2027-12-25', {})?.mount.id === 'sleigh')
+check('the sleigh stays within mount limits (Epic, not the top)', MOUNTS.find((m) => m.id === 'sleigh')?.rarity === 'epic')
+check('a gift never rolls', rollMount({ foe: 'sleigh' }, '2026-12-25', {}, true, 'p').found === null)
 
 if (failures) {
   console.log(`\n${failures} failed`)
