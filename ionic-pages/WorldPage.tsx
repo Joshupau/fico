@@ -37,8 +37,8 @@ import { nestStage } from '@/utils/pet-scene'
 import type { PetState } from '@/utils/pet'
 import { seasonFor } from '@/utils/seasons'
 import { rideOf, rideStepMs } from '@/utils/mounts'
-import { AREAS, PLACES, areaAt, sizeOf, spotBeside, whereIs, SEASON_START, THINGS, facing, isOpen, landInfo, pathTo, step, talk, tileAt, validSpot, wildFoe, type Dir, type PlaceId, type Spot, type Thing, type WorldFacts } from '@/utils/world'
-import { Follower } from '@/components/pet/sub-pet-art'
+import { AREAS, PLACES, canStand, areaAt, sizeOf, spotBeside, whereIs, SEASON_START, THINGS, facing, isOpen, landInfo, pathTo, step, talk, tileAt, validSpot, wildFoe, type Dir, type PlaceId, type Spot, type Thing, type WorldFacts } from '@/utils/world'
+import { TrailFollower, useTrail } from '@/components/pet/sub-pet-art'
 
 /** Size of a tile on screen, and how long one step takes. */
 const TILE = 48
@@ -590,6 +590,7 @@ function Scene({ spot, stepMs, state, facts, onTile, others, parties, mySay }: {
   const cx = size ? cam(spot.x, size.w, W) : 0
   const cy = size ? cam(spot.y, size.h, H) : 0
   const slide = 'world-slide'
+  const trail = useTrail(spot, (x, y) => canStand(spot.land, x, y), spot.land)
   return (
     <div
       ref={view}
@@ -605,11 +606,11 @@ function Scene({ spot, stepMs, state, facts, onTile, others, parties, mySay }: {
         <div className={slide} style={{ position: 'absolute', width: W, height: H, transform: `translate(${Math.round(cx)}px, ${Math.round(cy)}px)`, transitionDuration: `${stepMs}ms` }}>
           <GroundLayer land={spot.land} />
           <Things land={spot.land} facts={facts} beaten={state.beaten} earned={state.earned} bosses={state.bosses} parties={parties} dailySprite={dailyFoe(format(new Date(), 'yyyy-MM-dd'), state.level).monster.sprite!} dailyNow={dailyState(state.dayCounted, state.dailyToday)} />
-          <WorldPlayers others={others} tile={TILE} stepMs={STEP_MS} turn={TURN} />
+          <WorldPlayers others={others} land={spot.land} tile={TILE} stepMs={STEP_MS} turn={TURN} />
+          <TrailFollower wear={state.drawn} trail={trail} tile={TILE} stepMs={stepMs} />
           <div className={slide} style={{ position: 'absolute', zIndex: spot.y * 2 + 3, width: TILE, height: TILE, transform: `translate(${spot.x * TILE}px, ${spot.y * TILE}px)`, transitionDuration: `${stepMs}ms` }}>
             <div key={`${spot.x},${spot.y}`} className={cn('world-hop absolute bottom-0', isRiding(state.drawn) ? '-left-12 h-36 w-36' : '-left-2 h-20 w-16')}>
               <PixelPet ride piece={state.look} wear={state.drawn} spin={false} facing={TURN[spot.dir]} className="h-full w-full" />
-              <Follower wear={state.drawn} />
             </div>
             {mySay && (
               <span className="absolute bottom-16 left-1/2">

@@ -9,13 +9,13 @@ import { useHistory, useLocation } from 'react-router-dom'
 import { isRiding } from '@/components/pet/mount-art'
 import { PixelPet } from '@/components/pet/pixel-pet'
 import { KEEPERS, KeeperSprite } from '@/components/pet/room-scene'
-import { Follower } from '@/components/pet/sub-pet-art'
+import { TrailFollower, useTrail } from '@/components/pet/sub-pet-art'
 import { TextBox } from '@/components/pet/text-box'
 import { Pad } from '@/ionic-pages/WorldPage'
 import { playSound } from '@/lib/sound'
 import { rideOf, rideStepMs } from '@/utils/mounts'
 import type { PetState } from '@/utils/pet'
-import { DOOR, KEEPER_AT, ROOM_H, ROOM_START, ROOM_THINGS, ROOM_W, roomFacing, roomPath, roomStep, roomTile, type RoomSpot, type WalkRoomId } from '@/utils/rooms'
+import { DOOR, KEEPER_AT, ROOM_H, ROOM_START, ROOM_THINGS, ROOM_W, roomFacing, roomPath, roomCanStand, roomStep, roomTile, type RoomSpot, type WalkRoomId } from '@/utils/rooms'
 import type { Dir } from '@/utils/world'
 
 const STEP_MS = 170
@@ -341,6 +341,7 @@ function Board({ room, spot, stepMs, state, residents, onTile, label }: { room: 
   const oy = size ? Math.floor((size.h - H) / 2) : 0
   const keeperAt = KEEPER_AT
   const beds = ROOM_THINGS.find((t) => t.id === 'collection')!
+  const trail = useTrail(spot, roomCanStand, room)
   return (
     <div
       ref={view}
@@ -364,10 +365,10 @@ function Board({ room, spot, stepMs, state, residents, onTile, label }: { room: 
           <div className="pointer-events-none absolute" style={{ left: keeperAt.x * tile + tile * 0.1, top: (keeperAt.y - 0.6) * tile, width: tile * 0.8, height: tile * 1.5, zIndex: keeperAt.y * 2 + 2 }}>
             <KeeperSprite room={room} className="h-full w-full" />
           </div>
+          <TrailFollower wear={state.drawn} trail={trail} tile={tile} stepMs={stepMs} />
           <div className="world-slide absolute" style={{ zIndex: spot.y * 2 + 3, width: tile, height: tile, transform: `translate(${spot.x * tile}px, ${spot.y * tile}px)`, transitionDuration: `${stepMs}ms` }}>
             <div key={`${spot.x},${spot.y}`} className="world-hop absolute bottom-0" style={isRiding(state.drawn) ? { left: -tile, width: tile * 3, height: tile * 3 } : { left: -tile / 6, width: tile * 1.33, height: tile * 1.66 }}>
               <PixelPet ride piece={state.look} wear={state.drawn} spin={false} facing={TURN[spot.dir]} className="h-full w-full" />
-              <Follower wear={state.drawn} />
             </div>
           </div>
         </div>
