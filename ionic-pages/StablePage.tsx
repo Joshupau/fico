@@ -16,6 +16,7 @@ import { usePetGame } from '@/hooks/use-pet-game'
 import { cn } from '@/lib/utils'
 import { Gate } from '@/ionic-pages/PetPage'
 import { useSavePet } from '@/queries/user/pet/pet'
+import { monsterById } from '@/utils/battle'
 import { bossById } from '@/utils/bosses'
 import { MOUNTS, MOUNT_RARITY, mountRarityName, ownsMount, rideOf, rideSpeedPct, rideTag, type Mount, type MountRarity, type Ride } from '@/utils/mounts'
 import { outfit, type PetState } from '@/utils/pet'
@@ -52,13 +53,13 @@ function StableRoom({ state, earned }: { state: PetState; earned: Record<string,
   const ride = rideOf(state.drawn)
   const plain = MOUNTS.filter((m) => ownsMount(m.id, false, earned)).length
   const shiny = MOUNTS.filter((m) => ownsMount(m.id, true, earned)).length
-  const met = useMemo(() => new Set(state.bosses), [state.bosses])
+  const met = useMemo(() => new Set([...state.bosses, ...state.beaten]), [state.bosses, state.beaten])
   // Hal, the stable hand: a hello, a hint for the next mount, and the rules.
   const lines = useMemo(() => {
-    const hunt = MOUNTS.find((m) => !ownsMount(m.id, false, earned) && ('wild' in m.from || met.has(m.from.boss)))
+    const hunt = MOUNTS.find((m) => !ownsMount(m.id, false, earned) && ('wild' in m.from || met.has('boss' in m.from ? m.from.boss : m.from.foe)))
     return [
       ride ? `${ride.mount.name} is fed and saddled. ${rideSpeedPct(ride.mount.rarity)}% faster than walking!` : plain || shiny ? `Howdy, ${name}! Pick a mount below and I’ll saddle it up.` : `Howdy, ${name}! The stalls are empty. Bring me a mount and I’ll keep it fed.`,
-      hunt ? ('wild' in hunt.from ? `Word is a ${hunt.name} runs with the wild monsters in the tall grass of ${landInfo(hunt.from.wild as Parameters<typeof landInfo>[0]).name}.` : `${bossById(hunt.from.boss)?.name} keeps a ${hunt.name}. Beat it on a day you log.`) : 'Every stall is full. You found them all!',
+      hunt ? ('wild' in hunt.from ? `Word is a ${hunt.name} runs with the wild monsters in the tall grass of ${landInfo(hunt.from.wild as Parameters<typeof landInfo>[0]).name}.` : `${'boss' in hunt.from ? bossById(hunt.from.boss)?.name : monsterById(hunt.from.foe)?.name} keeps a ${hunt.name}. Beat it on a day you log.`) : 'Every stall is full. You found them all!',
       'Already ride one? Find it again and it may come back Shiny.',
       'A mount helps a bit in fights, only on days you log. Levels make you strong.',
     ]
@@ -75,7 +76,7 @@ function StableRoom({ state, earned }: { state: PetState; earned: Record<string,
       lines={lines}
       collection={{ name: 'Stalls', line: found.length ? `${found.length} of ${MOUNTS.length} mounts found. Open the stalls to pick what ${name} rides.` : 'The stalls are empty for now. Mounts you find will rest here.', open: 'Open the stalls' }}
       residents={resting.map((m) => (
-        <MountSprite key={m.id} ride={{ mount: m, shiny: !ownsMount(m.id, false, earned) }} className="h-[60%] w-full" />
+        <MountSprite key={m.id} ride={{ mount: m, shiny: !ownsMount(m.id, false, earned) }} className="h-[95%] w-[150%] shrink-0" />
       ))}
     >
       <Stable state={state} earned={earned} />
@@ -90,7 +91,7 @@ function Stable({ state, earned }: { state: PetState; earned: Record<string, str
   const name = state.name || 'Fico'
   const plain = MOUNTS.filter((m) => ownsMount(m.id, false, earned)).length
   const shiny = MOUNTS.filter((m) => ownsMount(m.id, true, earned)).length
-  const met = useMemo(() => new Set(state.bosses), [state.bosses])
+  const met = useMemo(() => new Set([...state.bosses, ...state.beaten]), [state.bosses, state.beaten])
 
   return (
     <div className="grid gap-7">
@@ -100,7 +101,7 @@ function Stable({ state, earned }: { state: PetState; earned: Record<string, str
         </h2>
         {ride ? (
           <div className="mt-3 flex items-center gap-4">
-            <MountSprite ride={ride} label={ride.mount.name} className="h-[66px] w-24 shrink-0" />
+            <MountSprite ride={ride} label={ride.mount.name} className="h-24 w-28 shrink-0" />
             <div className="min-w-0 flex-1">
               <p className="flex flex-wrap items-center gap-2">
                 <span className="font-heading text-xl leading-tight text-foreground">{ride.mount.name}</span>
@@ -132,7 +133,7 @@ function Stable({ state, earned }: { state: PetState; earned: Record<string, str
         <ul className="mt-3 grid grid-cols-2 gap-2 min-[420px]:grid-cols-3 sm:grid-cols-4">
           {MOUNTS.map((m) => (
             <li key={m.id}>
-              <Tile mount={m} earned={earned} met={'wild' in m.from || met.has(m.from.boss) || ownsMount(m.id, false, earned) || ownsMount(m.id, true, earned)} ride={ride} busy={isPending} onRide={pick} />
+              <Tile mount={m} earned={earned} met={'wild' in m.from || met.has('boss' in m.from ? m.from.boss : m.from.foe) || ownsMount(m.id, false, earned) || ownsMount(m.id, true, earned)} ride={ride} busy={isPending} onRide={pick} />
             </li>
           ))}
         </ul>
@@ -160,7 +161,8 @@ function Stable({ state, earned }: { state: PetState; earned: Record<string, str
 }
 
 const pct = (n: number) => `${Math.round(n * 1000) / 10}%`
-const whereFrom = (m: Mount, met: boolean) => ('wild' in m.from ? `Tall grass in ${landInfo(m.from.wild as Parameters<typeof landInfo>[0]).name}` : met ? `From ${bossById(m.from.boss)?.name}` : 'From a boss not met yet')
+const whereFrom = (m: Mount, met: boolean) =>
+  'wild' in m.from ? `Tall grass in ${landInfo(m.from.wild as Parameters<typeof landInfo>[0]).name}` : 'boss' in m.from ? (met ? `From ${bossById(m.from.boss)?.name}` : 'From a boss not met yet') : met ? `From ${monsterById(m.from.foe)?.name}` : 'From a monster not met yet'
 
 function Tile({ mount, earned, met, ride, busy, onRide }: { mount: Mount; earned: Record<string, string>; met: boolean; ride: Ride | null; busy: boolean; onRide: (r: Ride) => void }) {
   const has = ownsMount(mount.id, false, earned)
@@ -170,7 +172,7 @@ function Tile({ mount, earned, met, ride, busy, onRide }: { mount: Mount; earned
   return (
     <article className={cn('flex h-full flex-col items-center gap-1 border-2 border-(--ink) px-2 py-3 text-center', any ? 'bg-card' : 'bg-secondary')} aria-label={any ? `${mount.name}, ${mountRarityName(mount.rarity)}` : `Not found yet, ${mountRarityName(mount.rarity)}`}>
       <span className="relative">
-        <MountSprite ride={{ mount, shiny: shiny && !has }} hidden={!any} className="h-11 w-16" />
+        <MountSprite ride={{ mount, shiny: shiny && !has }} hidden={!any} className="h-20 w-24" />
         {has && shiny && <Sparkle className="absolute -right-2 -top-1 size-4" />}
       </span>
       <span className={cn('text-sm font-semibold leading-tight', any ? 'text-foreground' : 'text-muted-foreground')}>{any ? mount.name : '???'}</span>

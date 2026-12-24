@@ -46,6 +46,8 @@ check('Shiny is rare', shiny / Math.max(1, found) < 0.12, shiny / found)
 const both = { 'mount:yak': day, 'mount:yak:shiny': day }
 check('owning both stops the rolls', why(rollMount({ boss: 'colossus' }, day, both, true, 'p')) === 'all-found')
 check('season boss carries the reindeer', mountOfBoss('yeti')?.id === 'reindeer')
+check('the fog keeps a motorcycle and the dragon a car', MOUNTS.some((m) => m.shape === 'moto' && 'foe' in m.from && m.from.foe === 'fog') && MOUNTS.some((m) => m.shape === 'car' && 'foe' in m.from && m.from.foe === 'dragon'))
+check('a monster mount rolls once a day', why(rollMount({ foe: 'dragon' }, day, rollMount({ foe: 'dragon' }, day, {}, true, 'p').patch, true, 'p')) === 'rolled' && why(rollMount({ foe: 'imp' }, day, {}, true, 'p')) === 'none')
 
 // Riding.
 const earned = { 'mount:pony': day }

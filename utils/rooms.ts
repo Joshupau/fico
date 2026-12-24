@@ -7,12 +7,14 @@ import { STEP, type Dir } from './world'
 export type WalkRoomId = 'den' | 'stable'
 
 export const ROOM_W = 9
-export const ROOM_H = 9
+export const ROOM_H = 11
 
 /* # wall, . floor, D the door out (walk onto it to leave). */
 const TILES = [
   '#########',
   '#########',
+  '#.......#',
+  '#.......#',
   '#.......#',
   '#.......#',
   '#.......#',
@@ -30,12 +32,17 @@ export interface RoomThing {
   h: number
 }
 
-/** Where the keeper stands and where the beds or stalls are. The same in both rooms. */
+/**
+ * The keeper stands behind a counter (two rows: the keeper, then the counter in front), and the beds or
+ * stalls sit behind a low rail, so the pet talks from a step away and never stands on top of either.
+ */
 export const ROOM_THINGS: RoomThing[] = [
-  { id: 'keeper', x: 2, y: 2, w: 1, h: 1 },
-  { id: 'collection', x: 5, y: 2, w: 3, h: 1 },
+  { id: 'keeper', x: 1, y: 2, w: 3, h: 2 },
+  { id: 'collection', x: 5, y: 2, w: 3, h: 2 },
 ]
-export const DOOR = { x: 4, y: 8 }
+/** Where the keeper is drawn, inside its area. */
+export const KEEPER_AT = { x: 2, y: 2 }
+export const DOOR = { x: 4, y: 10 }
 
 export interface RoomSpot {
   x: number

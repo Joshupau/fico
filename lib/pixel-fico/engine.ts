@@ -762,6 +762,217 @@ function shield() {
   return bake(V);
 }
 
+
+/* ---------- mounts: four-legged rides in the same voxel style. Front points +y like every piece. ----------
+   Rules in utils/mounts.ts. A mount has three ramps of its own (body, mane/hooves, horns) made from one
+   color each, and a Shiny mount turns those colors around the wheel. The pet sits in the saddle: its
+   volume is copied on top, so the two turn, shade and outline as one drawing. */
+const rgb2hsl = ([r, g, b]) => {
+  r /= 255; g /= 255; b /= 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
+  if (mx === mn) return [0, 0, l];
+  const d = mx - mn, s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+  const h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h / 6, s, l];
+};
+const hsl2rgb = ([h, s, l]) => {
+  const f = (n) => { const k = (n + h * 12) % 12, a = s * Math.min(l, 1 - l); return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); };
+  return [f(0), f(8), f(4)];
+};
+// Five tones from one color: darker tones lean cooler, lighter ones warmer, like the hand-made ramps.
+function rampOf(base, shift = 0) {
+  const [h, s, l] = rgb2hsl(hex(base));
+  const H = (h + shift + 1) % 1;
+  return [[-0.34, -0.03], [-0.18, -0.015], [0, 0], [0.14, 0.012], [0.3, 0.025]].map(([dl, dh]) => hsl2rgb([(H + dh + 1) % 1, Math.min(1, s * (dl < 0 ? 1.05 : 0.9)), Math.max(0.04, Math.min(0.97, l + dl))]));
+}
+const MOUNT_LOOK = {
+  pony: ["#C98A4E", "#F2E2B4", "#3B2A1E"], goat: ["#EDE3CC", "#8C7B5A", "#E0A642"], stag: ["#A8744A", "#5A3A20", "#FFE08A"],
+  ram: ["#ECE6DA", "#6E6458", "#C8B48C"], boar: ["#6E8B4E", "#3A4F26", "#F1E8D6"], ox: ["#8A5A3C", "#3E2618", "#E8D9B0"],
+  moose: ["#5E7FA3", "#2C4462", "#D6E4F2"], reindeer: ["#9C6238", "#F4EEE0", "#7A4A1E"], yak: ["#F1EEF8", "#9A8FC0", "#C9B8F0"],
+  moto: ["#D9304A", "#2A2F3A", "#C9D2DE"], car: ["#1D63B5", "#2A2F3A", "#BFE6FF"],
+};
+const MOUNT_AT = {};
+for (const [id, cols] of Object.entries(MOUNT_LOOK)) for (const shiny of [false, true]) {
+  MOUNT_AT[id + (shiny ? ":shiny" : "")] = RAMPS.length;
+  for (const c of cols) RAMPS.push(rampOf(c, shiny ? 0.42 : 0));
+}
+const LEATHER = RAMPS.length;
+RAMPS.push(rampOf("#6B3418"));
+// A volume drawn at k times the size: the model is written in small units and every shape is laid out
+// at the finer size, so a bigger mount keeps smooth curves instead of blown-up blocks.
+function SVol(W, D, H, k) {
+  const inner = Vol(Math.ceil(W * k), Math.ceil(D * k), Math.ceil(H * k));
+  const api = {
+    inner, k,
+    set(x, y, z, m) { for (let dz = 0; dz < k; dz++) for (let dy = 0; dy < k; dy++) for (let dx = 0; dx < k; dx++) inner.set(x * k + dx - k / 2 + 0.5, y * k + dy - k / 2 + 0.5, z * k + dz - k / 2 + 0.5, m); },
+    get(x, y, z) { return inner.get(Math.round(x * k), Math.round(y * k), Math.round(z * k)); },
+    ellipsoid(cx, cy, cz, rx, ry, rz, m) {
+      const X = cx * k, Y = cy * k, Z = cz * k, RX = rx * k, RY = ry * k, RZ = rz * k;
+      for (let z = Math.max(0, Math.floor(Z - RZ)); z <= Math.min(inner.H - 1, Math.ceil(Z + RZ)); z++)
+        for (let y = Math.max(0, Math.floor(Y - RY)); y <= Math.min(inner.D - 1, Math.ceil(Y + RY)); y++)
+          for (let x = Math.max(0, Math.floor(X - RX)); x <= Math.min(inner.W - 1, Math.ceil(X + RX)); x++)
+            if (((x - X) / RX) ** 2 + ((y - Y) / RY) ** 2 + ((z - Z) / RZ) ** 2 <= 1) inner.v[inner.idx(x, y, z)] = m;
+    },
+    box(x0, y0, z0, x1, y1, z1, m) { inner.box(Math.round(x0 * k), Math.round(y0 * k), Math.round(z0 * k), Math.round((x1 + 1) * k) - 1, Math.round((y1 + 1) * k) - 1, Math.round((z1 + 1) * k) - 1, m); },
+    fill(fn) { inner.fill((x, y, z) => fn(x / k, y / k, z / k)); },
+    paint(fn) { inner.paint((x, y, z, m) => fn(x / k, y / k, z / k, m)); },
+  };
+  return api;
+}
+const MOUNT_SCALE = 1.4;
+const rideIn = (wear) => { const r = [...wear].find((w) => w.startsWith("ride:")); return r ? r.slice(5) : null; };
+
+// Wheels: a disc standing in the y-z plane, `t` thick across x. Dark tire, chrome rim, dark hub.
+function wheel(V, x0, x1, yc, zc, r, TIRE, CHROME) {
+  V.fill((x, y, z) => {
+    if (x < x0 || x > x1) return 0;
+    const d = Math.hypot(y - yc, z - zc);
+    return d > r ? 0 : d > r * 0.68 ? TIRE : d > r * 0.25 ? CHROME : TIRE;
+  });
+}
+function vehicle(kind, at) {
+  const BODY = at, DARK = at + 1, CHROME = at + 2, LIGHT = 7, RED = 13;
+  if (kind === "moto") {
+    const V = SVol(30, 66, 34, MOUNT_SCALE), cx = 14.5;
+    for (const y of [13, 50]) wheel(V, cx - 1.6, cx + 1.6, y, 7.5, 7.5, DARK, CHROME);
+    const cap = (a, b, r, m) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) * 2) + 1; for (let i = 0; i <= n; i++) { const t = i / n; V.ellipsoid(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, r, r, r, m); } };
+    cap([cx, 13, 7.5], [cx, 30, 13], 1.3, CHROME);                               // swing arm
+    V.box(cx - 3, 24, 5, cx + 3, 35, 12, DARK);                                  // engine
+    for (let y = 25; y <= 34; y += 2) V.box(cx - 3.5, y, 7, cx + 3.5, y, 11, CHROME);
+    cap([cx + 4, 16, 7], [cx + 4, 33, 9], 1.2, CHROME);                          // exhaust
+    V.ellipsoid(cx, 38, 16, 4.2, 6.5, 3.8, BODY);                                // tank
+    V.ellipsoid(cx, 24, 15.5, 3.8, 8, 2.2, LEATHER);                             // seat
+    V.ellipsoid(cx, 14, 14.5, 3, 7, 2, BODY);                                    // rear fender
+    V.ellipsoid(cx, 50, 15.5, 2.6, 4.5, 1.6, BODY);                              // front fender
+    for (const sx of [-1, 1]) cap([cx + sx * 2.3, 50, 7.5], [cx + sx * 2.3, 44, 22], 1, CHROME); // forks
+    cap([cx - 7, 44, 23], [cx + 7, 44, 23], 0.9, DARK);                          // handlebar
+    for (const sx of [-1, 1]) V.ellipsoid(cx + sx * 7, 44, 23, 1.3, 1.3, 1.3, DARK);
+    V.ellipsoid(cx, 47.5, 20, 2.4, 1.6, 2.4, CHROME); V.ellipsoid(cx, 49, 20, 1.6, 0.8, 1.6, LIGHT); // headlight
+    V.ellipsoid(cx, 8, 15, 1.4, 0.8, 1, RED);                                    // tail light
+    const out = V.inner; out.seat = [cx * MOUNT_SCALE, 24 * MOUNT_SCALE, 16 * MOUNT_SCALE]; return out;
+  }
+  // An open-top car: the pet sits in the driver's seat behind the windshield.
+  const V = SVol(36, 66, 26, MOUNT_SCALE), cx = 17.5, cy = 33;
+  V.fill((x, y, z) => (z >= 3 && z <= 13 && ((x - cx) / 12.5) ** 4 + ((y - cy) / 25) ** 4 + ((z - 8) / 9) ** 4 <= 1 ? BODY : 0));
+  V.paint((x, y, z, m) => (m === BODY && Math.abs(z - 9) < 0.5 ? DARK : 0));            // a trim line down the sides
+  // Hood slopes down to the front.
+  for (let z = 11; z <= 13; z++) for (let y = 46; y <= 60; y++) for (let x = 0; x < 36; x++) if (z > 13 - (y - 46) * 0.22) V.set(x, y, z, 0);
+  // The cabin: hollow, with two seats.
+  for (let z = 8; z <= 13; z++) for (let y = 18; y <= 42; y++) for (let x = Math.ceil(cx - 10); x <= Math.floor(cx + 10); x++) V.set(x, y, z, 0);
+  V.box(cx - 9, 19, 6, cx + 9, 24, 9, LEATHER); V.box(cx - 9, 19, 9, cx + 9, 20, 12, LEATHER);   // back seat
+  V.box(cx - 9, 30, 6, cx + 9, 35, 8, LEATHER); V.box(cx - 9, 30, 8, cx + 9, 31, 11, LEATHER);     // front seat
+  V.box(cx - 10, 43, 13, cx + 10, 43, 18, CHROME); V.box(cx - 10, 43, 18, cx + 10, 43, 18, DARK); // windshield
+  V.box(cx - 10, 43, 13, cx - 10, 43, 18, DARK); V.box(cx + 10, 43, 13, cx + 10, 43, 18, DARK);
+  V.ellipsoid(cx + 4, 40, 14, 2.4, 0.6, 2.4, DARK);                                  // steering wheel
+  for (const x of [cx - 13.5, cx + 11.5]) for (const y of [19, 48]) wheel(V, x, x + 2.5, y, 5.5, 5.5, DARK, CHROME);
+  V.box(cx - 11, 58, 4, cx + 11, 59, 5, CHROME); V.box(cx - 11, 7, 4, cx + 11, 8, 5, CHROME);   // bumpers
+  for (const sx of [-1, 1]) { V.ellipsoid(cx + sx * 8, 57.5, 9, 2, 1, 1.8, LIGHT); V.ellipsoid(cx + sx * 9, 8.5, 10, 1.6, 0.8, 1.2, RED); }
+  V.box(cx - 4, 58, 6, cx + 4, 58, 8, DARK);                                         // grille
+  const out = V.inner; out.seat = [cx * MOUNT_SCALE, 33 * MOUNT_SCALE, 9 * MOUNT_SCALE]; return out;
+}
+
+function mount(id) {
+  const [kind, shine] = id.split(":");
+  const at = MOUNT_AT[id] ?? MOUNT_AT[kind] ?? MOUNT_AT.pony;
+  if (kind === "moto" || kind === "car") return vehicle(kind, at);
+  const BODY = at, MANE = at + 1, HORN = at + 2, EYE = 5, SAD = 13, TRIM = 7;
+  const low = kind === "boar", bulky = kind === "ox" || kind === "yak" || kind === "moose", small = kind === "goat";
+  const legH = low ? 7 : small ? 9 : bulky ? 10 : 11;
+  const V = SVol(44, 84, legH + 50, MOUNT_SCALE), cx = 21.5;
+  // A round line of voxels between two points.
+  const cap = (a, b, r, m, r2 = r) => {
+    const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) * 2) + 1;
+    for (let i = 0; i <= n; i++) { const t = i / n, R = r + (r2 - r) * t; V.ellipsoid(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, R, R, R, m); }
+  };
+  const rx = bulky ? 11 : small ? 8.5 : 9.5, ry = bulky ? 19 : small ? 15 : 17, rz = bulky ? 11 : small ? 8.5 : 9.5;
+  const by = 38, bz = legH + rz - 1;
+  // Legs, a little thicker at the top, with dark hooves.
+  const legX = rx - 3, back = by - ry + 6, front = by + ry - 6;
+  for (const x of [cx - legX, cx + legX]) for (const y of [back, front]) {
+    cap([x, y, legH + 3], [x, y + (y === front ? 0.5 : -0.5), 1], bulky ? 3.6 : 3, BODY, bulky ? 3 : 2.5);
+    V.box(Math.round(x) - 2, Math.round(y) - 2, 0, Math.round(x) + 2, Math.round(y) + 2, 1, MANE);
+  }
+  V.ellipsoid(cx, by, bz, rx, ry, rz, BODY);                                 // body
+  if (kind === "yak") {                                                       // long fur hanging to the knees
+    V.fill((x, y, z) => (z >= legH - 5 && z <= bz && ((x - cx) / (rx + 2)) ** 2 + ((y - by) / (ry + 1.5)) ** 2 <= 1 && ((x - cx) / (rx - 1)) ** 2 + ((y - by) / (ry - 2)) ** 2 >= 1 && Math.round(x + y) % 3 !== 0 ? MANE : 0));
+    V.ellipsoid(cx, by + ry - 4, bz + rz - 1, 6, 5, 4, BODY);               // the hump
+  }
+  // Neck and head. The boar has no neck: its big head sits low at the front.
+  const headY = low ? by + ry + 3 : by + ry + (small ? 4 : 5), headZ = low ? bz : bz + (small ? 10 : bulky ? 10 : 12);
+  const hr = low ? 7 : bulky ? 6.5 : small ? 5.6 : 6;
+  if (!low) cap([cx, by + ry - 5, bz + 3], [cx, headY - 2, headZ - 2], bulky ? 5.5 : small ? 3.6 : 4.4, BODY, bulky ? 4.5 : 3.4);
+  V.ellipsoid(cx, headY, headZ, hr, hr + 1, hr, BODY);
+  const snout = low ? 5 : kind === "moose" ? 7 : 6;
+  cap([cx, headY + 2, headZ - 1.5], [cx, headY + snout, headZ - (low ? 2 : 3)], low ? 4 : 3, BODY, low ? 3.6 : 2.6);
+  // Nose: dark, or red for the reindeer.
+  V.paint((x, y, z, m) => (m === BODY && y >= headY + snout + (low ? 2 : 1.5) ? (kind === "reindeer" ? 13 : MANE) : 0));
+  if (kind === "reindeer") V.ellipsoid(cx, headY + snout + 2.4, headZ - 3, 1.8, 1.4, 1.6, 13);
+  // Eyes.
+  for (const sx of [-1, 1]) V.box(Math.round(cx + sx * (hr - 0.6)) - (sx < 0 ? 0 : 0), Math.round(headY + 1), Math.round(headZ + 1), Math.round(cx + sx * (hr - 0.6)), Math.round(headY + 2), Math.round(headZ + 2), EYE);
+  // Ears.
+  for (const sx of [-1, 1]) cap([cx + sx * 3, headY - 1.5, headZ + hr - 1.5], [cx + sx * 5, headY - 3, headZ + hr + 2.5], 1.5, low ? MANE : BODY, 1);
+  // Tail.
+  const tail = kind === "pony" ? [3, 2.2] : kind === "yak" ? [2.2, 2.4] : [1.4, 1];
+  cap([cx, by - ry + 1, bz + 2], [cx, by - ry - 4, bz - (kind === "pony" ? 10 : 5)], tail[0], kind === "boar" || kind === "ox" ? BODY : MANE, tail[1]);
+  // Head pieces.
+  if (kind === "pony" || kind === "reindeer") { cap([cx, by + ry - 6, bz + rz - 1], [cx, headY - hr + 1, headZ + hr - 1], 2.2, MANE); cap([cx, headY - 1, headZ + hr], [cx, headY + 2, headZ + hr - 1], 1.8, MANE); }   // mane and forelock
+  if (kind === "boar") {                                                       // tusks and a bristle ridge
+    for (const sx of [-1, 1]) cap([cx + sx * 3, headY + snout - 1, headZ - 4], [cx + sx * 4.2, headY + snout + 1, headZ - 0.5], 0.9, HORN, 0.7);
+    for (let y = by - ry + 4; y <= headY - 2; y += 2) V.box(cx - 1, y, bz + rz - 1 + (y > by ? 1 : 0), cx, y, bz + rz + 1 + (y > by ? 1 : 0), MANE);
+  }
+  if (kind === "goat") {
+    for (const sx of [-1, 1]) cap([cx + sx * 1.8, headY - 1, headZ + hr - 0.5], [cx + sx * 2.8, headY - 5, headZ + hr + 3.5], 1.1, HORN, 0.7);
+    cap([cx, headY + snout - 1, headZ - 4.5], [cx, headY + snout - 1.5, headZ - 7.5], 1, HORN, 0.6);   // beard
+  }
+  if (kind === "ram") {                                                       // curled horns at the sides
+    for (const sx of [-1, 1]) for (let a = 0; a <= 5.2; a += 0.2) {
+      const r = 3.6 - a * 0.35;
+      V.ellipsoid(cx + sx * (hr + 0.6), headY - 1 + Math.cos(a) * r, headZ + 1.5 + Math.sin(a) * r, 1.4, 1.4, 1.4, HORN);
+    }
+    V.fill((x, y, z) => (z >= bz && ((x - cx) / (rx + 0.6)) ** 2 + ((y - by) / (ry + 0.6)) ** 2 + ((z - bz) / (rz + 0.6)) ** 2 <= 1 && Math.round(x * 0.8 + y * 0.8 + z * 0.8) % 2 === 0 && !V.get(x, y, z) ? MANE : 0)); // wool
+  }
+  if (kind === "ox" || kind === "yak") {                                      // horns out to the sides, tips up
+    for (const sx of [-1, 1]) {
+      cap([cx + sx * 3, headY - 1, headZ + hr - 1], [cx + sx * 8, headY - 1, headZ + hr], 1.3, HORN, 1);
+      cap([cx + sx * 8, headY - 1, headZ + hr], [cx + sx * 9, headY - 0.5, headZ + hr + 3.5], 1, HORN, 0.6);
+    }
+  }
+  const antler = (sx, wide) => {
+    const b = [cx + sx * 2.2, headY - 1, headZ + hr - 1];
+    const t = [cx + sx * (wide ? 9 : 5.5), headY - 3, headZ + hr + (wide ? 6 : 10)];
+    cap(b, t, 1.2, HORN);
+    if (wide) { V.ellipsoid(t[0], t[1], t[2] + 1, 2, 4.5, 3.4, HORN); for (const dy of [-4, -1.5, 1, 3.5]) cap([t[0], t[1] + dy, t[2] + 2], [t[0] + sx * 1.5, t[1] + dy * 1.2, t[2] + 5.5], 0.8, HORN); }
+    else for (const [f, dx, dy, dz] of [[0.35, 1, 3, 2], [0.65, 1.5, -2.5, 3], [0.85, 0.5, 2.5, 2.5]]) { const p = [b[0] + (t[0] - b[0]) * f, b[1] + (t[1] - b[1]) * f, b[2] + (t[2] - b[2]) * f]; cap(p, [p[0] + sx * dx, p[1] + dy, p[2] + dz], 1, HORN); }
+  };
+  if (kind === "stag" || kind === "reindeer") { antler(-1, false); antler(1, false); }
+  if (kind === "moose") { antler(-1, true); antler(1, true); V.ellipsoid(cx, headY + 3, headZ - hr - 1.5, 1.4, 1.6, 2.2, BODY); }
+  // Saddle: a red seat with gold edges and a blanket down both sides.
+  const s0 = by - 7, s1 = by + 6, top = bz + rz;
+  V.paint((x, y, z, m) => (m === BODY || m === MANE) && y >= s0 && y <= s1 && z >= top - 3 ? LEATHER : 0);
+  V.paint((x, y, z, m) => (m === BODY || m === MANE) && y >= s0 + 1 && y <= s1 - 1 && z >= bz - 2 && z < top - 3 && Math.abs(x - cx) > rx - 4 ? (z < bz - 1.3 ? TRIM : SAD) : 0);
+  V.box(Math.round(cx) - 2, s0 - 1, top - 1, Math.round(cx) + 1, s0, top + 2, LEATHER);   // the high back of the seat
+  V.box(Math.round(cx) - 1, s1, top - 1, Math.round(cx), s1 + 1, top + 1, TRIM);           // the horn at the front
+  const out = V.inner;
+  out.seat = [cx * MOUNT_SCALE, (by - 1) * MOUNT_SCALE, (top - 1) * MOUNT_SCALE];
+  return out;
+}
+
+// The pet in the saddle: its volume copied onto the mount, sat a little into the seat.
+function rider(petVol, mountVol) {
+  const [sx, sy, sz] = mountVol.seat;
+  // Where the pet sits: the middle of its lowest few slices.
+  let n = 0, mx = 0, my = 0;
+  for (let z = 0; z < 6; z++) for (let y = 0; y < petVol.D; y++) for (let x = 0; x < petVol.W; x++) if (petVol.v[(z * petVol.D + y) * petVol.W + x]) { n++; mx += x; my += y; }
+  mx = n ? mx / n : (petVol.W - 1) / 2; my = n ? my / n : (petVol.D - 1) / 2;
+  const dx = Math.round(sx - mx), dy = Math.round(sy - my), dz = Math.round(sz - 4);
+  const x0 = Math.min(0, dx), y0 = Math.min(0, dy);
+  const W = Math.max(mountVol.W, petVol.W + dx) - x0, D = Math.max(mountVol.D, petVol.D + dy) - y0, H = Math.max(mountVol.H, petVol.H + dz);
+  const V = Vol(W, D, H);
+  for (let z = 0; z < mountVol.H; z++) for (let y = 0; y < mountVol.D; y++) for (let x = 0; x < mountVol.W; x++) { const m = mountVol.v[(z * mountVol.D + y) * mountVol.W + x]; if (m) V.set(x - x0, y - y0, z, m); }
+  for (let z = 0; z < petVol.H; z++) for (let y = 0; y < petVol.D; y++) for (let x = 0; x < petVol.W; x++) { const m = petVol.v[(z * petVol.D + y) * petVol.W + x]; if (m) V.set(x + dx - x0, y + dy - y0, z + dz, m); }
+  return bake(V);
+}
+
 const L = (() => { const l = [-0.55, 0.4, 0.74], m = Math.hypot(...l); return l.map(c => c / m); })();
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 
@@ -842,7 +1053,10 @@ export function buildPiece(id: string, wear: string[] = [], fan: "open" | "half"
   const key = id + "|" + [...wear].sort().join(",") + "|" + fan;
   let vol = built.get(key);
   if (!vol) {
-    vol = BUILDERS[id](new Set(wear), fan);
+    const ride = rideIn(wear);
+    if (id === "mount") vol = bake(mount(ride ?? "pony"));
+    else if (ride && (id === "egg" || id === "chick" || id === "young" || id === "peacock")) vol = rider(BUILDERS[id](new Set(wear.filter((w) => !w.startsWith("ride:"))), fan), mount(ride));
+    else vol = BUILDERS[id](new Set(wear), fan);
     built.set(key, vol);
     if (built.size > 40) built.delete(built.keys().next().value);
   }

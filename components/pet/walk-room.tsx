@@ -6,7 +6,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useHistory, useLocation } from 'react-router-dom'
-import { OnMount } from '@/components/pet/mount-art'
+import { isRiding } from '@/components/pet/mount-art'
 import { PixelPet } from '@/components/pet/pixel-pet'
 import { KEEPERS, KeeperSprite } from '@/components/pet/room-scene'
 import { Follower } from '@/components/pet/sub-pet-art'
@@ -15,7 +15,7 @@ import { Pad } from '@/ionic-pages/WorldPage'
 import { playSound } from '@/lib/sound'
 import { rideOf, rideStepMs } from '@/utils/mounts'
 import type { PetState } from '@/utils/pet'
-import { DOOR, ROOM_H, ROOM_START, ROOM_THINGS, ROOM_W, roomFacing, roomPath, roomStep, roomTile, type RoomSpot, type WalkRoomId } from '@/utils/rooms'
+import { DOOR, KEEPER_AT, ROOM_H, ROOM_START, ROOM_THINGS, ROOM_W, roomFacing, roomPath, roomStep, roomTile, type RoomSpot, type WalkRoomId } from '@/utils/rooms'
 import type { Dir } from '@/utils/world'
 
 const STEP_MS = 170
@@ -26,10 +26,14 @@ const KEYS: Record<string, Dir> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft:
 
 const PX = 8
 const PAL: Record<string, string> = {
-  a: '#5A3A22', A: '#3E2716', g: '#4E7A3A', G: '#35562A', l: '#F0C040', L: '#B5730E', c: '#C98A4B',
-  p: '#9A6234', P: '#6E4220', h: '#E8C25A', H: '#B9922F', f: '#7A5A3A', F: '#5E4429',
-  d: '#1E140C', w: '#F4EEE0', k: '#0B1020',
+  // Den: earth, roots, moss, lanterns, wood.
+  a: '#6A4428', A: '#4A2E19', b: '#583820', g: '#5C8A3E', G: '#466F2E', j: '#76A24E', l: '#FFD25E', L: '#B5730E', c: '#C98A4B', C: '#9A6234',
+  m: '#E2453A', M: '#F4EEE0', r: '#B5654A', R: '#8A4A2E',
+  // Stable: planks, hay, beams.
+  p: '#A86C3A', P: '#7A4A22', q: '#8E5A2E', h: '#E8C25A', H: '#B9922F', f: '#9A6B40', F: '#6E4826', n: '#3B2616',
+  d: '#1E140C', w: '#F4EEE0', k: '#0B1020', s: '#9FD3F0', S: '#D8F0FF', i: '#5A6A80',
 }
+const hash = (x: number, y: number) => (((x * 73856093) ^ (y * 19349663)) >>> 0) % 97
 
 function roomArt(room: WalkRoomId): string[][] {
   const W = ROOM_W * PX
@@ -39,54 +43,87 @@ function roomArt(room: WalkRoomId): string[][] {
   const fill = (x0: number, y0: number, x1: number, y1: number, c: string) => {
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) put(x, y, c)
   }
+  const oval = (cx: number, cy: number, rx: number, ry: number, fn: (d: number) => string | null) => {
+    for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++)
+      for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) {
+        const d = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2
+        if (d <= 1) { const c = fn(d); if (c) put(x, y, c) }
+      }
+  }
   const den = room === 'den'
-  for (let ty = 0; ty < ROOM_H; ty++)
-    for (let tx = 0; tx < ROOM_W; tx++) {
-      const t = roomTile(tx, ty)
-      const x0 = tx * PX
-      const y0 = ty * PX
-      for (let y = 0; y < PX; y++)
-        for (let x = 0; x < PX; x++) {
-          const gx = x0 + x
-          const gy = y0 + y
-          if (t === '#') {
-            const back = ty < 2 && tx > 0 && tx < ROOM_W - 1
-            if (den) put(gx, gy, back ? ((gx * 7 + gy * 3) % 11 === 0 ? 'A' : 'a') : 'A')
-            else put(gx, gy, back ? (gx % 8 === 0 ? 'P' : 'p') : 'P')
-          } else if (den) put(gx, gy, (gx * 5 + gy * 3) % 13 === 0 ? 'G' : 'g')
-          else put(gx, gy, (gx * 3 + gy * 7) % 17 === 0 ? 'h' : gy % 8 === 7 ? 'F' : 'f')
-        }
+  const wallFoot = 2 * PX
+  // Walls and floor.
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const t = roomTile(Math.floor(x / PX), Math.floor(y / PX))
+      const n = hash(x >> 1, y >> 1)
+      if (t === '#') {
+        const back = y < wallFoot && x >= PX && x < W - PX
+        if (den) put(x, y, back ? (y % 5 === 4 ? 'b' : n < 12 ? 'A' : 'a') : n < 30 ? 'b' : 'A')
+        else put(x, y, back ? ((x - 8) % 6 === 0 ? 'P' : n < 8 ? 'q' : 'p') : (y % 6 === 0 ? 'n' : 'P'))
+      } else if (den) put(x, y, n < 14 ? 'G' : n > 88 ? 'j' : 'g')
+      else {
+        // Floor planks: 4px boards with a dark seam, joints staggered row by row, a nail at each joint.
+        const row = Math.floor(y / 4)
+        const joint = (x + row * 11) % 24
+        put(x, y, y % 4 === 3 ? 'F' : joint === 0 ? 'F' : joint === 1 && y % 4 === 1 ? 'n' : n < 10 ? 'q' : 'f')
+      }
     }
-  // The wall's foot, a dark line where the back wall meets the floor.
-  fill(PX, 2 * PX - 1, (ROOM_W - 1) * PX - 1, 2 * PX - 1, den ? 'A' : 'P')
-  // Door: a dark way out with a light step.
+  // Where the back wall meets the floor.
+  fill(PX, wallFoot - 1, W - PX - 1, wallFoot - 1, den ? 'A' : 'n')
+  // Door.
   fill(DOOR.x * PX + 1, DOOR.y * PX, DOOR.x * PX + PX - 2, DOOR.y * PX + PX - 1, 'd')
-  fill(DOOR.x * PX + 1, DOOR.y * PX, DOOR.x * PX + PX - 2, DOOR.y * PX, den ? 'L' : 'h')
+  fill(DOOR.x * PX, DOOR.y * PX, DOOR.x * PX, DOOR.y * PX + PX - 1, den ? 'C' : 'n')
+  fill(DOOR.x * PX + PX - 1, DOOR.y * PX, DOOR.x * PX + PX - 1, DOOR.y * PX + PX - 1, den ? 'C' : 'n')
+  fill(DOOR.x * PX + 1, DOOR.y * PX - 1, DOOR.x * PX + PX - 2, DOOR.y * PX - 1, den ? 'L' : 'h')
+  const keeper = ROOM_THINGS.find((t) => t.id === 'keeper')!
+  const beds = ROOM_THINGS.find((t) => t.id === 'collection')!
+  const kx0 = keeper.x * PX, kx1 = (keeper.x + keeper.w) * PX - 1, ky = (keeper.y + 1) * PX
+  const bx0 = beds.x * PX, bx1 = (beds.x + beds.w) * PX - 1, byy = beds.y * PX
   if (den) {
-    // Roots and two lanterns on the back wall.
-    for (const x of [10, 26, 41, 55, 64]) for (let y = 0; y < 4 + (x % 5); y++) put(x + (y % 3 === 2 ? 1 : 0), y, 'A')
-    for (const x of [27, 60]) {
-      fill(x, 5, x + 3, 9, 'l')
-      fill(x + 1, 10, x + 2, 10, 'L')
-      put(x + 1, 4, 'L')
+    // Roots down the back wall, and two lanterns.
+    for (const x of [10, 25, 47, 61]) for (let y = 0; y < 5 + (x % 4); y++) put(x + (y % 4 === 3 ? 1 : 0), y, 'A')
+    for (const x of [22, 50]) {
+      put(x + 1, 3, 'L'); put(x + 2, 3, 'L')
+      fill(x, 4, x + 3, 8, 'l'); fill(x, 4, x + 3, 4, 'L'); fill(x, 8, x + 3, 8, 'L')
+      put(x + 1, 6, 'M')
     }
-    // Three round beds: the collection.
-    const c = ROOM_THINGS.find((t) => t.id === 'collection')!
-    for (let i = 0; i < c.w; i++) {
-      const cx = (c.x + i) * PX + 4
-      const cy = c.y * PX + 5
-      for (let y = -3; y <= 2; y++) for (let x = -4; x <= 3; x++) if ((x + 0.5) ** 2 / 16 + (y + 0.5) ** 2 / 9 <= 1) put(cx + x, cy + y, (x + 0.5) ** 2 / 16 + (y + 0.5) ** 2 / 9 > 0.5 ? 'L' : 'c')
-    }
+    // A shelf of jars between the counter and the beds.
+    fill(34, 9, 41, 9, 'C')
+    for (const [x, c] of [[35, 'm'], [37, 'l'], [39, 'j']] as const) { fill(x, 6, x + 1, 8, c); put(x, 5, 'C'); put(x + 1, 5, 'C') }
+    // A round woven rug in the middle.
+    oval(36, 54, 16, 10, (d) => (d > 0.82 ? 'R' : d > 0.6 ? 'r' : d > 0.35 ? 'c' : d > 0.15 ? 'r' : 'c'))
+    // Mushrooms and flowers in the corners.
+    for (const [x, y] of [[10, 74], [13, 77], [60, 72], [63, 76], [59, 36]] as const) { fill(x - 1, y, x + 1, y, 'm'); put(x, y - 1, 'm'); put(x - 1, y, 'M'); fill(x, y + 1, x, y + 2, 'M') }
+    for (const [x, y] of [[18, 80], [54, 80], [62, 50], [10, 52]] as const) { put(x, y, 'l'); put(x + 1, y + 1, 'j') }
+    // The counter: a wooden top with a darker front, and a little book on it.
+    fill(kx0 + 1, ky, kx1 - 1, ky + 1, 'c'); fill(kx0 + 1, ky + 2, kx1 - 1, ky + PX - 2, 'C'); fill(kx0 + 1, ky + PX - 1, kx1 - 1, ky + PX - 1, 'A')
+    for (let x = kx0 + 4; x < kx1 - 2; x += 6) fill(x, ky + 3, x, ky + PX - 2, 'L')
+    fill(kx1 - 7, ky - 2, kx1 - 3, ky - 1, 'm'); fill(kx1 - 7, ky - 2, kx1 - 7, ky - 1, 'M')
+    // Beds: three round cushions, and a low rail in front of them.
+    for (let i = 0; i < beds.w; i++) oval(bx0 + i * PX + 3.5, byy + 5, 4, 2.6, (d) => (d > 0.55 ? 'C' : d > 0.25 ? 'c' : 'r'))
+    fill(bx0, byy + PX + 3, bx1, byy + PX + 4, 'C')
+    for (let x = bx0; x <= bx1; x += 4) fill(x, byy + PX + 2, x + 1, byy + PX + 7, 'L')
   } else {
-    // A horseshoe and a window on the back wall.
-    for (const [x, y] of [[27, 8], [27, 7], [28, 6], [29, 6], [30, 7], [30, 8]] as const) put(x, y, 'l')
-    fill(46, 3, 57, 9, 'k')
-    fill(47, 4, 56, 8, '#')
-    // Stalls: boards between them and hay on the floor.
-    const c = ROOM_THINGS.find((t) => t.id === 'collection')!
-    fill(c.x * PX, c.y * PX + 5, (c.x + c.w) * PX - 1, c.y * PX + 7, 'h')
-    for (let i = 0; i <= c.w; i++) fill((c.x + i) * PX - (i === c.w ? 1 : 0), c.y * PX - 6, (c.x + i) * PX - (i === c.w ? 1 : 0), c.y * PX + 7, 'P')
-    fill(c.x * PX, c.y * PX - 6, (c.x + c.w) * PX - 1, c.y * PX - 6, 'P')
+    // A cross beam, a window, a horseshoe and a coil of rope on the back wall.
+    fill(PX, 3, W - PX - 1, 4, 'P')
+    fill(26, 6, 35, 13, 'k'); fill(27, 7, 34, 12, 's'); fill(30, 7, 31, 12, 'k'); fill(27, 9, 34, 9, 'k'); put(28, 8, 'S'); put(33, 11, 'S')
+    for (const [x, y] of [[44, 9], [44, 8], [45, 7], [46, 7], [47, 8], [47, 9]] as const) put(x, y, 'l')
+    oval(56, 10, 3, 3, (d) => (d > 0.45 ? 'H' : null)); put(56, 6, 'H')
+    // The counter: a plank on two barrels, with a bucket.
+    for (const x of [kx0 + 1, kx1 - 6]) { fill(x, ky + 1, x + 5, ky + PX - 1, 'P'); fill(x, ky + 3, x + 5, ky + 3, 'i'); fill(x, ky + 6, x + 5, ky + 6, 'i') }
+    fill(kx0, ky - 1, kx1, ky, 'p'); fill(kx0, ky + 1, kx1, ky + 1, 'n')
+    fill(kx0 + 9, ky - 4, kx0 + 13, ky - 2, 'i'); fill(kx0 + 10, ky - 4, kx0 + 12, ky - 4, 's')
+    // Stalls: hay inside, boards between them, and a low gate in front.
+    fill(bx0, byy + 3, bx1, byy + PX - 1, 'h')
+    for (let x = bx0; x <= bx1; x++) if (hash(x, 3) < 30) put(x, byy + 3 + (x % 3), 'H')
+    for (let i = 0; i <= beds.w; i++) { const x = Math.min(bx1, bx0 + i * PX); fill(x, byy - 6, x, byy + PX + 6, 'P') }
+    fill(bx0, byy - 6, bx1, byy - 6, 'P')
+    fill(bx0, byy + PX + 2, bx1, byy + PX + 3, 'P'); fill(bx0, byy + PX + 6, bx1, byy + PX + 6, 'P')
+    for (let i = 0; i < beds.w; i++) for (let t = 0; t < 4; t++) put(bx0 + i * PX + 2 + t, byy + PX + 2 + t, 'P')
+    // Hay bales in a corner and loose straw.
+    fill(9, 66, 20, 77, 'h'); fill(9, 71, 20, 71, 'H'); fill(14, 66, 14, 77, 'H'); fill(9, 77, 20, 77, 'H')
+    for (const [x, y] of [[52, 60], [58, 78], [30, 74], [40, 48], [22, 44], [62, 40]] as const) { put(x, y, 'h'); put(x + 1, y, 'H'); put(x + 2, y - 1, 'h') }
   }
   return g
 }
@@ -110,7 +147,7 @@ function RoomArt({ room }: { room: WalkRoomId }) {
   return (
     <svg viewBox={`0 0 ${ROOM_W * PX} ${ROOM_H * PX}`} shapeRendering="crispEdges" aria-hidden="true" className="absolute inset-0 h-full w-full">
       {paths.map(([c, d]) => (
-        <path key={c} d={d} fill={c === '#' ? '#9FD3F0' : PAL[c]} />
+        <path key={c} d={d} fill={PAL[c]} />
       ))}
     </svg>
   )
@@ -302,7 +339,7 @@ function Board({ room, spot, stepMs, state, residents, onTile, label }: { room: 
   const H = tile * ROOM_H
   const ox = size ? Math.floor((size.w - W) / 2) : 0
   const oy = size ? Math.floor((size.h - H) / 2) : 0
-  const keeperAt = ROOM_THINGS.find((t) => t.id === 'keeper')!
+  const keeperAt = KEEPER_AT
   const beds = ROOM_THINGS.find((t) => t.id === 'collection')!
   return (
     <div
@@ -314,7 +351,7 @@ function Board({ room, spot, stepMs, state, residents, onTile, label }: { room: 
         const r = e.currentTarget.getBoundingClientRect()
         onTile(Math.floor((e.clientX - r.left - e.currentTarget.clientLeft - ox) / tile), Math.floor((e.clientY - r.top - e.currentTarget.clientTop - oy) / tile))
       }}
-      className="relative min-h-40 flex-1 cursor-pointer touch-manipulation overflow-hidden border-2 border-(--ink) bg-[#1B1410]"
+      className="relative isolate min-h-40 flex-1 cursor-pointer touch-manipulation overflow-hidden border-2 border-(--ink) bg-[#1B1410]"
     >
       {size && (
         <div className="absolute" style={{ left: ox, top: oy, width: W, height: H }}>
@@ -328,10 +365,8 @@ function Board({ room, spot, stepMs, state, residents, onTile, label }: { room: 
             <KeeperSprite room={room} className="h-full w-full" />
           </div>
           <div className="world-slide absolute" style={{ zIndex: spot.y * 2 + 3, width: tile, height: tile, transform: `translate(${spot.x * tile}px, ${spot.y * tile}px)`, transitionDuration: `${stepMs}ms` }}>
-            <div key={`${spot.x},${spot.y}`} className="world-hop absolute bottom-0" style={{ left: -tile / 6, width: tile * 1.33, height: tile * 1.66 }}>
-              <OnMount wear={state.drawn} left={spot.dir === 'left'}>
-                <PixelPet piece={state.look} wear={state.drawn} spin={false} facing={TURN[spot.dir]} className="h-full w-full" />
-              </OnMount>
+            <div key={`${spot.x},${spot.y}`} className="world-hop absolute bottom-0" style={isRiding(state.drawn) ? { left: -tile, width: tile * 3, height: tile * 3 } : { left: -tile / 6, width: tile * 1.33, height: tile * 1.66 }}>
+              <PixelPet ride piece={state.look} wear={state.drawn} spin={false} facing={TURN[spot.dir]} className="h-full w-full" />
               <Follower wear={state.drawn} />
             </div>
           </div>

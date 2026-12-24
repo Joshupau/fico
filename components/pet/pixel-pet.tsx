@@ -5,7 +5,7 @@ import { buildPiece, renderStack, silhouette } from '@/lib/pixel-fico/engine'
 import { cn } from '@/lib/utils'
 
 export type Fan = 'open' | 'half' | 'folded'
-export type PixelPiece = 'egg' | 'chick' | 'young' | 'peacock' | 'coin' | 'wallet' | 'chest' | 'piggy' | 'card' | 'growth' | 'shield'
+export type PixelPiece = 'egg' | 'chick' | 'young' | 'peacock' | 'coin' | 'wallet' | 'chest' | 'piggy' | 'card' | 'growth' | 'shield' | 'mount'
 
 interface PixelPetProps {
   piece: PixelPiece
@@ -20,6 +20,8 @@ interface PixelPetProps {
   fan?: Fan
   /** The turn it rests at, in radians (0 faces you; the default is a three-quarter view). */
   facing?: number
+  /** Draw the pet on its mount (a `ride:` entry in `wear`). Off: the mount is left out, as on Home or in battle. */
+  ride?: boolean
   /** Sets the size: the art fills the box's height, centred. */
   className?: string
   style?: CSSProperties
@@ -55,10 +57,11 @@ const START = 0.45
  * Sprite-stacked pixel Fico (or a trophy piece), drawn on a canvas that turns. It only redraws
  * when the turn reaches a new step, and stops while off screen (Ionic keeps old pages mounted).
  */
-export function PixelPet({ piece, wear = [], locked, spin = true, turnable, fan = 'open', facing = START, className, style, label }: PixelPetProps) {
+export function PixelPet({ piece, wear = [], locked, spin = true, turnable, fan = 'open', facing = START, ride = false, className, style, label }: PixelPetProps) {
   const boxRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const wearKey = wear.join(',')
+  // The mount only shows where riding makes sense (the Map, rooms, the Stable): elsewhere it is left out.
+  const wearKey = (ride || piece === 'mount' ? wear : wear.filter((w) => !w.startsWith('ride:'))).join(',')
   // Read by the running loop, so stopping keeps the pet facing the way it is instead of snapping back.
   const spinRef = useRef(spin)
   const startRef = useRef<(() => void) | null>(null)

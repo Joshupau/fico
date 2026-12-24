@@ -2,8 +2,9 @@
 // with a rarity from Common to Legendary, a still rarer Shiny look, kept in a collection (the Stable on
 // the Map). A mount makes every step on the Map quicker, and gives a little HP and a block in fights.
 //
-// Where they come from: the four land mounts jump out with wild monsters in that land's tall grass, and the
-// bosses carry the rarer ones. A wild find rolls once per land a day, a boss once per boss a day.
+// Where they come from: the four land mounts jump out with wild monsters in that land's tall grass, the
+// bosses carry the rarer ones, and two monsters keep a ride with wheels (the Receipt Fog's motorcycle and
+// the Splurge Dragon's car). Each place rolls once a day.
 //
 // Fair by design (fico-fair-levels): nothing here reads an amount. A roll happens only on a day that
 // counts (something logged, or "Nothing spent"), and it is seeded by the pet id, the place and the day,
@@ -29,7 +30,9 @@ export const MOUNT_RARITY: Record<MountRarity, { speed: number; hp: number; bloc
 }
 
 /** The body the art draws, with its own head piece. */
-export type MountShape = 'pony' | 'goat' | 'stag' | 'ram' | 'boar' | 'ox' | 'moose' | 'yak' | 'reindeer'
+export type MountShape = 'pony' | 'goat' | 'stag' | 'ram' | 'boar' | 'ox' | 'moose' | 'yak' | 'reindeer' | 'moto' | 'car'
+
+export type MountFrom = { wild: string } | { boss: string } | { foe: string }
 
 export interface Mount {
   id: string
@@ -38,8 +41,8 @@ export interface Mount {
   shape: MountShape
   /** Body, dark edge and mane colors. */
   colors: [string, string, string]
-  /** Found with wild monsters in this land's tall grass, or carried by this boss. */
-  from: { wild: string } | { boss: string }
+  /** Found with wild monsters in this land's tall grass, carried by this boss, or won from this monster. */
+  from: MountFrom
   /** Chance that one counted find rolls it. */
   chance: number
   about: string
@@ -54,11 +57,14 @@ export const MOUNTS: Mount[] = [
   { id: 'ox', name: 'Bramble Ox', rarity: 'epic', shape: 'ox', colors: ['#8A5A3C', '#3B2416', '#E8D2A8'], from: { boss: 'ogre' }, chance: 0.03, about: 'Pulls a cart. Never fills it.' },
   { id: 'moose', name: 'Tide Moose', rarity: 'epic', shape: 'moose', colors: ['#5E7FA3', '#24384F', '#BFD6EC'], from: { boss: 'leech' }, chance: 0.03, about: 'Wades through the lake so you don\u2019t have to.' },
   { id: 'reindeer', name: 'Sleigh Reindeer', rarity: 'epic', shape: 'reindeer', colors: ['#A0643A', '#4A2A12', '#E2453A'], from: { boss: 'yeti' }, chance: 0.03, about: 'Ran from the Gift-Rush Yeti. Carries one gift each.' },
+  { id: 'moto', name: 'Fog Rider', rarity: 'epic', shape: 'moto', colors: ['#D9304A', '#2A2F3A', '#C9D2DE'], from: { foe: 'fog' }, chance: 0.02, about: 'A little motorcycle that never skips a receipt stop.' },
+  { id: 'car', name: 'Treat Cruiser', rarity: 'legendary', shape: 'car', colors: ['#1D63B5', '#2A2F3A', '#BFE6FF'], from: { foe: 'dragon' }, chance: 0.01, about: 'The Splurge Dragon\u2019s open-top car. Paid for in full.' },
   { id: 'yak', name: 'Cloud Yak', rarity: 'legendary', shape: 'yak', colors: ['#F4F1FA', '#5C5578', '#C9B8F0'], from: { boss: 'colossus' }, chance: 0.01, about: 'Walks on the clouds above Fan Summit.' },
 ]
 export const mountById = (id: string) => MOUNTS.find((m) => m.id === id)
 export const mountOfLand = (land: string) => MOUNTS.find((m) => 'wild' in m.from && m.from.wild === land)
 export const mountOfBoss = (boss: string) => MOUNTS.find((m) => 'boss' in m.from && m.from.boss === boss)
+export const mountOfFoe = (foe: string) => MOUNTS.find((m) => 'foe' in m.from && m.from.foe === foe)
 export const mountRarityName = (r: MountRarity) => SUB_RARITY[r].name
 
 const key = (id: string, shiny: boolean) => `mount:${id}${shiny ? ':shiny' : ''}`
@@ -74,14 +80,14 @@ export const mountsFound = (earned: Record<string, string>): Ride[] => MOUNTS.fl
 export type MountDrop = { found: Ride; patch: Record<string, string> } | { found: null; patch: Record<string, string>; why: 'no-log' | 'none' | 'rolled' | 'all-found' | 'unlucky' | 'dupe' }
 
 /**
- * The roll after a win: `where` is `{ wild: land }` for a tall-grass fight, or `{ boss: id }`. `seed` is
+ * The roll after a win: `where` is `{ wild: land }` for a tall-grass fight, `{ boss: id }` or `{ foe: id }`. `seed` is
  * the pet's id. `patch` goes into `earned`.
  */
-export function rollMount(where: { wild: string } | { boss: string }, today: string, earned: Record<string, string>, dayCounted: boolean, seed: string): MountDrop {
+export function rollMount(where: MountFrom, today: string, earned: Record<string, string>, dayCounted: boolean, seed: string): MountDrop {
   if (!dayCounted) return { found: null, patch: {}, why: 'no-log' }
-  const mount = 'wild' in where ? mountOfLand(where.wild) : mountOfBoss(where.boss)
+  const mount = 'wild' in where ? mountOfLand(where.wild) : 'boss' in where ? mountOfBoss(where.boss) : mountOfFoe(where.foe)
   if (!mount) return { found: null, patch: {}, why: 'none' }
-  const mark = `mountroll:${'wild' in where ? `wild-${where.wild}` : where.boss}:${today}`
+  const mark = `mountroll:${'wild' in where ? `wild-${where.wild}` : 'boss' in where ? where.boss : `foe-${where.foe}`}:${today}`
   if (mark in earned) return { found: null, patch: {}, why: 'rolled' }
   const plain = ownsMount(mount.id, false, earned)
   if (plain && ownsMount(mount.id, true, earned)) return { found: null, patch: {}, why: 'all-found' }
@@ -96,7 +102,7 @@ export function rollMount(where: { wild: string } | { boss: string }, today: str
 export function mountDropLine(d: MountDrop): string | null {
   if (!d.found) return null
   const { mount, shiny } = d.found
-  return `${shiny ? 'Shiny! ' : ''}A ${mount.name} (${mountRarityName(mount.rarity)}) lets you ride it! Saddle up at the Stable.`
+  return `${shiny ? 'Shiny! ' : ''}${mount.shape === 'moto' || mount.shape === 'car' ? `The ${mount.name} (${mountRarityName(mount.rarity)}) is yours to drive!` : `A ${mount.name} (${mountRarityName(mount.rarity)}) lets you ride it!`} Find it at the Stable.`
 }
 
 // --- the one being ridden -----------------------------------------------------------------------------------

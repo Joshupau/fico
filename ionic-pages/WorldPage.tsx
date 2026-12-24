@@ -16,7 +16,7 @@ import { BridgeSprite, EnvelopeSprite, NestSprite } from '@/components/pet/pixel
 import { SayBubble, WorldPlayers } from '@/components/pet/world-players'
 import { SoundButtons } from '@/components/pet/sound-buttons'
 import { TextBox } from '@/components/pet/text-box'
-import { OnMount, StableSprite } from '@/components/pet/mount-art'
+import { StableSprite, isRiding } from '@/components/pet/mount-art'
 import { CampSprite, DenSprite, GateSprite, GroundLayer, HouseSprite, LairSprite, SignSprite, TowerSprite, isHouse } from '@/components/pet/world-art'
 import { usePetGame } from '@/hooks/use-pet-game'
 import { useLiveWorld, type Other } from '@/hooks/use-live-world'
@@ -461,10 +461,8 @@ function Scene({ spot, stepMs, state, facts, onTile, others, parties, mySay }: {
           <Things land={spot.land} facts={facts} beaten={state.beaten} earned={state.earned} bosses={state.bosses} parties={parties} dailySprite={dailyFoe(format(new Date(), 'yyyy-MM-dd'), state.level).monster.sprite!} dailyNow={dailyState(state.dayCounted, state.dailyToday)} />
           <WorldPlayers others={others} tile={TILE} stepMs={STEP_MS} turn={TURN} />
           <div className={slide} style={{ position: 'absolute', zIndex: spot.y * 2 + 3, width: TILE, height: TILE, transform: `translate(${spot.x * TILE}px, ${spot.y * TILE}px)`, transitionDuration: `${stepMs}ms` }}>
-            <div key={`${spot.x},${spot.y}`} className="world-hop absolute -left-2 bottom-0 h-20 w-16">
-              <OnMount wear={state.drawn} left={spot.dir === 'left'}>
-                <PixelPet piece={state.look} wear={state.drawn} spin={false} facing={TURN[spot.dir]} className="h-full w-full" />
-              </OnMount>
+            <div key={`${spot.x},${spot.y}`} className={cn('world-hop absolute bottom-0', isRiding(state.drawn) ? '-left-12 h-36 w-36' : '-left-2 h-20 w-16')}>
+              <PixelPet ride piece={state.look} wear={state.drawn} spin={false} facing={TURN[spot.dir]} className="h-full w-full" />
               <Follower wear={state.drawn} />
             </div>
             {mySay && (

@@ -11,7 +11,7 @@ import { bossById, bossRewards } from '@/utils/bosses'
 import { DAILY_ID, dailyRewards } from '@/utils/daily-foe'
 import { dropLine, rollDrop } from '@/utils/loot'
 import { CLOTHES, PET_COLORS, type PetRow, type PetState } from '@/utils/pet'
-import { mountDropLine, rollMount } from '@/utils/mounts'
+import { mountDropLine, mountOfFoe, rollMount } from '@/utils/mounts'
 import { rollSubPet, subDropLine } from '@/utils/sub-pets'
 import { landOf } from '@/utils/world'
 import { seasonOfBoss } from '@/utils/seasons'
@@ -41,8 +41,9 @@ export function saveFightWin(queryClient: QueryClient, state: PetState, id: stri
   const drop = firstBoss ? null : rollDrop(id, today(), pet.earned, state.dayCounted, pet.id)
   // Every win also rolls, very rarely, for the foe's sub pet (utils/sub-pets.ts).
   const sub = rollSubPet(id, today(), pet.earned, state.dayCounted, pet.id)
-  // Bosses carry a mount, and wild fights roll for their land's mount, once a day each.
-  const mount = b || wild ? rollMount(b ? { boss: id } : { wild: landOf(id) }, today(), { ...pet.earned, ...sub.patch }, state.dayCounted, pet.id) : null
+  // Wild fights roll for their land's mount, bosses for theirs, and two monsters for a ride with wheels.
+  const where = wild ? { wild: landOf(id) } : b ? { boss: id } : mountOfFoe(id) ? { foe: id } : null
+  const mount = where ? rollMount(where, today(), { ...pet.earned, ...sub.patch }, state.dayCounted, pet.id) : null
   const patch = { ...extra, ...(drop?.patch ?? {}), ...sub.patch, ...(mount?.patch ?? {}) }
   if (Object.keys(patch).length) savePet(queryClient, { earned: { ...pet.earned, ...patch } }).catch(() => toast.error('Could not save the win. Check your connection and try again.'))
   const foeName = (b ?? monsterById(id))!.name
