@@ -9,6 +9,21 @@ interface WorldState {
   /** Walk with other players. Null until the player has been asked. */
   online: boolean | null
   setOnline: (online: boolean) => void
+  /** Areas of the big lands walked into so far, as `land-area` (utils/world-map.ts). Only for show. */
+  found: string[]
+  find: (key: string) => void
 }
 
-export const useWorldStore = create<WorldState>()(persist((set) => ({ spot: null, setSpot: (spot) => set({ spot }), online: null, setOnline: (online) => set({ online }) }), { name: 'fico-world' }))
+export const useWorldStore = create<WorldState>()(
+  persist(
+    (set) => ({
+      spot: null,
+      setSpot: (spot) => set({ spot }),
+      online: null,
+      setOnline: (online) => set({ online }),
+      found: [],
+      find: (key) => set((s) => (s.found.includes(key) ? s : { found: [...s.found, key] })),
+    }),
+    { name: 'fico-world' }
+  )
+)

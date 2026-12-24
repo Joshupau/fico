@@ -5,8 +5,10 @@
 
 import { useEffect, useMemo, useRef } from 'react'
 import { Sprite, blank, put } from '@/components/pet/pixel-sprites'
+import { cn } from '@/lib/utils'
 import { seasonFor, type MapLand, type Season } from '@/utils/seasons'
-import { MAP_H, MAP_W, TILES, type PlaceId } from '@/utils/world'
+import { TILES, sizeOf, type PlaceId, type Spot } from '@/utils/world'
+import { AREAS } from '@/utils/world-map'
 
 const T = 16
 type Ground = Season['ground']
@@ -27,6 +29,7 @@ function drawGround(ctx: CanvasRenderingContext2D, land: MapLand) {
   }
   const at = (x: number, y: number) => rows[y]?.[x] ?? 'T'
   const isPath = (c: string) => c === ':' || c === '<' || c === '>'
+  const { w: MAP_W, h: MAP_H } = sizeOf(land)
   for (let y = 0; y < MAP_H; y++)
     for (let x = 0; x < MAP_W; x++) {
       const c = at(x, y)
@@ -135,7 +138,59 @@ export function GroundLayer({ land }: { land: MapLand }) {
     const ctx = ref.current?.getContext('2d')
     if (ctx) drawGround(ctx, land)
   }, [land])
-  return <canvas ref={ref} width={MAP_W * T} height={MAP_H * T} aria-hidden="true" className="absolute inset-0 h-full w-full [image-rendering:pixelated]" />
+  const { w, h } = sizeOf(land)
+  return <canvas ref={ref} width={w * T} height={h * T} aria-hidden="true" className="absolute inset-0 h-full w-full [image-rendering:pixelated]" />
+}
+
+/** Pixels a tile on the mini map. */
+const M = 4
+/**
+ * The whole land, small, for the Places list. Areas not walked into yet stay under a dark cloud, so there
+ * is something left to find. Tapping an area walks the pet to its sign.
+ */
+export function MiniMap({ spot, found, onArea }: { spot: Spot; found: string[]; onArea: (area: string) => void }) {
+  const ref = useRef<HTMLCanvasElement>(null)
+  const { w, h } = sizeOf(spot.land)
+  const areas = AREAS.filter((a) => a.land === spot.land)
+  useEffect(() => {
+    const ctx = ref.current?.getContext('2d')
+    if (!ctx) return
+    const g = spot.land === 'season' ? seasonFor().ground : GROUND[spot.land]
+    const color: Record<string, string> = { T: g.leaf[0], '^': '#7486A2', '~': '#5BB5D6', '=': '#C98B45', ':': g.path, '<': g.path, '>': g.path, w: g.tall, '*': g.base, '.': g.base, o: g.leaf[1] }
+    TILES[spot.land].forEach((row, y) =>
+      [...row].forEach((c, x) => {
+        ctx.fillStyle = color[c] ?? g.base
+        ctx.fillRect(x * M, y * M, M, M)
+      })
+    )
+    ctx.fillStyle = 'rgba(11, 16, 32, 0.78)'
+    for (const a of AREAS) if (a.land === spot.land && !found.includes(`${a.land}-${a.id}`)) ctx.fillRect(a.x * M, a.y * M, a.w * M, a.h * M)
+  }, [spot.land, found])
+  return (
+    <div className="relative w-full border-2 border-(--ink) bg-[#1B2A41]" style={{ aspectRatio: `${w} / ${h}` }}>
+      <canvas ref={ref} width={w * M} height={h * M} aria-hidden="true" className="absolute inset-0 h-full w-full [image-rendering:pixelated]" />
+      {areas.map((a) => {
+        const known = found.includes(`${a.land}-${a.id}`)
+        return (
+          <button
+            key={a.id}
+            type="button"
+            onClick={() => onArea(a.id)}
+            aria-label={known ? `Walk to ${a.name}` : 'Walk to a place not found yet'}
+            className="absolute grid place-items-center p-0.5 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+            style={{ left: `${(a.x / w) * 100}%`, top: `${(a.y / h) * 100}%`, width: `${(a.w / w) * 100}%`, height: `${(a.h / h) * 100}%` }}
+          >
+            <span className={cn('max-w-full truncate px-1 text-[10px] font-bold leading-4 sm:text-xs', known ? 'bg-[#0B1020]/70 text-white' : 'text-white/60')}>{known ? a.name : '???'}</span>
+          </button>
+        )
+      })}
+      <span
+        aria-hidden="true"
+        className="game-bob absolute size-2.5 -translate-x-1/2 -translate-y-1/2 border-2 border-[#0B1020] bg-[#F0A630]"
+        style={{ left: `${((spot.x + 0.5) / w) * 100}%`, top: `${((spot.y + 0.5) / h) * 100}%` }}
+      />
+    </div>
+  )
 }
 
 /* ---------- Buildings ---------- */

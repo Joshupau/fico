@@ -38,16 +38,24 @@ export interface SubPet {
   about: string
 }
 
-/** In map order: monsters first, then the four land bosses. */
+/** Monsters first, commonest first, then the four land bosses. */
 export const SUB_PETS: SubPet[] = [
   { id: 'impy', name: 'Impy', from: 'imp', rarity: 'common', chance: 0.06, about: 'Waits a whole day before it wants anything.' },
   { id: 'nibs', name: 'Nibs', from: 'flea', rarity: 'common', chance: 0.06, about: 'Only nibbles snacks now. Never fees.' },
   { id: 'pinch', name: 'Pinch', from: 'crab', rarity: 'common', chance: 0.06, about: 'Carries one thing at a time, and pays for it.' },
   { id: 'shelly', name: 'Shelly', from: 'snail', rarity: 'uncommon', chance: 0.04, about: 'Reads every renewal notice, slowly.' },
   { id: 'dusk', name: 'Dusk', from: 'moth', rarity: 'uncommon', chance: 0.04, about: 'Sleeps at night. Shops in the morning.' },
+  { id: 'foam', name: 'Foam', from: 'latte', rarity: 'uncommon', chance: 0.04, about: 'Brews at home and hums while it waits.' },
+  { id: 'coo', name: 'Coo', from: 'pigeon', rarity: 'uncommon', chance: 0.04, about: 'Carries letters, never promo codes.' },
   { id: 'croak', name: 'Croak', from: 'toad', rarity: 'rare', chance: 0.025, about: 'Croaks once when a trend isn\u2019t worth it.' },
   { id: 'wisp', name: 'Wisp', from: 'fog', rarity: 'rare', chance: 0.025, about: 'Remembers every receipt you forgot.' },
+  { id: 'hoot', name: 'Hoot', from: 'owl', rarity: 'rare', chance: 0.025, about: 'Always picks the small size, and is happy.' },
+  { id: 'click', name: 'Click', from: 'beetle', rarity: 'rare', chance: 0.025, about: 'Closes every tab it finds.' },
+  { id: 'zip', name: 'Zip', from: 'eel', rarity: 'rare', chance: 0.025, about: 'Fast, but sleeps on every swipe.' },
   { id: 'ember', name: 'Ember', from: 'dragon', rarity: 'epic', chance: 0.015, about: 'A tiny flame that guards a treat budget.' },
+  { id: 'reed', name: 'Reed', from: 'crane', rarity: 'epic', chance: 0.015, about: 'Stands on one leg and keeps its points.' },
+  { id: 'kid', name: 'Kid', from: 'goat', rarity: 'epic', chance: 0.015, about: 'Climbs its own small hill, proudly.' },
+  { id: 'scale', name: 'Scale', from: 'wyvern', rarity: 'legendary', chance: 0.008, about: 'Guards the savings envelope every payday.' },
   { id: 'pebble', name: 'Pebble', from: 'golem', rarity: 'epic', chance: 0.03, about: 'Heavy enough to hold down a price tag.' },
   { id: 'boxy', name: 'Boxy', from: 'ogre', rarity: 'epic', chance: 0.03, about: 'An empty box that stays empty.' },
   { id: 'sip', name: 'Sip', from: 'leech', rarity: 'epic', chance: 0.03, about: 'Only sips water. Payday is safe.' },

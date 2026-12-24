@@ -498,6 +498,129 @@ const DRAW: Record<string, (g: Grid) => void> = {
     line(g, 12, 14, 10, 16, 'k')
     for (const x of [10, 15, 21, 26] as const) put(g, x, 27, 'G')
   },
+  // Far side of the lands (utils/battle.ts). A plump lark with a coffee cup that never empties.
+  latte(g) {
+    line(g, 25, 14, 30, 10, 'D', 3)
+    ball(g, 17, 17, 9, 7, BROWN)
+    ball(g, 11, 10, 6, 5.5, BROWN)
+    line(g, 18, 15, 26, 18, 'D', 2)
+    line(g, 4, 10, 1, 11, 'T', 2)
+    eye(g, 8, 8)
+    box(g, 14, 24, 15, 27, 'S')
+    box(g, 20, 24, 21, 27, 'S')
+    box(g, 2, 17, 8, 24, 'w')
+    box(g, 2, 17, 8, 18, 'E')
+    line(g, 9, 19, 10, 22, 'w')
+    line(g, 4, 15, 4, 13, 'R')
+    line(g, 6, 15, 7, 12, 'R')
+  },
+  // A gray pigeon, puffed up, with a sale tag in its beak.
+  pigeon(g) {
+    line(g, 24, 16, 30, 20, 'P', 3)
+    ball(g, 18, 17, 9, 7.5, FOG)
+    ball(g, 11, 10, 5.5, 5, FOG)
+    line(g, 9, 14, 14, 15, 'N', 2)
+    line(g, 10, 15, 15, 16, 'W', 1)
+    line(g, 19, 13, 25, 17, 'P', 2)
+    eye(g, 8, 8)
+    put(g, 9, 9, 'H')
+    line(g, 5, 11, 3, 12, 'T', 2)
+    box(g, 0, 13, 4, 17, 'H')
+    put(g, 1, 14, 'w')
+    box(g, 15, 24, 15, 27, 'H')
+    box(g, 20, 24, 20, 27, 'H')
+  },
+  // A round owl with tufts, pointing at the bigger size.
+  owl(g) {
+    line(g, 9, 3, 7, 0, 'D', 2)
+    line(g, 21, 3, 23, 0, 'D', 2)
+    ball(g, 15, 15, 10, 11.5, BROWN)
+    ball(g, 15, 19, 6, 6, GOLD)
+    for (const [x, y] of [[13, 17], [17, 19], [14, 21]] as const) put(g, x, y, 'S')
+    ball(g, 10, 9, 4, 4, GOLD)
+    ball(g, 20, 9, 4, 4, GOLD)
+    eye(g, 8, 7, 4)
+    eye(g, 18, 7, 4)
+    line(g, 14, 12, 15, 14, 'T', 2)
+    line(g, 5, 17, 1, 13, 'E', 2)
+    box(g, 26, 14, 31, 24, 'w')
+    box(g, 26, 14, 31, 16, 'H')
+    box(g, 12, 26, 13, 27, 'S')
+    box(g, 17, 26, 18, 27, 'S')
+  },
+  // A beetle whose shell is a stack of little receipts.
+  beetle(g) {
+    for (const [x, d] of [[12, -2], [17, 0], [22, 2]] as const) line(g, x, 20, x + d, 27, 'J', 2)
+    ball(g, 18, 15, 11, 8, GREEN)
+    for (let y = 9; y < 20; y += 3) line(g, 12, y, 27, y + 1, 'L')
+    line(g, 18, 7, 18, 22, 'J')
+    ball(g, 7, 15, 5, 4.5, GREEN)
+    line(g, 4, 11, 1, 6, 'J')
+    line(g, 7, 11, 6, 5, 'J')
+    eye(g, 4, 13)
+    box(g, 26, 2, 30, 9, 'w')
+    for (const y of [4, 6, 8]) line(g, 27, y, 29, y, 'Q')
+  },
+  // A long quick eel in a zig-zag, a card glinting in its mouth.
+  eel(g) {
+    for (let t = 0; t <= 26; t++) {
+      const x = 4 + t
+      const y = 15 + Math.round(Math.sin(t / 3.2) * 6)
+      ball(g, x, y, 2.6, 2.6, TEAL)
+    }
+    for (let t = 2; t <= 26; t += 4) put(g, 4 + t, 15 + Math.round(Math.sin(t / 3.2) * 6) - 2, 'X')
+    ball(g, 5, 13, 4.5, 4, TEAL)
+    eye(g, 3, 11)
+    box(g, 0, 15, 4, 18, 'T')
+    line(g, 0, 16, 4, 16, 'S')
+    line(g, 29, 9, 31, 6, 'W', 2)
+  },
+  // A tall crane on one leg, counting its points.
+  crane(g) {
+    line(g, 18, 18, 18, 27, 'k')
+    line(g, 18, 22, 22, 24, 'k')
+    ball(g, 19, 14, 8, 5.5, FOG)
+    line(g, 22, 11, 30, 16, 'P', 3)
+    line(g, 12, 13, 9, 3, 'R', 2)
+    ball(g, 9, 4, 3.5, 3, FOG)
+    put(g, 9, 1, 'H')
+    put(g, 10, 1, 'H')
+    eye(g, 6, 3, 2)
+    line(g, 5, 5, 0, 6, 'T', 2)
+    ball(g, 4, 21, 3, 3, GOLD)
+    put(g, 4, 20, 'U')
+  },
+  // A goat on a rock, peeking at what the neighbors have.
+  goat(g) {
+    box(g, 8, 23, 30, 27, 'P')
+    box(g, 8, 23, 30, 23, 'Q')
+    ball(g, 20, 15, 9, 6, FOG)
+    for (const x of [14, 18, 23, 26]) box(g, x, 19, x + 1, 22, 'P')
+    ball(g, 10, 10, 5, 5, FOG)
+    line(g, 9, 5, 14, 1, 'E', 2)
+    line(g, 12, 6, 17, 3, 'D', 2)
+    line(g, 7, 14, 6, 18, 'R', 2)
+    eye(g, 6, 8)
+    line(g, 29, 12, 31, 10, 'R', 2)
+  },
+  // A violet wyvern with wide wings, clutching a pay envelope.
+  wyvern(g) {
+    line(g, 16, 10, 30, 0, 'M', 2)
+    line(g, 30, 0, 29, 12, 'M', 2)
+    for (let i = 0; i < 4; i++) line(g, 17 + i * 3, 10, 28, 1 + i * 3, 'O')
+    line(g, 22, 19, 31, 24, 'N', 3)
+    ball(g, 17, 17, 8, 6.5, VIOLET)
+    line(g, 12, 13, 8, 8, 'N', 3)
+    ball(g, 7, 7, 5, 4, VIOLET)
+    line(g, 6, 3, 4, 0, 'T', 2)
+    eye(g, 4, 5)
+    line(g, 1, 9, 5, 9, 'k')
+    box(g, 6, 20, 13, 25, 'U')
+    line(g, 6, 20, 9, 23, 'S')
+    line(g, 13, 20, 10, 23, 'S')
+    box(g, 15, 24, 16, 27, 'M')
+    box(g, 20, 24, 21, 27, 'M')
+  },
   // A round teal head over curling arms, one arm wrapped around a gold coin.
   minkraken(g) {
     for (let i = 0; i < 6; i++) {

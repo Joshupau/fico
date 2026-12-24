@@ -24,6 +24,13 @@ const ART: Record<string, string[]> = {
   gear: ['.....xx.....', '..x.xoox.x..', '.xoxooooxox.', '..xoxxxxox..', '.xox....xox.', 'xoox.xx.xoox', 'xoox.xx.xoox', '.xox....xox.', '..xoxxxxox..', '.xoxooooxox.', '..x.xoox.x..', '.....xx.....'],
   'hydra-tooth': ['............', '.xxxxxxxxxx.', '.xooooooooox', '..xooooooox.', '..xoooooox..', '...xooooox..', '...xoooox...', '....xooox...', '....xoox....', '.....xox....', '.....xx.....', '............'],
   ink: ['.....xx.....', '....xoox....', '....xoox....', '...xoooox...', '..xoooooox..', '.xoooooooox.', '.xooxxxooox.', 'xooox..xooox', 'xoox....xoox', '.xoox..xoox.', '..xxooooxx..', '....xxxx....'],
+  cup: ['............', '.xxxxxxxxxx.', '.xoooooooox.', '..xxxxxxxx..', '..xoooooox..', '..xoxxxxox..', '..xoxooxox..', '..xoxxxxox..', '...xoooox...', '...xoooox...', '...xxxxxx...', '............'],
+  flyer: ['............', '.xxxxxxxxx..', '.xoooooooxx.', '.xoxxxxxoxox', '.xoooooooxxx', '.xoxxoxxooox', '.xoooooooox.', '.xoxxxxxoox.', '.xoooooooox.', '.xoxxoxxoox.', '.xxxxxxxxxx.', '............'],
+  stub: ['............', '..xxxxxx....', '..xoooox....', '..xoxxox....', '..xoooox....', '..xoxxox....', '..xoooox....', '..xoxoxo....', '...x.x.x....', '............', '............', '............'],
+  card: ['............', '............', 'xxxxxxx.....', 'xoooooox.x..', 'xxxxxxxxxox.', 'xoooooox.xox', 'xoxxoooxxoox', 'xoooooooxoox', 'xxxxxxxx.xox', '.........xx.', '............', '............'],
+  points: ['....xxxx....', '..xxooooxx..', '.xooxxxxoox.', '.xoxoooxxox.', 'xoxoxxoxxoox', 'xoxoxxoxooox', 'xoxooooxooox', 'xoxoxxxxooox', '.xoxoooooox.', '.xooxxxxoox.', '..xxooooxx..', '....xxxx....'],
+  goatbell: ['.....xx.....', '....xoox....', '....xxxx....', '...xoooox...', '..xoooooox..', '..xoooooox..', '..xoooooox..', '.xoooooooox.', 'xxxxxxxxxxxx', 'xooooooooxx.', '.xxxxoxxxx..', '.....xx.....'],
+  envelope: ['............', '............', 'xxxxxxxxxxxx', 'xxoooooooxxx', 'xoxoooooxoox', 'xooxoooxooox', 'xoooxxxoooox', 'xoooooooooox', 'xoooooooooox', 'xxxxxxxxxxxx', '............', '............'],
   crest: ['.xxxxxxxxxx.', 'xooooooooox.', 'xoxxxxxxxxox', 'xox.x..x.xox', 'xox.xxxx.xox', 'xox..xx..xox', '.xox....xox.', '.xoox..xoox.', '..xoxxxxox..', '...xooooox..', '....xoox....', '.....xx.....'],
 }
 
@@ -37,7 +44,7 @@ export const RARITY: Record<Rarity, { name: string; fill: string; shine: string 
 }
 
 export function LootArt({ loot, hidden, className }: { loot: Loot; /** Not found yet: a dark shape. */ hidden?: boolean; className?: string }) {
-  const grid = ART[loot.id.startsWith('crest-') ? 'crest' : loot.id]
+  const grid = ART[loot.id.startsWith('crest-') ? 'crest' : loot.id === 'feather' ? 'wing' : loot.id]
   const rects = useMemo(() => {
     if (!grid) return []
     const out: { x: number; y: number; c: 'x' | 'o' }[] = []
