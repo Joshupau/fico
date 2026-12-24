@@ -15,6 +15,7 @@ import { PixelIcon } from '@/components/pet/pixel-icons'
 import { PixelPet } from '@/components/pet/pixel-pet'
 import { ScenerySprite, type SceneryKind } from '@/components/pet/page-sprites'
 import { FlagSprite } from '@/components/pet/pixel-sprites'
+import { SubTabs, TabPanel, useSubTab } from '@/components/pet/game-ui'
 import { LevelBar, NameDialog, NameTag, StreakChip } from '@/components/pet/pet-parts'
 import { Skeleton } from '@/components/ui/skeleton'
 import { celebrate } from '@/store/celebration-store'
@@ -104,14 +105,30 @@ function Stage({ state, onName, height = 'h-56', children }: { state: PetState; 
 
 // --- the pet and its trophies ----------------------------------------------------------------------
 
+const PET_TABS = ['pet', 'trophies'] as const
+const TRAIL_TABS = ['trail', 'streak', 'badges'] as const
+
 export default function PetPage() {
   const game = usePetGame({ drive: true })
   const [naming, setNaming] = useState(false)
+  const [tab, setTab] = useSubTab(PET_TABS)
   return (
     <Shell eyebrow="Levels, clothes and trophies" title="Pet">
       <Gate game={game}>
         {(state) => (
           <>
+            <SubTabs
+              label="Pet"
+              tabs={[
+                { value: 'pet', label: 'Pet' },
+                { value: 'trophies', label: 'Trophies', badge: `${state.trophyCount}/${TROPHIES.length}` },
+              ]}
+              value={tab}
+              onChange={setTab}
+              className="mb-3"
+            />
+            {tab === 'pet' && (
+            <TabPanel value="pet">
             <section className={cn(card, 'p-4 sm:p-5')} aria-label="Your pet">
               <Stage state={state} onName={() => setNaming(true)} height="h-64" />
               <div className="mt-1 flex items-center justify-center gap-2 text-sm text-muted-foreground">
@@ -144,8 +161,12 @@ export default function PetPage() {
                 </Link>
               </div>
             </section>
+            </TabPanel>
+            )}
 
-            <section className="mt-7" aria-labelledby="trophies-title">
+            {tab === 'trophies' && (
+            <TabPanel value="trophies">
+            <section aria-labelledby="trophies-title">
               <div className="flex items-baseline justify-between gap-3 px-1">
                 <h2 id="trophies-title" className="font-heading text-lg font-semibold text-foreground">
                   Trophies
@@ -159,6 +180,8 @@ export default function PetPage() {
                 <BadgeCase state={state} facts={game.facts} earnedOn={game.pet?.earned ?? {}} />
               </div>
             </section>
+            </TabPanel>
+            )}
             <NameDialog open={naming} onOpenChange={setNaming} current={state.name} />
           </>
         )}
@@ -363,6 +386,7 @@ function replayGrowth(state: PetState) {
 
 export function PetMilestonesPage() {
   const game = usePetGame({ drive: true })
+  const [tab, setTab] = useSubTab(TRAIL_TABS)
   return (
     <Shell eyebrow="Your pet" title="Trail">
       <Gate game={game}>
@@ -373,6 +397,19 @@ export function PetMilestonesPage() {
           const streakGoals = ACHIEVEMENTS.filter((a) => a.streak && a.streak <= 14)
           return (
             <>
+              <SubTabs
+                label="Trail"
+                tabs={[
+                  { value: 'trail', label: 'Trail' },
+                  { value: 'streak', label: 'Streak', badge: state.streak },
+                  { value: 'badges', label: 'Achievements', badge: `${state.achievementCount}/${ACHIEVEMENTS.length}` },
+                ]}
+                value={tab}
+                onChange={setTab}
+                className="mb-3"
+              />
+              {tab === 'trail' && (
+              <TabPanel value="trail">
               <section className={cn(card, 'p-4 sm:p-5')}>
                 <LevelBar state={state} />
                 {state.look !== 'egg' && (
@@ -471,8 +508,12 @@ export function PetMilestonesPage() {
                   )
                 })}
               </ol>
+              </TabPanel>
+              )}
 
-              <section className={cn(card, 'mt-6 p-4 sm:p-5')} aria-label="Logging streak">
+              {tab === 'streak' && (
+              <TabPanel value="streak">
+              <section className={cn(card, 'p-4 sm:p-5')} aria-label="Logging streak">
                 <div className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-1.5">
                   <div className="row-span-2 min-w-16 text-center font-heading text-[34px] font-bold leading-none text-warning">
                     {state.streak}
@@ -513,8 +554,12 @@ export function PetMilestonesPage() {
                 </div>
                 <p className="mt-3 text-xs text-muted-foreground">A day with nothing spent keeps your streak when you say so in Today’s quests. Missing a day only resets the streak.</p>
               </section>
+              </TabPanel>
+              )}
 
-              <div className="mt-6 flex items-baseline justify-between gap-3 px-1">
+              {tab === 'badges' && (
+              <TabPanel value="badges">
+              <div className="flex items-baseline justify-between gap-3 px-1">
                 <h2 className="font-heading text-lg font-semibold text-foreground">Achievements</h2>
                 <span className="text-sm text-muted-foreground">
                   {state.achievementCount} of {ACHIEVEMENTS.length}
@@ -557,6 +602,8 @@ export function PetMilestonesPage() {
                   )
                 })}
               </ul>
+              </TabPanel>
+              )}
             </>
           )
         }}

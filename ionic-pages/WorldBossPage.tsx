@@ -9,6 +9,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
 import { BattleView } from '@/components/pet/battle-view'
+import { SubTabs, TabPanel, useSubTab } from '@/components/pet/game-ui'
 import { HpBar } from '@/components/pet/hp-bar'
 import { LootArt } from '@/components/pet/loot-art'
 import { MonsterSprite } from '@/components/pet/monster-sprites'
@@ -37,12 +38,15 @@ export default function WorldBossPage() {
   )
 }
 
+const LAIR_TABS = ['boss', 'helpers', 'rules'] as const
+
 function Lair({ state }: { state: PetState }) {
   const queryClient = useQueryClient()
   const here = useLocation().pathname === '/pet/world-boss'
   const world = useWorldBoss()
   const [fighting, setFighting] = useState(false)
   const [fresh, setFresh] = useState<WorldReward[]>([])
+  const [tab, setTab] = useSubTab(LAIR_TABS)
 
   // Sunday rewards the server says are ready go into the pet's `earned` map once.
   useEffect(() => {
@@ -60,13 +64,35 @@ function Lair({ state }: { state: PetState }) {
   const w = world.data
   if (fighting) return <Attack week={w} state={state} onDone={() => setFighting(false)} />
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-7">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
       {fresh.length > 0 && <RewardNote rewards={fresh} />}
-      <BossCard week={w} state={state} onFight={() => setFighting(true)} />
-      <Helpers week={w} />
-      <p className="px-1 text-xs text-muted-foreground">
+      <SubTabs
+        label="World boss"
+        tabs={[
+          { value: 'boss', label: 'Boss' },
+          { value: 'helpers', label: 'Helpers', badge: w.helpers },
+          { value: 'rules', label: 'Rules' },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
+      {tab === 'boss' && (
+        <TabPanel value="boss">
+          <BossCard week={w} state={state} onFight={() => setFighting(true)} />
+        </TabPanel>
+      )}
+      {tab === 'helpers' && (
+        <TabPanel value="helpers">
+          <Helpers week={w} />
+        </TabPanel>
+      )}
+      {tab === 'rules' && (
+      <TabPanel value="rules" className={box}>
+      <p className="text-sm text-muted-foreground">
         A new boss wakes every Monday. Each day you log something is one attack of {RAID_TURNS} turns, and your level decides how hard you hit, never how much money you have. Every player who joins gives the boss more HP, so it only falls if everyone keeps logging. On Sunday, everyone who helped gets {worldRewardXp(false)} XP; if the boss fell, {worldRewardXp(true)} XP, its keepsake and the Starlight pet color.
       </p>
+      </TabPanel>
+      )}
       <Link to="/pet/world" className="game-outline flex h-12 items-center justify-center bg-card text-sm font-semibold text-foreground">
         Back to the Map
       </Link>

@@ -4,6 +4,7 @@ import { BOSSES, RAID_TURNS, bossById, bossRewards, bossState, raidCap, raidCoun
 import { DROP_CHANCE, LOOT, RAID_COLORS, roll, rollDrop } from '../utils/loot'
 import { NO_FACTS, PET_COLORS, XP_PER_BOSS, colorLock, evaluate, ownsColor, type PetRow } from '../utils/pet'
 import { THINGS, talk, wildFoe, WILD_CHANCE, type WorldFacts } from '../utils/world'
+import { TOWER_REWARDS } from '../utils/tower'
 
 let failures = 0
 const check = (label: string, ok: boolean, extra?: unknown) => {
@@ -23,7 +24,15 @@ const row: PetRow = { id: 'p', name: '', wearing: ['color:clay'], earned: {}, le
 check('a boss color is locked until the boss is beaten', evaluate(row, NO_FACTS, '2026-12-23').color === 'blue' && !ownsColor('clay', {}) && colorLock('clay') === 'Beat a boss' && colorLock('blue') === null)
 const after = evaluate({ ...row, earned: { 'boss:golem': '2026-12-23' } }, NO_FACTS, '2026-12-23')
 check('beating it gives the color and boss XP', after.color === 'clay' && after.xp === XP_PER_BOSS && after.bosses.join() === 'golem' && after.colors.includes('clay'))
-check('every found color has a source', PET_COLORS.every((c) => !('from' in c) || c.from.startsWith('boss:') ? !('from' in c) || !!bossById(c.from.slice(5)) : [...RAID_COLORS, 'starlight'].some((r) => `loot:${r}` === c.from)))
+check(
+  'every found color has a source',
+  PET_COLORS.every((c) => {
+    if (!('from' in c)) return true
+    if (c.from.startsWith('boss:')) return !!bossById(c.from.slice(5))
+    if (c.from.startsWith('tower:')) return TOWER_REWARDS.some((r) => r.kind === 'color' && r.id === c.id && `tower:${r.floor}` === c.from)
+    return [...RAID_COLORS, 'starlight'].some((r) => `loot:${r}` === c.from)
+  }),
+)
 
 // Rage: below half HP the boss hits harder.
 const golem = BOSSES[0]

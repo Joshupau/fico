@@ -76,3 +76,58 @@ export const triesLeft = (usedToday: number, loggedToday: boolean) => (loggedTod
 export function climbAllowed(run: { start: number; reached: number }, floor: number, level: number): boolean {
   return Number.isInteger(floor) && floor === run.reached + 1 && floor <= towerCap(level) && floor - run.start < MAX_RUN
 }
+
+// --- rewards for climbing ---------------------------------------------------------------------------
+//
+// One reward on each of these floors, given once when the server's best floor reaches it. The best floor
+// is counted on the server (migration 0097), so only real climbs pay, and the floors themselves only open
+// with level, so a stronger pet earns them and a richer one never does. The basic sub pet and the basic
+// mount are sure rewards here (the Shiny one when the plain one is already found); the rarer ones stay
+// rare finds from monsters and bosses. Kept in the pet row as `tower:<floor>` in `earned`, no new table.
+
+export type TowerRewardKind = 'sub' | 'mount' | 'color' | 'clothes'
+export interface TowerReward {
+  floor: number
+  kind: TowerRewardKind
+  /** The sub pet, mount, pet color or clothing id. */
+  id: string
+  name: string
+}
+
+export const TOWER_REWARDS: TowerReward[] = [
+  { floor: 5, kind: 'sub', id: 'impy', name: 'Impy' },
+  { floor: 10, kind: 'mount', id: 'pony', name: 'Hay Pony' },
+  { floor: 15, kind: 'color', id: 'granite', name: 'Granite pet color' },
+  { floor: 25, kind: 'clothes', id: 'helm', name: 'Knight helm' },
+  { floor: 35, kind: 'color', id: 'beacon', name: 'Beacon pet color' },
+  { floor: 45, kind: 'clothes', id: 'banner', name: 'Tower banner' },
+]
+export const TOWER_KIND_NAME: Record<TowerRewardKind, string> = { sub: 'Sub pet', mount: 'Mount', color: 'Pet color', clothes: 'Clothes' }
+export const towerRewardKey = (floor: number) => `tower:${floor}`
+export const nextTowerReward = (best: number) => TOWER_REWARDS.find((r) => r.floor > best) ?? null
+
+/**
+ * What to add to `earned` for every reward floor at or below `best` not given yet, and what it was. A sub pet
+ * or mount already owned comes Shiny; when both are owned the floor is only marked as given.
+ */
+export function towerRewardPatch(best: number, earned: Record<string, string>, today: string): { patch: Record<string, string>; got: (TowerReward & { shiny: boolean })[] } {
+  const patch: Record<string, string> = {}
+  const got: (TowerReward & { shiny: boolean })[] = []
+  for (const r of TOWER_REWARDS) {
+    const key = towerRewardKey(r.floor)
+    if (r.floor > best || key in earned) continue
+    patch[key] = today
+    if (r.kind === 'sub' || r.kind === 'mount') {
+      const k = (shiny: boolean) => `${r.kind}:${r.id}${shiny ? ':shiny' : ''}`
+      const shiny = k(false) in earned
+      if (shiny && k(true) in earned) continue
+      patch[k(shiny)] = today
+      got.push({ ...r, shiny })
+    } else got.push({ ...r, shiny: false })
+  }
+  return { patch, got }
+}
+
+/** One line for a reward just given. */
+export const towerRewardLine = (r: TowerReward & { shiny: boolean }) =>
+  r.kind === 'sub' ? `${r.shiny ? 'Shiny ' : ''}${r.name} wants to follow you! Pick it in the Den.` : r.kind === 'mount' ? `A ${r.shiny ? 'Shiny ' : ''}${r.name} is yours to ride! Find it at the Stable.` : r.kind === 'color' ? `The ${r.name} is yours. Try it on in Dress up.` : `The ${r.name} is yours. Put it on in Dress up.`

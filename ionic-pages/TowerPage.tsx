@@ -15,17 +15,23 @@ import { BattleView } from '@/components/pet/battle-view'
 import { Deck } from '@/components/pet/deck'
 import { MonsterSprite } from '@/components/pet/monster-sprites'
 import { PixelPet } from '@/components/pet/pixel-pet'
+import { MountSprite } from '@/components/pet/mount-art'
 import { RoomScene } from '@/components/pet/room-scene'
+import { RarityTag, SubPetSprite } from '@/components/pet/sub-pet-art'
+import { SubTabs, TabPanel, useSubTab, type SubTab } from '@/components/pet/game-ui'
 import { usePetGame } from '@/hooks/use-pet-game'
 import { cardFor, useSocialSync } from '@/hooks/use-social-sync'
 import { requestTune } from '@/lib/sound'
 import { cn } from '@/lib/utils'
 import { Gate, Shell } from '@/ionic-pages/PetPage'
 import { climbFloor, endTry, markTryStart, saveTowerWin, startTry, towerError, useRefreshTower, useTowerBoard, useTowerState, type TowerRow, type TowerScope, type TowerState } from '@/queries/user/friends/tower'
+import { PET_KEY, savePet } from '@/queries/user/pet/pet'
 import { useBattleHand } from '@/store/battle-store'
 import { validHand } from '@/utils/battle'
-import type { PetState } from '@/utils/pet'
-import { GUARD_EVERY, MAX_RUN, TOWER_TRIES, floorFoe, restHp } from '@/utils/tower'
+import { mountById } from '@/utils/mounts'
+import type { PetRow, PetState } from '@/utils/pet'
+import { subPetById } from '@/utils/sub-pets'
+import { GUARD_EVERY, MAX_RUN, TOWER_KIND_NAME, TOWER_REWARDS, TOWER_TRIES, floorFoe, nextTowerReward, restHp, towerRewardKey, towerRewardLine, towerRewardPatch, type TowerReward } from '@/utils/tower'
 
 const today = () => format(new Date(), 'yyyy-MM-dd')
 const box = 'game-window p-4'
@@ -38,6 +44,9 @@ export default function TowerPage() {
     </Shell>
   )
 }
+
+type TowerTab = 'climb' | 'rewards' | 'ranks'
+const TOWER_TABS = ['climb', 'rewards', 'ranks'] as const
 
 interface Try {
   id: string
@@ -56,6 +65,7 @@ function Tower({ state, loggedToday }: { state: PetState; loggedToday: boolean }
   const [run, setRun] = useState<Try | null>(null)
   const [starting, setStarting] = useState(false)
   const [note, setNote] = useState<string | null>(null)
+  const [tab, setTab] = useSubTab<TowerTab>(TOWER_TABS)
   // Floors are counted one after another, so each climb waits for the one before.
   const chain = useRef<Promise<unknown>>(Promise.resolve())
   useEffect(() => (run && here ? requestTune('battle') : undefined), [run, here])
@@ -63,6 +73,22 @@ function Tower({ state, loggedToday }: { state: PetState; loggedToday: boolean }
   const t = tower.data
   const nextFloor = t?.start ?? 1
   const foe = floorFoe(nextFloor)
+
+  // Reward floors the server says were reached and the pet doesn't have yet.
+  const claim = (best: number) => {
+    const pet = queryClient.getQueryData<PetRow | null>(PET_KEY)
+    if (!pet) return
+    const { patch, got } = towerRewardPatch(best, pet.earned, today())
+    if (!Object.keys(patch).length) return
+    savePet(queryClient, { earned: { ...pet.earned, ...patch } })
+      .then(() => got.forEach((r) => toast.success(towerRewardLine(r), { duration: 6000 })))
+      .catch(() => toast.error('Couldn\u2019t save your tower reward. It will come back next time you open the tower.'))
+  }
+  const best = t?.best
+  useEffect(() => {
+    if (best) claim(best)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [best])
   const name = state.name || 'Fico'
 
   const begin = async () => {
@@ -114,6 +140,7 @@ function Tower({ state, loggedToday }: { state: PetState; loggedToday: boolean }
             const floor = run.floor
             chain.current = chain.current
               .then(() => climbFloor(run.id, floor, state.level))
+              .then(claim)
               .catch((e) => {
                 toast.error(towerError(e))
                 setRun(null)
@@ -127,16 +154,23 @@ function Tower({ state, loggedToday }: { state: PetState; loggedToday: boolean }
   }
 
   const tries = t?.triesLeft ?? 0
+  const next = nextTowerReward(t?.best ?? 0)
+  const tabs: SubTab<TowerTab>[] = [
+    { value: 'climb', label: 'Climb', badge: t ? `${tries}/${TOWER_TRIES}` : undefined },
+    { value: 'rewards', label: 'Rewards', badge: next ? `F${next.floor}` : '\u2713' },
+    { value: 'ranks', label: 'Ranks' },
+  ]
   return (
-    <div className="grid gap-7">
-      <section aria-label={`Next floor: ${nextFloor}`}>
-        <RoomScene
-          room="tower"
-          state={state}
-          lines={pipLines(t, state.name || 'Fico', nextFloor)}
-          extra={<MonsterSprite id={foe.id} label={foe.name} className="absolute bottom-[34%] right-[3%] h-20 w-auto sm:h-24" />}
-        />
-        <div className={cn(box, 'mt-3')}>
+    <div>
+      <RoomScene
+        room="tower"
+        state={state}
+        lines={pipLines(t, state.name || 'Fico', nextFloor)}
+        extra={<MonsterSprite id={foe.id} label={foe.name} className="absolute bottom-[34%] right-[3%] h-20 w-auto sm:h-24" />}
+      />
+      <SubTabs label="Tower" className="mt-4" tabs={tabs} value={tab} onChange={setTab} />
+      {tab === 'climb' && (
+        <TabPanel value="climb" className={box}>
           {tower.isLoading ? (
             <div className="h-40 animate-pulse" />
           ) : !t ? (
@@ -169,11 +203,69 @@ function Tower({ state, loggedToday }: { state: PetState; loggedToday: boolean }
               </p>
             </>
           )}
-        </div>
-      </section>
-      <Board state={state} />
+        </TabPanel>
+      )}
+      {tab === 'rewards' && (
+        <TabPanel value="rewards">
+          <Rewards state={state} best={t?.best ?? 0} />
+        </TabPanel>
+      )}
+      {tab === 'ranks' && (
+        <TabPanel value="ranks">
+          <Board state={state} />
+        </TabPanel>
+      )}
     </div>
   )
+}
+
+/** The reward floors, in order: what each gives, drawn in the pet's own style, and which are already yours. */
+function Rewards({ state, best }: { state: PetState; best: number }) {
+  const next = nextTowerReward(best)
+  return (
+    <section aria-labelledby="tower-rewards-h">
+      <div className="flex items-baseline justify-between gap-3 px-1">
+        <h2 id="tower-rewards-h" className="font-heading text-lg font-semibold text-foreground">
+          Floor rewards
+        </h2>
+        <span className="text-sm text-muted-foreground">{next ? `Next on floor ${next.floor}` : 'All yours!'}</span>
+      </div>
+      <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+        {TOWER_REWARDS.map((r) => {
+          const got = state.earned.has(towerRewardKey(r.floor))
+          const isNext = next?.floor === r.floor
+          return (
+            <li key={r.floor} className={cn('game-window relative flex flex-col items-center p-3 text-center', isNext && 'outline-2 outline-offset-2 outline-gold')} aria-label={`Floor ${r.floor}: ${r.name}, ${TOWER_KIND_NAME[r.kind]}. ${got ? 'Yours.' : isNext ? 'Next reward.' : 'Not reached yet.'}`}>
+              <span className={cn('absolute left-2 top-2 border-2 border-(--ink) px-1.5 font-heading text-sm leading-tight', got ? 'bg-success text-white' : isNext ? 'bg-gold text-white' : 'bg-card text-foreground')}>{got ? '\u2713' : `F${r.floor}`}</span>
+              <RewardArt r={r} state={state} />
+              <p className="mt-1 font-heading text-base leading-tight text-foreground">{r.name}</p>
+              <p className="mt-0.5 flex flex-wrap items-center justify-center gap-1 text-xs font-semibold text-muted-foreground">
+                {TOWER_KIND_NAME[r.kind]}
+                {r.kind === 'sub' && subPetById(r.id) && <RarityTag found={{ pet: subPetById(r.id)!, shiny: false }} />}
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">{got ? 'Yours' : `Reach floor ${r.floor}`}</p>
+            </li>
+          )
+        })}
+      </ul>
+      <p className="mt-3 px-1 text-sm text-muted-foreground">Each reward comes once, when you first reach its floor. Already have the sub pet or mount? You get the Shiny one. Rarer ones are still found on monsters and bosses.</p>
+    </section>
+  )
+}
+
+function RewardArt({ r, state }: { r: TowerReward; state: PetState }) {
+  const box = 'h-24 w-24'
+  if (r.kind === 'sub') {
+    const pet = subPetById(r.id)
+    return pet ? <SubPetSprite found={{ pet, shiny: false }} label={pet.name} className={cn(box, 'p-3')} /> : null
+  }
+  if (r.kind === 'mount') {
+    const mount = mountById(r.id)
+    return mount ? <MountSprite ride={{ mount, shiny: false }} label={mount.name} className={box} /> : null
+  }
+  // Shown on a grown pet, big enough to read, turned so a back piece shows.
+  const look = state.look === 'peacock' ? 'peacock' : 'young'
+  return <PixelPet piece={look} wear={r.kind === 'color' ? [`color:${r.id}`] : [r.id]} spin={false} facing={-0.6} label={r.name} className="h-28 w-28 -my-2" />
 }
 
 function Stat({ label, value }: { label: string; value: string | number }) {
@@ -263,6 +355,7 @@ function pipLines(t: TowerState | null | undefined, name: string, nextFloor: num
     first,
     `Every ${GUARD_EVERY}th floor a guardian stands on the stairs. Beat it and your next climb starts above it.`,
     'Your HP comes with you up the stairs. You get a little back on each landing.',
+    'Some floors hold a reward: a sub pet, a mount, colors and gear. Look under Rewards.',
     'Losing costs nothing here. Only your level makes the climb easier.',
   ]
 }
