@@ -5,6 +5,7 @@
 
 import { useEffect, useMemo, useRef } from 'react'
 import { Sprite, blank, put } from '@/components/pet/pixel-sprites'
+import { MonsterSprite } from '@/components/pet/monster-sprites'
 import { cn } from '@/lib/utils'
 import { seasonFor, type MapLand, type Season } from '@/utils/seasons'
 import { isChristmasTime } from '@/utils/holiday'
@@ -173,7 +174,18 @@ const M = 4
  * The whole land, small, for the Places list. Areas not walked into yet stay under a dark cloud, so there
  * is something left to find. Tapping an area walks the pet to its sign.
  */
-export function MiniMap({ spot, found, onArea }: { spot: Spot; found: string[]; onArea: (area: string) => void }) {
+/** A monster or boss marked on the mini map. `hidden` draws only its dark shape (not met, or asleep). */
+export interface Mark {
+  id: string
+  x: number
+  y: number
+  boss?: boolean
+  hidden?: boolean
+  done?: boolean
+  label: string
+}
+
+export function MiniMap({ spot, found, onArea, marks = [], onMark }: { spot: Spot; found: string[]; onArea: (area: string) => void; marks?: Mark[]; onMark?: (id: string) => void }) {
   const ref = useRef<HTMLCanvasElement>(null)
   const { w, h } = sizeOf(spot.land)
   const areas = AREAS.filter((a) => a.land === spot.land)
@@ -209,9 +221,21 @@ export function MiniMap({ spot, found, onArea }: { spot: Spot; found: string[]; 
           </button>
         )
       })}
+      {marks.map((m) => (
+        <button
+          key={m.id}
+          type="button"
+          onClick={() => onMark?.(m.id)}
+          aria-label={m.label}
+          className={cn('absolute grid -translate-x-1/2 -translate-y-1/2 place-items-center border-2 p-px focus-visible:outline-2 focus-visible:outline-primary', m.boss ? 'size-8 border-[#F0A630] bg-[#0B1020]/80' : 'size-6 border-[#0B1020] bg-white/80', m.done && 'opacity-70')}
+          style={{ left: `${((m.x + 0.5) / w) * 100}%`, top: `${((m.y + 0.5) / h) * 100}%` }}
+        >
+          <MonsterSprite id={m.id} hidden={m.hidden} className="h-full w-auto max-w-none" />
+        </button>
+      ))}
       <span
         aria-hidden="true"
-        className="game-bob absolute size-2.5 -translate-x-1/2 -translate-y-1/2 border-2 border-[#0B1020] bg-[#F0A630]"
+        className="game-bob pointer-events-none absolute z-10 size-2.5 -translate-x-1/2 -translate-y-1/2 border-2 border-[#0B1020] bg-[#F0A630]"
         style={{ left: `${((spot.x + 0.5) / w) * 100}%`, top: `${((spot.y + 0.5) / h) * 100}%` }}
       />
     </div>

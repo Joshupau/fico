@@ -28,7 +28,7 @@ import { cn } from '@/lib/utils'
 import { PHRASES, joinFight, type Look } from '@/queries/user/world/live-world'
 import { useBattleHand } from '@/store/battle-store'
 import { useWorldStore } from '@/store/world-store'
-import { monsterById, monsterState, validHand } from '@/utils/battle'
+import { MONSTERS, monsterById, monsterState, validHand } from '@/utils/battle'
 import { bossById, bossState } from '@/utils/bosses'
 import { dailyFoe, dailyState, dailyTalk, type DailyState } from '@/utils/daily-foe'
 import { LANDS } from '@/utils/page-scenes'
@@ -36,7 +36,7 @@ import { nestStage } from '@/utils/pet-scene'
 import type { PetState } from '@/utils/pet'
 import { seasonFor } from '@/utils/seasons'
 import { rideOf, rideStepMs } from '@/utils/mounts'
-import { AREAS, PLACES, areaAt, sizeOf, SEASON_START, THINGS, facing, isOpen, landInfo, pathTo, step, talk, tileAt, validSpot, wildFoe, type Dir, type PlaceId, type Spot, type Thing, type WorldFacts } from '@/utils/world'
+import { AREAS, PLACES, areaAt, sizeOf, spotBeside, whereIs, SEASON_START, THINGS, facing, isOpen, landInfo, pathTo, step, talk, tileAt, validSpot, wildFoe, type Dir, type PlaceId, type Spot, type Thing, type WorldFacts } from '@/utils/world'
 import { Follower } from '@/components/pet/sub-pet-art'
 
 /** Size of a tile on screen, and how long one step takes. */
@@ -72,7 +72,8 @@ export default function WorldPage() {
 
 function World({ state }: { state: PetState }) {
   const history = useHistory()
-  const here = useLocation().pathname === '/pet/world'
+  const location = useLocation()
+  const here = location.pathname === '/pet/world'
   const facts = useWorldFacts()
   // Another device of this account opened the Map: this one steps off until it takes it back.
   const { taken, claim } = useOneMapDevice(here)
@@ -184,6 +185,37 @@ function World({ state }: { state: PetState }) {
     for (let r = 0; r < 10; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (pathTo(at.current, a.x + (a.w >> 1) + dx, a.y + (a.h >> 1) + dy)) return walkTo(a.x + (a.w >> 1) + dx, a.y + (a.h >> 1) + dy)
   }
 
+  /** Take the pet straight to a monster or boss, from "Show on map" on the Battle page or the list below the mini map. */
+  const goTo = useCallback(
+    (id: string) => {
+      const t = whereIs(id)
+      const to = t && spotBeside(t)
+      if (!t || !to) return
+      held.current = null
+      route.current = []
+      setList(false)
+      if (!isOpen(t.land, level.current)) {
+        setNotice({ speaker: 'Not yet', line: `That one is in ${landInfo(t.land).name}, which opens at level ${landInfo(t.land).from}.` })
+        return
+      }
+      at.current = to
+      setSpot(to)
+      playSound('travel')
+      const name = monsterById(id)?.name ?? bossById(id)?.name ?? 'It'
+      const area = areaAt(to.land, to.x, to.y)
+      if (area) useWorldStore.getState().find(`${area.land}-${area.id}`)
+      keepNotice.current = 4
+      setNotice({ speaker: 'Found it', line: `${name} is right in front of you${area ? `, in ${area.name}` : ''}.` })
+    },
+    []
+  )
+  const goParam = here ? new URLSearchParams(location.search).get('go') : null
+  useEffect(() => {
+    if (!goParam || takenRef.current) return
+    goTo(goParam)
+    history.replace('/pet/world')
+  }, [goParam, goTo, history])
+
   useEffect(() => setSaved(spot), [spot, setSaved])
   useEffect(() => {
     if (!taken) return
@@ -277,6 +309,23 @@ function World({ state }: { state: PetState }) {
   }, [list])
 
   const land = landInfo(spot.land)
+  // This land's boss first, then its monsters in the order they are met.
+  const bossSet = new Set(state.bosses.map((x) => `boss:${x}`))
+  const foes = THINGS.filter((t) => t.land === spot.land && (t.kind === 'boss' || t.kind === 'monster'))
+    .sort((a, b) => +(b.kind === 'boss') - +(a.kind === 'boss'))
+    .map((t) => {
+      if (t.kind === 'boss') {
+        const b = bossById(t.id)!
+        const s = bossState(b, state.beaten, bossSet)
+        const line = s === 'asleep' ? `Asleep. Beat ${monsterById(b.after)!.name} to wake it.` : s === 'awake' ? 'Awake and ready to fight!' : 'Beaten. Fight it again for loot.'
+        return { id: t.id, x: t.x, y: t.y, boss: true, hidden: s === 'asleep', done: s === 'beaten', title: s === 'asleep' ? 'Sleeping boss' : b.name, line }
+      }
+      const m = monsterById(t.id)!
+      const s = monsterState(m.id, state.beaten)
+      const first = MONSTERS.find((x) => monsterState(x.id, state.beaten) === 'next')
+      const line = s === 'beaten' ? 'Beaten. Battle again any time.' : s === 'next' ? 'Your next battle!' : `Beat ${first?.name ?? 'the others'} first.`
+      return { id: t.id, x: t.x, y: t.y, boss: false, hidden: s === 'ahead', done: s === 'beaten', title: s === 'ahead' ? '???' : m.name, line }
+    })
   const area = areaAt(spot.land, spot.x, spot.y)
   const areaName = area && found.includes(`${area.land}-${area.id}`) ? area.name : null
   const name = state.name || 'Fico'
@@ -420,8 +469,30 @@ function World({ state }: { state: PetState }) {
                 {AREAS.filter((a) => a.land === spot.land && found.includes(`${a.land}-${a.id}`)).length} of {AREAS.filter((a) => a.land === spot.land).length} places found. Tap one to walk there.
               </p>
               <div className="mx-auto mt-2 max-w-xl">
-                <MiniMap spot={spot} found={found} onArea={walkToArea} />
+                <MiniMap spot={spot} found={found} onArea={walkToArea} marks={foes.map((f) => ({ id: f.id, x: f.x, y: f.y, boss: f.boss, hidden: f.hidden, done: f.done, label: `Go to ${f.title}` }))} onMark={goTo} />
               </div>
+            </>
+          )}
+          {foes.length > 0 && (
+            <>
+              <h2 className="mt-6 px-1 font-heading text-lg text-foreground">Boss and monsters here</h2>
+              <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+                {foes.map((f) => (
+                  <li key={f.id} className="flex min-h-14 items-center gap-3 border border-border bg-card px-3 py-2 rounded-2xl">
+                    <MonsterSprite id={f.id} hidden={f.hidden} className="h-9 w-12 shrink-0" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-semibold text-foreground">
+                        {f.title}
+                        {f.boss && <span className="ml-1.5 border border-(--ink) bg-gold/30 px-1 text-[10px] font-bold uppercase">Boss</span>}
+                      </span>
+                      <span className="block text-xs text-muted-foreground">{f.line}</span>
+                    </span>
+                    <button type="button" onClick={() => goTo(f.id)} className="h-10 shrink-0 border-2 border-(--ink) bg-primary px-3 text-sm font-semibold text-primary-foreground">
+                      Go
+                    </button>
+                  </li>
+                ))}
+              </ul>
             </>
           )}
           <h2 className={cn('px-1 font-heading text-lg text-foreground', spot.land !== 'season' && 'mt-6')}>Your pet</h2>

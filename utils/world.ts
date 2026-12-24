@@ -407,3 +407,18 @@ export function wildFoe(land: MapLand, beaten: string[], r: number): string | nu
   return here.length ? here[Math.floor((r / WILD_CHANCE) * here.length) % here.length] : null
 }
 export const bossThings = () => THINGS.filter((t) => t.kind === 'boss' && BOSSES.some((b) => b.id === t.id))
+
+// --- finding things -------------------------------------------------------------------------------------
+
+/** Where a monster or boss stands on the Map (season boss included), or null. */
+export const whereIs = (id: string): Thing | null => THINGS.find((t) => (t.kind === 'monster' || t.kind === 'boss') && t.id === id) ?? null
+
+/** A free tile right next to a thing, with the pet turned toward it: for "Show on map". Below first. */
+export function spotBeside(t: Thing): Spot | null {
+  const tries: [number, number, Dir][] = []
+  for (let x = t.x; x < t.x + t.w; x++) tries.push([x, t.y + t.h, 'up'])
+  for (let y = t.y; y < t.y + t.h; y++) tries.push([t.x - 1, y, 'right'], [t.x + t.w, y, 'left'])
+  for (let x = t.x; x < t.x + t.w; x++) tries.push([x, t.y - 1, 'down'])
+  const ok = tries.find(([x, y]) => canStand(t.land, x, y) && !'<>'.includes(tileAt(t.land, x, y)))
+  return ok ? { land: t.land, x: ok[0], y: ok[1], dir: ok[2] } : null
+}
