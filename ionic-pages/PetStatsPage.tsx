@@ -6,7 +6,7 @@
 // which reads the same numbers the fights use.
 
 import { format } from 'date-fns'
-import { Plate, StatBox, StatLine } from '@/components/pet/game-ui'
+import { Plate, StatBox, StatLine, SubTabs, TabPanel, useSubTab, type SubTab } from '@/components/pet/game-ui'
 import { LevelBar } from '@/components/pet/pet-parts'
 import { PixelPet } from '@/components/pet/pixel-pet'
 import { usePetGame } from '@/hooks/use-pet-game'
@@ -23,6 +23,9 @@ import { SUB_PETS, subPetsFound } from '@/utils/sub-pets'
 
 const today = () => format(new Date(), 'yyyy-MM-dd')
 const box = 'game-window p-4'
+
+type Tab = 'power' | 'hp' | 'block' | 'records'
+const TABS = ['power', 'hp', 'block', 'records'] as const
 
 export default function PetStatsPage() {
   const game = usePetGame()
@@ -41,43 +44,62 @@ function Stats({ state, earned, loggedToday }: { state: PetState; earned: Record
   const rides = mountsFound(earned)
   const kinds = (found: { shiny: boolean }[]) => found.filter((f) => !f.shiny).length
 
+  const [tab, setTab] = useSubTab<Tab>(TABS)
+  const tabs: SubTab<Tab>[] = [
+    { value: 'power', label: 'Power' },
+    { value: 'hp', label: 'HP', badge: s.hp },
+    { value: 'block', label: 'Block', badge: s.block },
+    { value: 'records', label: 'Records' },
+  ]
+
   return (
     <div className="space-y-3">
-      <section className={box} aria-label={`${name}, level ${state.level}`}>
-        <Plate title={`${name} · Level ${state.level}`} tight />
-        <div className="flex items-center gap-4">
-          <PixelPet piece={state.look} wear={state.drawn} ride spin={false} label={`${name}, a ${LOOK_NAME[state.look].toLowerCase()}`} className="h-28 w-28 shrink-0 sm:h-32 sm:w-32" />
-          <div className="min-w-0 flex-1">
-            <p className="text-sm text-muted-foreground">{LOOK_NAME[state.look]}</p>
-            <LevelBar state={state} className="mt-2" />
+      <section className={cn(box, 'flex items-center gap-4')} aria-label={`${name}, level ${state.level}`}>
+        <PixelPet piece={state.look} wear={state.drawn} ride spin={false} label={`${name}, a ${LOOK_NAME[state.look].toLowerCase()}`} className="h-24 w-24 shrink-0 sm:h-28 sm:w-28" />
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-heading text-lg leading-tight text-foreground">{name}</p>
+          <p className="text-sm text-muted-foreground">{LOOK_NAME[state.look]}</p>
+          <LevelBar state={state} className="mt-2" />
+        </div>
+      </section>
+
+      <SubTabs label="Stats" tabs={tabs} value={tab} onChange={setTab} />
+
+      {tab === 'power' && (
+        <TabPanel value="power" className={box}>
+          <Plate title={`Level ${state.level} power`} tight />
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <StatBox label="HP">{s.hp}</StatBox>
+            <StatBox label="Hit bonus">+{s.hit}</StatBox>
+            <StatBox label="First-hit block">{s.block}</StatBox>
+            <StatBox label="Map speed">{s.speedPct ? `+${s.speedPct}%` : 'Walking'}</StatBox>
           </div>
-        </div>
-        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <StatBox label="HP">{s.hp}</StatBox>
-          <StatBox label="Hit bonus">+{s.hit}</StatBox>
-          <StatBox label="First-hit block">{s.block}</StatBox>
-          <StatBox label="Map speed">{s.speedPct ? `+${s.speedPct}%` : 'Walking'}</StatBox>
-        </div>
-        <p className="mt-3 text-sm text-muted-foreground">
-          {loggedToday ? 'Logged today, so every bonus is on for your own fights.' : 'Log something today to turn on the logging, talent, sub pet and mount HP.'}
-        </p>
-      </section>
+          <p className="mt-3 text-sm text-muted-foreground">
+            {loggedToday ? 'Logged today, so every bonus is on for your own fights.' : 'Log something today to turn on the logging, talent, sub pet and mount HP.'}
+          </p>
+        </TabPanel>
+      )}
 
-      <section className={box}>
-        <Plate title="Where the HP comes from" tight />
-        <Parts parts={s.hpParts} total={s.hp} totalLabel="HP in your fights" />
-        <p className="mt-3 text-sm text-muted-foreground">
-          Friend battles count only the level and logging today: {s.friendHp} HP. Each hit adds +{s.hit} from level {state.level}.
-        </p>
-      </section>
+      {tab === 'hp' && (
+        <TabPanel value="hp" className={box}>
+          <Plate title="Where the HP comes from" tight />
+          <Parts parts={s.hpParts} total={s.hp} totalLabel="HP in your fights" />
+          <p className="mt-3 text-sm text-muted-foreground">
+            Friend battles count only the level and logging today: {s.friendHp} HP. Each hit adds +{s.hit} from level {state.level}.
+          </p>
+        </TabPanel>
+      )}
 
-      <section className={box}>
-        <Plate title="First-hit block" tight />
-        <Parts parts={s.blockParts} total={s.block} totalLabel="Taken off the first hit" />
-      </section>
+      {tab === 'block' && (
+        <TabPanel value="block" className={box}>
+          <Plate title="First-hit block" tight />
+          <Parts parts={s.blockParts} total={s.block} totalLabel="Taken off the first hit" />
+        </TabPanel>
+      )}
 
-      <section className={box}>
-        <Plate title="Records" tight />
+      {tab === 'records' && (
+        <TabPanel value="records" className={box}>
+          <Plate title="Records" tight />
         <dl className="space-y-1.5">
           <StatLine label="Days logged">{state.days}</StatLine>
           <StatLine label="Streak">
@@ -112,7 +134,8 @@ function Stats({ state, earned, loggedToday }: { state: PetState; earned: Record
             {state.achievementCount} of {ACHIEVEMENTS.length}
           </StatLine>
         </dl>
-      </section>
+      </TabPanel>
+      )}
     </div>
   )
 }
