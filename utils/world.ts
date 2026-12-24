@@ -88,7 +88,7 @@ export const TILES: Record<MapLand, string[]> = {
 }
 const SOLID = new Set(['T', '^', '~'])
 
-export type PlaceId = 'bank' | 'shop' | 'post' | 'garden' | 'nest' | 'bridge' | 'barn' | 'camp' | 'den' | 'lair' | 'tower'
+export type PlaceId = 'bank' | 'shop' | 'post' | 'garden' | 'nest' | 'bridge' | 'barn' | 'camp' | 'den' | 'stable' | 'lair' | 'tower'
 export interface Thing {
   id: string
   land: MapLand
@@ -111,6 +111,7 @@ export const THINGS: Thing[] = [
   place('barn', 3, 10, 3, 3),
   place('camp', 8, 10, 2, 2),
   place('den', 10, 1, 2, 2),
+  place('stable', 9, 5, 2, 2),
   place('lair', 15, 1, 2, 2),
   place('tower', 1, 10, 2, 3),
   one('sign', 'meadow', 'town', 15, 5),
@@ -263,6 +264,7 @@ export const PLACES: Record<PlaceId, { name: string; page: string; href: string;
   tower: { name: 'Endless tower', page: 'The tower', href: '/pet/tower', line: () => 'Floor after floor, each one harder. How high can you climb?' },
   camp: { name: 'Camp', page: 'Raids & loot', href: '/pet/raids', line: () => 'Fight a boss with friends, and look through your loot bag.' },
   den: { name: 'Den', page: 'Sub pets', href: '/pet/den', line: () => 'Sub pets you found rest here. Pick one to follow you.' },
+  stable: { name: 'Stable', page: 'Mounts', href: '/pet/stable', line: () => 'Mounts you found rest here. Saddle one up to ride faster.' },
   lair: { name: 'Lair', page: 'World boss', href: '/pet/world-boss', line: () => 'One huge boss for every Fico player this week. Each day you log is one attack.' },
   barn: { name: 'Barn', page: 'Budgets', href: '/budgets', line: (f) => (f.budgets === null ? 'Budgets are stored here.' : f.budgets ? `${n(f.budgets, 'budget')} stored here.` : 'No budget yet. Fill the first sack.') },
 }

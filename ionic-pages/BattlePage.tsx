@@ -93,7 +93,7 @@ function Arena({ state, loggedToday }: { state: PetState; loggedToday: boolean }
   if (fight) {
     return (
       <div ref={top} className="scroll-mt-4">
-        <BattleView key={fight} monster={monster} hand={hand} state={state} loggedToday={loggedToday} onWin={() => saveFightWin(queryClient, state, monster.id)} onAgain={start} onLeave={leave} prizeXp={monster.id === DAILY_ID ? (state.dailyToday || !state.dayCounted ? 0 : XP_PER_DAILY) : boss ? (state.bosses.includes(boss.id) ? 0 : XP_PER_BOSS) : undefined} rules={monster.id === DAILY_ID ? daily.twist.rules : undefined} intro={monster.id === DAILY_ID ? `${monster.name} appears! ${daily.twist.name}: ${daily.twist.text}` : undefined} />
+        <BattleView key={fight} monster={monster} hand={hand} state={state} loggedToday={loggedToday} onWin={() => saveFightWin(queryClient, state, monster.id, false, params.get('wild') === '1')} onAgain={start} onLeave={leave} prizeXp={monster.id === DAILY_ID ? (state.dailyToday || !state.dayCounted ? 0 : XP_PER_DAILY) : boss ? (state.bosses.includes(boss.id) ? 0 : XP_PER_BOSS) : undefined} rules={monster.id === DAILY_ID ? daily.twist.rules : undefined} intro={monster.id === DAILY_ID ? `${monster.name} appears! ${daily.twist.name}: ${daily.twist.text}` : undefined} />
         <SoundButtons className="mt-3 justify-center" />
       </div>
     )

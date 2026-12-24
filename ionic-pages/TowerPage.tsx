@@ -13,20 +13,18 @@ import toast from 'react-hot-toast'
 import { KindTag } from '@/components/pet/battle-card'
 import { BattleView } from '@/components/pet/battle-view'
 import { Deck } from '@/components/pet/deck'
-import { FieldArt } from '@/components/pet/home-field'
 import { MonsterSprite } from '@/components/pet/monster-sprites'
 import { PixelPet } from '@/components/pet/pixel-pet'
-import { TowerSprite } from '@/components/pet/world-art'
+import { RoomScene } from '@/components/pet/room-scene'
 import { usePetGame } from '@/hooks/use-pet-game'
 import { cardFor, useSocialSync } from '@/hooks/use-social-sync'
 import { requestTune } from '@/lib/sound'
 import { cn } from '@/lib/utils'
 import { Gate, Shell } from '@/ionic-pages/PetPage'
-import { climbFloor, endTry, markTryStart, saveTowerWin, startTry, towerError, useRefreshTower, useTowerBoard, useTowerState, type TowerRow, type TowerScope } from '@/queries/user/friends/tower'
+import { climbFloor, endTry, markTryStart, saveTowerWin, startTry, towerError, useRefreshTower, useTowerBoard, useTowerState, type TowerRow, type TowerScope, type TowerState } from '@/queries/user/friends/tower'
 import { useBattleHand } from '@/store/battle-store'
 import { validHand } from '@/utils/battle'
 import type { PetState } from '@/utils/pet'
-import { skyFor } from '@/utils/pet-scene'
 import { GUARD_EVERY, MAX_RUN, TOWER_TRIES, floorFoe, restHp } from '@/utils/tower'
 
 const today = () => format(new Date(), 'yyyy-MM-dd')
@@ -132,11 +130,12 @@ function Tower({ state, loggedToday }: { state: PetState; loggedToday: boolean }
   return (
     <div className="grid gap-7">
       <section aria-label={`Next floor: ${nextFloor}`}>
-        <div className="relative h-44 overflow-hidden border-2 border-(--ink)">
-          <FieldArt sky={skyFor(new Date().getHours())} />
-          <TowerSprite className="absolute bottom-2 left-[8%] h-40 w-auto" />
-          <MonsterSprite id={foe.id} label={foe.name} className="absolute bottom-4 right-[10%] h-28 w-auto" />
-        </div>
+        <RoomScene
+          room="tower"
+          state={state}
+          lines={pipLines(t, state.name || 'Fico', nextFloor)}
+          extra={<MonsterSprite id={foe.id} label={foe.name} className="absolute bottom-[34%] right-[3%] h-20 w-auto sm:h-24" />}
+        />
         <div className={cn(box, 'mt-3')}>
           {tower.isLoading ? (
             <div className="h-40 animate-pulse" />
@@ -249,4 +248,21 @@ function BoardRow({ r }: { r: TowerRow }) {
       </span>
     </li>
   )
+}
+
+/** Warden Pip at the tower door: tries and best floor, then the rules, one line at a time. */
+function pipLines(t: TowerState | null | undefined, name: string, nextFloor: number): string[] {
+  const first = !t
+    ? `Halt, ${name}! The tower door only opens when you are signed in and online.`
+    : !t.loggedToday
+      ? `The door opens for climbers who logged something today, ${name}. Come back after you do.`
+      : t.triesLeft
+        ? `Floor ${nextFloor} is waiting, ${name}. You have ${t.triesLeft} ${t.triesLeft === 1 ? 'try' : 'tries'} left today.`
+        : `No tries left today, ${name}. Rest up. The stairs will still be here tomorrow.`
+  return [
+    first,
+    `Every ${GUARD_EVERY}th floor a guardian stands on the stairs. Beat it and your next climb starts above it.`,
+    'Your HP comes with you up the stairs. You get a little back on each landing.',
+    'Losing costs nothing here. Only your level makes the climb easier.',
+  ]
 }

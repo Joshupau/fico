@@ -14,6 +14,7 @@ import { TextBox } from '@/components/pet/text-box'
 import { BRACE, CARDS, FLAP, INTENT_TEXT, KIND_NAME, cardById, outOfCards, playTurn, startBattle, type BattleRules, type Intent, type Monster, type Step } from '@/utils/battle'
 import { XP_PER_MONSTER, XP_PER_WIN_DAY, type PetState } from '@/utils/pet'
 import { skyFor } from '@/utils/pet-scene'
+import { rideHelp, rideOf } from '@/utils/mounts'
 import { buddyHp, buddyOf } from '@/utils/sub-pets'
 import { playSound, type SoundName } from '@/lib/sound'
 import { cn } from '@/lib/utils'
@@ -59,7 +60,7 @@ export function BattleView({ monster, hand, state, loggedToday, onWin, onAgain, 
   // Solo fights show the foe's next move and use the tracker's talent perks. Friend battles stay even, and
   // a raid round is scored by the server, so neither reads moves.
   const [battle, setBattle] = useState(() => {
-    const b = startBattle(monster, hand, state.level, loggedToday, rival ? {} : { telegraph: !round, fedHp: state.perks.fedHp + buddyHp(buddyOf(state.drawn)), guard: state.perks.guard, rules })
+    const b = startBattle(monster, hand, state.level, loggedToday, rival ? {} : { telegraph: !round, fedHp: state.perks.fedHp + buddyHp(buddyOf(state.drawn)) + rideHelp(rideOf(state.drawn)).hp, guard: state.perks.guard + (loggedToday ? rideHelp(rideOf(state.drawn)).block : 0), rules })
     return climb?.hp !== undefined ? { ...b, hp: Math.max(1, Math.min(b.maxHp, climb.hp)) } : b
   })
   const [steps, setSteps] = useState<Step[]>([])

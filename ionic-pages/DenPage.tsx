@@ -4,6 +4,7 @@
 // has one, and a win on a day you logged can very rarely bring it home. Rules in utils/sub-pets.ts.
 
 import { useMemo } from 'react'
+import { RoomScene } from '@/components/pet/room-scene'
 import { RarityTag, Sparkle, SubPetSprite } from '@/components/pet/sub-pet-art'
 import { usePetGame } from '@/hooks/use-pet-game'
 import { cn } from '@/lib/utils'
@@ -30,14 +31,27 @@ export default function DenPage() {
 function Den({ state, earned }: { state: PetState; earned: Record<string, string> }) {
   const { mutate: save, isPending } = useSavePet()
   const buddy = buddyOf(state.drawn)
-  const follow = (b: Found | null) => save({ wearing: outfit(state.wearing, state.color, buddyTag(b)[0] ?? null) })
+  const follow = (b: Found | null) => save({ wearing: outfit(state.wearing, state.color, buddyTag(b)[0] ?? null, state.ride) })
   const name = state.name || 'Fico'
   const plain = SUB_PETS.filter((s) => ownsSubPet(s.id, false, earned)).length
   const shiny = SUB_PETS.filter((s) => ownsSubPet(s.id, true, earned)).length
   const met = useMemo(() => new Set([...state.beaten, ...state.bosses]), [state.beaten, state.bosses])
 
+  // Old Moss, the den keeper: a hello, a hint for the next one to find, and the rules.
+  const lines = useMemo(() => {
+    const hunt = SUB_PETS.find((s) => !ownsSubPet(s.id, false, earned) && met.has(s.from))
+    const foe = hunt && (bossById(hunt.from) ?? monsterById(hunt.from))?.name
+    return [
+      plain ? `Welcome back, ${name}. ${plain} of ${SUB_PETS.length} sub pets sleep here now.` : `Welcome to the Den, ${name}. It is quiet. Win a fight on a day you log, and someone small may follow you home.`,
+      hunt ? `I hear ${hunt.name} hides near ${foe}. Beat it on a day you log and see.` : `Meet more monsters on the Map. Every one of them has a little friend.`,
+      'Already have one? The next time, it may come back Shiny.',
+      'They help a little in your own fights. Your level does the real work.',
+    ]
+  }, [earned, met, name, plain])
+
   return (
     <div className="grid gap-7">
+      <RoomScene room="den" state={state} lines={lines} />
       <section aria-labelledby="follow-h" className={box}>
         <h2 id="follow-h" className="font-heading text-lg font-semibold text-foreground">
           Following {name}

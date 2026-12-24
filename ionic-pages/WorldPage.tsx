@@ -16,6 +16,7 @@ import { BridgeSprite, EnvelopeSprite, NestSprite } from '@/components/pet/pixel
 import { SayBubble, WorldPlayers } from '@/components/pet/world-players'
 import { SoundButtons } from '@/components/pet/sound-buttons'
 import { TextBox } from '@/components/pet/text-box'
+import { OnMount, StableSprite } from '@/components/pet/mount-art'
 import { CampSprite, DenSprite, GateSprite, GroundLayer, HouseSprite, LairSprite, SignSprite, TowerSprite, isHouse } from '@/components/pet/world-art'
 import { usePetGame } from '@/hooks/use-pet-game'
 import { useLiveWorld, type Other } from '@/hooks/use-live-world'
@@ -34,6 +35,7 @@ import { LANDS } from '@/utils/page-scenes'
 import { nestStage } from '@/utils/pet-scene'
 import type { PetState } from '@/utils/pet'
 import { seasonFor } from '@/utils/seasons'
+import { rideOf, rideStepMs } from '@/utils/mounts'
 import { MAP_H, MAP_W, PLACES, SEASON_START, THINGS, facing, isOpen, landInfo, pathTo, step, talk, tileAt, validSpot, wildFoe, type Dir, type PlaceId, type Spot, type Thing, type WorldFacts } from '@/utils/world'
 import { Follower } from '@/components/pet/sub-pet-art'
 
@@ -103,6 +105,10 @@ function World({ state }: { state: PetState }) {
   const beaten = useRef(state.beaten)
   beaten.current = state.beaten
   const wild = useRef(0)
+  // Riding a mount makes every step quicker (utils/mounts.ts).
+  const stepMs = rideStepMs(STEP_MS, rideOf(state.drawn))
+  const pace = useRef(stepMs)
+  pace.current = stepMs
 
   // One step, then the next: the one held down, or the next one of a tapped walk.
   const go = useCallback((dir: Dir) => {
@@ -130,7 +136,7 @@ function World({ state }: { state: PetState }) {
       timer.current = 0
       const next = held.current ?? route.current.shift()
       if (next) go(next)
-    }, STEP_MS)
+    }, pace.current)
   }, [history])
   const press = useCallback(
     (dir: Dir) => {
@@ -276,7 +282,7 @@ function World({ state }: { state: PetState }) {
         <SoundButtons className="max-sm:hidden" />
       </div>
 
-      <Scene key={spot.land} spot={spot} state={state} facts={facts} onTile={walkTo} others={live.others} parties={live.parties} mySay={live.mySay} />
+      <Scene key={spot.land} spot={spot} stepMs={stepMs} state={state} facts={facts} onTile={walkTo} others={live.others} parties={live.parties} mySay={live.mySay} />
 
       {/* One height for every line, so the buttons below stay under the thumb. */}
       {saying && live.status === 'on' ? (
@@ -421,7 +427,7 @@ function World({ state }: { state: PetState }) {
 }
 
 /** The land under a camera that follows the pet and stops at the edges. */
-function Scene({ spot, state, facts, onTile, others, parties, mySay }: { spot: Spot; state: PetState; facts: WorldFacts; onTile: (x: number, y: number) => void; others: Other[]; parties: Look['parties']; mySay: string | null }) {
+function Scene({ spot, stepMs, state, facts, onTile, others, parties, mySay }: { spot: Spot; stepMs: number; state: PetState; facts: WorldFacts; onTile: (x: number, y: number) => void; others: Other[]; parties: Look['parties']; mySay: string | null }) {
   const view = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState<{ w: number; h: number } | null>(null)
   useLayoutEffect(() => {
@@ -450,13 +456,15 @@ function Scene({ spot, state, facts, onTile, others, parties, mySay }: { spot: S
       className="relative min-h-40 flex-1 cursor-pointer touch-manipulation overflow-hidden border-2 border-(--ink) bg-[#1B2A41]"
     >
       {size && (
-        <div className={slide} style={{ position: 'absolute', width: W, height: H, transform: `translate(${Math.round(cx)}px, ${Math.round(cy)}px)`, transitionDuration: `${STEP_MS}ms` }}>
+        <div className={slide} style={{ position: 'absolute', width: W, height: H, transform: `translate(${Math.round(cx)}px, ${Math.round(cy)}px)`, transitionDuration: `${stepMs}ms` }}>
           <GroundLayer land={spot.land} />
           <Things land={spot.land} facts={facts} beaten={state.beaten} earned={state.earned} bosses={state.bosses} parties={parties} dailySprite={dailyFoe(format(new Date(), 'yyyy-MM-dd'), state.level).monster.sprite!} dailyNow={dailyState(state.dayCounted, state.dailyToday)} />
           <WorldPlayers others={others} tile={TILE} stepMs={STEP_MS} turn={TURN} />
-          <div className={slide} style={{ position: 'absolute', zIndex: spot.y * 2 + 3, width: TILE, height: TILE, transform: `translate(${spot.x * TILE}px, ${spot.y * TILE}px)`, transitionDuration: `${STEP_MS}ms` }}>
+          <div className={slide} style={{ position: 'absolute', zIndex: spot.y * 2 + 3, width: TILE, height: TILE, transform: `translate(${spot.x * TILE}px, ${spot.y * TILE}px)`, transitionDuration: `${stepMs}ms` }}>
             <div key={`${spot.x},${spot.y}`} className="world-hop absolute -left-2 bottom-0 h-20 w-16">
-              <PixelPet piece={state.look} wear={state.drawn} spin={false} facing={TURN[spot.dir]} className="h-full w-full" />
+              <OnMount wear={state.drawn} left={spot.dir === 'left'}>
+                <PixelPet piece={state.look} wear={state.drawn} spin={false} facing={TURN[spot.dir]} className="h-full w-full" />
+              </OnMount>
               <Follower wear={state.drawn} />
             </div>
             {mySay && (
@@ -530,6 +538,7 @@ function ThingArt({ t, facts, beaten, earned, bosses, daily }: { t: Thing; facts
   const id = t.id as PlaceId
   if (id === 'camp') return <CampSprite className="h-24 w-auto" />
   if (id === 'den') return <DenSprite className="h-24 w-auto" />
+  if (id === 'stable') return <StableSprite className="h-24 w-auto" />
   if (id === 'lair') return <LairSprite className="h-24 w-auto" />
   if (id === 'tower') return <TowerSprite className="-mb-1 h-36 w-auto max-w-none" />
   if (isHouse(id))

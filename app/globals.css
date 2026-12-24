@@ -1058,3 +1058,12 @@ html.theme-instant *::after {
     }
   }
 }
+
+/* Rooms off the Map (components/pet/room-scene.tsx): the pet steps in through the door. */
+@media (prefers-reduced-motion: no-preference) {
+  .room-enter { animation: room-enter 900ms steps(6, end) both; }
+}
+@keyframes room-enter {
+  from { transform: translateX(-140%); }
+  to { transform: none; }
+}
