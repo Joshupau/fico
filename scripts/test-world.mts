@@ -23,8 +23,8 @@ check('each land has one way in and one way on', LANDS.every((l, i) => TILES[l.i
 // tiles on their edge became roads into the rest of the land.
 for (const l of LANDS) check(`${l.name} keeps its first map`, FIRST[l.id].every((row, y) => [...row].every((c, x) => TILES[l.id][y][x] === (c === '>' ? ':' : c) || TILES[l.id][y][x] === ':')))
 check('every area has a name and its sign', AREAS.every((a) => a.name && (THINGS.some((t) => t.kind === 'sign' && t.id === `${a.land}-${a.id}` && areaAt(t.land, t.x, t.y) === a) || !a.sign)))
-check('signs and new monsters stand beside a road', THINGS.filter((t) => t.x >= 18 || t.y >= 14).every((t) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => ':='.includes(TILES[t.land][t.y + dy]?.[t.x + dx] ?? 'T'))))
-check('the old spots for the Den and a stable by town stay clear', thingAt('meadow', 10, 3) === null && [18, 19, 20, 21, 22].every((x) => [1, 2, 3].every((y) => canStand('meadow', x, y))))
+check('signs and new monsters stand beside a road', THINGS.filter((t) => t.kind !== 'place' && (t.x >= 18 || t.y >= 14)).every((t) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => ':='.includes(TILES[t.land][t.y + dy]?.[t.x + dx] ?? 'T'))))
+check('the Den keeps its front clear and the Stable stands on the spot kept for it by town', thingAt('meadow', 10, 3) === null && thingAt('meadow', 19, 2)?.id === 'stable' && [19, 20].every((x) => canStand('meadow', x, 4)) && [18, 21, 22].every((x) => [1, 2, 3].every((y) => canStand('meadow', x, y))))
 for (const t of THINGS) {
   let clear = true
   for (let y = t.y; y < t.y + t.h; y++) for (let x = t.x; x < t.x + t.w; x++) if ('T^~<>'.includes(TILES[t.land][y][x]) || thingAt(t.land, x, y) !== t) clear = false

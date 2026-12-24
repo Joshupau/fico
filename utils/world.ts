@@ -119,7 +119,7 @@ const THINGS_BEFORE: Thing[] = [
   place('barn', 3, 10, 3, 3),
   place('camp', 8, 10, 2, 2),
   place('den', 10, 1, 2, 2),
-  place('stable', 9, 5, 2, 2),
+  place('stable', 19, 2, 2, 2), // just east of town, on the spot the big meadow keeps clear for it
   place('lair', 15, 1, 2, 2),
   place('tower', 1, 10, 2, 3),
   one('sign', 'meadow', 'town', 15, 5),

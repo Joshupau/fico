@@ -177,7 +177,7 @@ export function bigLands(old: Record<Land, string[]>): Record<Land, string[]> {
       oval(p, 29, 33, 7, 3.5, '~') // Duck Pond
       fill(p, 42, 30, 57, 35, 'w', 0.7) // Far Pasture
       fill(p, 42, 36, 57, 39, '*', 0.25)
-      // Kept clear just east of town, by the Den, for a stable.
+      // Kept clear just east of town, by the Den, for the Stable.
       fill(p, 18, 1, 23, 3, '.')
     },
     [
