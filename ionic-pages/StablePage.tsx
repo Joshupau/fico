@@ -56,10 +56,10 @@ function StableRoom({ state, earned }: { state: PetState; earned: Record<string,
   const met = useMemo(() => new Set([...state.bosses, ...state.beaten]), [state.bosses, state.beaten])
   // Hal, the stable hand: a hello, a hint for the next mount, and the rules.
   const lines = useMemo(() => {
-    const hunt = MOUNTS.find((m) => !ownsMount(m.id, false, earned) && ('wild' in m.from || met.has('boss' in m.from ? m.from.boss : m.from.foe)))
+    const hunt = MOUNTS.find((m) => !ownsMount(m.id, false, earned) && !('gift' in m.from) && ('wild' in m.from || met.has(metKey(m))))
     return [
       ride ? `${ride.mount.name} is fed and saddled. ${rideSpeedPct(ride.mount.rarity)}% faster than walking!` : plain || shiny ? `Howdy, ${name}! Pick a mount below and I’ll saddle it up.` : `Howdy, ${name}! The stalls are empty. Bring me a mount and I’ll keep it fed.`,
-      hunt ? ('wild' in hunt.from ? `Word is a ${hunt.name} runs with the wild monsters in the tall grass of ${landInfo(hunt.from.wild as Parameters<typeof landInfo>[0]).name}.` : `${'boss' in hunt.from ? bossById(hunt.from.boss)?.name : monsterById(hunt.from.foe)?.name} keeps a ${hunt.name}. Beat it on a day you log.`) : 'Every stall is full. You found them all!',
+      hunt ? ('wild' in hunt.from ? `Word is a ${hunt.name} runs with the wild monsters in the tall grass of ${landInfo(hunt.from.wild as Parameters<typeof landInfo>[0]).name}.` : `${'boss' in hunt.from ? bossById(hunt.from.boss)?.name : monsterById(metKey(hunt))?.name} keeps a ${hunt.name}. Beat it on a day you log.`) : 'Every stall is full. You found them all!',
       'Already ride one? Find it again and it may come back Shiny.',
       'A mount helps a bit in fights, only on days you log. Levels make you strong.',
     ]
@@ -133,7 +133,7 @@ function Stable({ state, earned }: { state: PetState; earned: Record<string, str
         <ul className="mt-3 grid grid-cols-2 gap-2 min-[420px]:grid-cols-3 sm:grid-cols-4">
           {MOUNTS.map((m) => (
             <li key={m.id}>
-              <Tile mount={m} earned={earned} met={'wild' in m.from || met.has('boss' in m.from ? m.from.boss : m.from.foe) || ownsMount(m.id, false, earned) || ownsMount(m.id, true, earned)} ride={ride} busy={isPending} onRide={pick} />
+              <Tile mount={m} earned={earned} met={'wild' in m.from || 'gift' in m.from || met.has(metKey(m)) || ownsMount(m.id, false, earned) || ownsMount(m.id, true, earned)} ride={ride} busy={isPending} onRide={pick} />
             </li>
           ))}
         </ul>
@@ -161,8 +161,10 @@ function Stable({ state, earned }: { state: PetState; earned: Record<string, str
 }
 
 const pct = (n: number) => `${Math.round(n * 1000) / 10}%`
+/** The boss or monster that carries it ('' for land and gift mounts). */
+const metKey = (m: Mount) => ('boss' in m.from ? m.from.boss : 'foe' in m.from ? m.from.foe : '')
 const whereFrom = (m: Mount, met: boolean) =>
-  'wild' in m.from ? `Tall grass in ${landInfo(m.from.wild as Parameters<typeof landInfo>[0]).name}` : 'boss' in m.from ? (met ? `From ${bossById(m.from.boss)?.name}` : 'From a boss not met yet') : met ? `From ${monsterById(m.from.foe)?.name}` : 'From a monster not met yet'
+  'gift' in m.from ? 'Christmas gift' : 'wild' in m.from ? `Tall grass in ${landInfo(m.from.wild as Parameters<typeof landInfo>[0]).name}` : 'boss' in m.from ? (met ? `From ${bossById(m.from.boss)?.name}` : 'From a boss not met yet') : met ? `From ${monsterById(metKey(m))?.name}` : 'From a monster not met yet'
 
 function Tile({ mount, earned, met, ride, busy, onRide }: { mount: Mount; earned: Record<string, string>; met: boolean; ride: Ride | null; busy: boolean; onRide: (r: Ride) => void }) {
   const has = ownsMount(mount.id, false, earned)
@@ -178,7 +180,7 @@ function Tile({ mount, earned, met, ride, busy, onRide }: { mount: Mount; earned
       <span className={cn('text-sm font-semibold leading-tight', any ? 'text-foreground' : 'text-muted-foreground')}>{any ? mount.name : '???'}</span>
       <RarityTag found={tag(mount.rarity)} />
       <span className="text-[11px] leading-tight text-muted-foreground">
-        {whereFrom(mount, met)} · {pct(mount.chance)}
+        {whereFrom(mount, met)} · {'gift' in mount.from ? 'Dec 25' : pct(mount.chance)}
       </span>
       {any && (
         <span className="mt-auto flex w-full flex-col gap-1 pt-1">

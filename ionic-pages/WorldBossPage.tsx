@@ -32,7 +32,7 @@ const box = 'game-window p-4'
 export default function WorldBossPage() {
   const game = usePetGame()
   return (
-    <Shell eyebrow="Lair" title="World boss">
+    <Shell eyebrow="Lair" title="World boss" guide="worldboss">
       <Gate game={game}>{(state) => <Lair state={state} />}</Gate>
     </Shell>
   )

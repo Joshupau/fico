@@ -3,6 +3,7 @@
 // asked for before that is skipped, never played late.
 
 import { useSoundStore } from '@/store/sound-store'
+import { isChristmasTime } from '@/utils/holiday'
 
 type Wave = 'square' | 'triangle' | 'sawtooth' | 'noise'
 /** [wave, start Hz, end Hz, start s, length s, loudness 0-1] */
@@ -72,6 +73,44 @@ export const SOUNDS = {
   badge: [t('sawtooth', 'C5', 'C5', 0, 0.1, 0.06), t('sawtooth', 'C5', 'C5', 0.12, 0.1, 0.06), t('sawtooth', 'G5', 'G5', 0.24, 0.4, 0.06)], // Trumpet
 } satisfies Record<string, Note[]>
 export type SoundName = keyof typeof SOUNDS
+
+/* ---------- Christmas sounds (1 Dec to 6 Jan, utils/holiday.ts) ----------
+   The same moments, played on bells: a sleigh-bell jingle (bursts of bright noise), and bell notes (a
+   triangle tone with a quiet overtone 2.76 times higher, which is what makes a bell sound like a bell).
+   Battle hits, misses and the walk's bump keep their usual sounds so a fight still reads clearly.
+   All melodies are Fico's own. */
+/** One bell note, with its ringing overtone. */
+const bell = (n: string, at: number, len: number, vol: number): Note[] => [t('triangle', n, n, at, len, vol), t('triangle', hz(n) * 2.76, hz(n) * 2.76, at, len * 0.45, vol * 0.3)]
+/** Bells one after another, `each` seconds apart; '.' is a rest. */
+const bells = (notes: string, each: number, vol: number, len = each * 2.2, at = 0): Note[] =>
+  notes.split(' ').flatMap((n, i) => (n === '.' ? [] : bell(n, at + i * each, len, vol)))
+/** A sleigh-bell shake: `n` quick bright bursts. */
+const jingle = (at: number, n = 3, vol = 0.09): Note[] => Array.from({ length: n }, (_, i) => t('noise', 12000, 6500, at + i * 0.035, 0.05, vol * (1 - i * 0.12)))
+
+export const FESTIVE_SOUNDS: Partial<Record<SoundName, Note[]>> = {
+  select: [...bell('E6', 0, 0.12, 0.16)], // Tiny bell
+  open: [...jingle(0, 2, 0.07), ...bells('G5 C6 E6', 0.05, 0.16)], // Bell sparkle
+  back: bells('E6 B5', 0.06, 0.14), // Bell down
+  step: [t('noise', 1400, 500, 0, 0.05, 0.12)], // Snow crunch
+  travel: [...jingle(0, 4), ...bells('C5 E5 G5 C6', 0.08, 0.15)], // Sleigh ride
+  find: [...jingle(0), ...bells('G5 B5 D6 G6', 0.07, 0.17)], // Bells ta-da
+  card: [...bells('C6 G6', 0.06, 0.15)], // Ding-ding
+  heal: bells('G5 B5 D6 G6 B6', 0.06, 0.15), // Snow twinkle
+  win: [...jingle(0, 5), ...bells('D5 G5 B5 . D6 . B5 D6', 0.09, 0.17), ...bell('G6', 0.72, 0.8, 0.18), t('triangle', 'G3', 'G3', 0.72, 0.6, 0.28)], // Bells hooray
+  pvpWin: [...jingle(0, 5), ...bells('C5 E5 G5 C6 . G5 C6', 0.1, 0.17), ...bell('E6', 0.7, 0.8, 0.18), t('triangle', 'C3', 'C3', 0.7, 0.6, 0.28)], // Bells champion
+  friend: [...jingle(0, 2, 0.07), ...bells('E5 G5 C6', 0.08, 0.16)], // Merry hello
+  coin: [...bell('G6', 0, 0.1, 0.2), ...bell('C7', 0.06, 0.35, 0.2), ...jingle(0.04, 2, 0.06)], // Bell coin
+  stamp: [...jingle(0, 3), ...bells('G6 C7', 0.08, 0.16)], // Sleigh ka-ching
+  chest: [...jingle(0, 4), ...bells('C6 E6 G6', 0.1, 0.17)], // Present opens
+  grow: [...jingle(0, 4), ...bells('C5 E5 G5 C6 E6', 0.1, 0.16), ...bell('G6', 0.5, 0.9, 0.18), t('triangle', 'C4', 'C4', 0.5, 0.7, 0.26)], // Bells climb
+  glow: [...jingle(0, 6, 0.08), ...['G6', 'C7', 'A6', 'D7', 'B6', 'E7', 'C7', 'G7'].flatMap((n, i) => bell(n, [0, 0.12, 0.2, 0.35, 0.42, 0.55, 0.6, 0.72][i], 0.3, 0.1)), t('triangle', 262, 1047, 0, 0.9, 0.14)], // Starburst bells
+  badge: [...jingle(0, 3), ...bells('C5 C5 G5', 0.12, 0.17)], // Bell trumpet
+}
+
+/** The notes for a sound today: the bells version during the Christmas look, otherwise the usual one. */
+export function soundFor(name: SoundName, now: Date = new Date()): Note[] {
+  return (isChristmasTime(now) && FESTIVE_SOUNDS[name]) || (SOUNDS[name] as Note[])
+}
 
 /* Tunes, one step per eighth note, looped. Lead and bass are note names ('.' is a rest); bass() spells a
    line from one root per bar. Drums: k kick, s snare, h hat. */
@@ -200,7 +239,7 @@ function note([wave, from, to, , len, vol]: Note, at: number, dest: AudioNode) {
 
 export function playSound(name: SoundName) {
   if (!useSoundStore.getState().effects || !ctx || !out || ctx.state !== 'running' || document.hidden) return
-  for (const n of SOUNDS[name] as Note[]) note(n, ctx.currentTime + 0.005 + n[3], out)
+  for (const n of soundFor(name)) note(n, ctx.currentTime + 0.005 + n[3], out)
 }
 
 function stopTune() {

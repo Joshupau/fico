@@ -33,7 +33,7 @@ const today = () => format(new Date(), 'yyyy-MM-dd')
 export default function BattlePage() {
   const game = usePetGame()
   return (
-    <Shell eyebrow="Cards and monsters" title="Battle">
+    <Shell eyebrow="Cards and monsters" title="Battle" guide="battle">
       <Gate game={game}>{(state) => <Arena state={state} loggedToday={game.facts.loggedDays.includes(today())} />}</Gate>
     </Shell>
   )

@@ -34,7 +34,7 @@ const box = 'game-window p-4'
 export default function RaidsPage() {
   const game = usePetGame()
   return (
-    <Shell eyebrow="Camp" title="Raids & loot">
+    <Shell eyebrow="Camp" title="Raids & loot" guide="raids">
       <Gate game={game}>{(state) => <Camp state={state} />}</Gate>
     </Shell>
   )
