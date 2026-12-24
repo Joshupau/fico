@@ -2,7 +2,7 @@
 // The friend doesn't have to be online: their pet fights with the level and the four cards on their pet
 // card, and the game plays their side. Nothing here reads money; only level and card ids.
 
-import { CARDS, MONSTERS, cardById, type Kind, type Monster } from './battle'
+import { CARDS, FIRST_MONSTERS as MONSTERS, cardById, type Kind, type Monster } from './battle'
 
 const KINDS: Kind[] = ['save', 'plan', 'calm']
 // Tuned with a simple simulated player (scripts/test-pvp.mts): a friend at your level is a fair fight, one

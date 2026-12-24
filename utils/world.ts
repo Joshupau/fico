@@ -1,4 +1,5 @@
-// The world the pet walks through: four small lands, one after the other. Pure rules (tiles, walking,
+// The world the pet walks through: four big lands, one after the other (utils/world-map.ts builds them
+// around the small maps they started as, which stay in their top left corners). Pure rules (tiles, walking,
 // what stands where and what it says), checked by scripts/test-world.mts. The first land is a town
 // where every building is one of the user's own money pages, and looks the way that page is doing.
 // Nothing here costs anything or blocks a page: a closed land only means "come back at this level".
@@ -8,19 +9,20 @@ import { BOSSES, bossById, bossState } from './bosses'
 import { LANDS, landAt, type Growth, type Land } from './page-scenes'
 import { CLOTHES, TROPHIES, type TrophyId } from './pet'
 import { SEASON_DOOR, SEASON_TILES, seasonEnds, seasonFor, type MapLand } from './seasons'
+import { AREAS, LAND_H, LAND_W, areaAt, bigLands } from './world-map'
 import type { InvestmentType } from '@/types/investment'
 
 export type Dir = 'up' | 'down' | 'left' | 'right'
 export const STEP: Record<Dir, [number, number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }
 
-export const MAP_W = 18
-export const MAP_H = 14
+/** The widest and tallest land, in tiles. The season land is smaller: see `sizeOf`. */
+export const MAP_W = LAND_W
+export const MAP_H = LAND_H
 
 /* T tree, ^ rock, ~ water: solid. . grass, : path, = planks, * flowers, w tall grass: walkable.
- * < and > are the ways to the land before and after. */
-export const TILES: Record<MapLand, string[]> = {
-  // This month's land, through the Season Gate in Nest Meadow (utils/seasons.ts).
-  season: SEASON_TILES,
+ * < and > are the ways to the land before and after. These are the first maps, now the top left area of
+ * each big land; their way east leads on into the rest of it. */
+export const FIRST_TILES: Record<Land, string[]> = {
   meadow: [
     'TTTTTTTTTTTTTTTTTT',
     'T................T',
@@ -86,9 +88,15 @@ export const TILES: Record<MapLand, string[]> = {
     '^^^^^^^^^^^^^^^^^^',
   ],
 }
+export const TILES: Record<MapLand, string[]> = {
+  // This month's land, through the Season Gate in Nest Meadow (utils/seasons.ts).
+  season: SEASON_TILES,
+  ...bigLands(FIRST_TILES),
+}
+export const sizeOf = (land: MapLand) => ({ w: TILES[land][0].length, h: TILES[land].length })
 const SOLID = new Set(['T', '^', '~'])
 
-export type PlaceId = 'bank' | 'shop' | 'post' | 'garden' | 'nest' | 'bridge' | 'barn' | 'camp' | 'den' | 'lair' | 'tower'
+export type PlaceId = 'bank' | 'shop' | 'post' | 'garden' | 'nest' | 'bridge' | 'barn' | 'camp' | 'den' | 'stable' | 'lair' | 'tower'
 export interface Thing {
   id: string
   land: MapLand
@@ -101,7 +109,7 @@ export interface Thing {
 const place = (id: PlaceId, x: number, y: number, w: number, h: number): Thing => ({ id, land: 'meadow', kind: 'place', x, y, w, h })
 const one = (kind: Thing['kind'], land: MapLand, id: string, x: number, y: number): Thing => ({ id, land, kind, x, y, w: 1, h: 1 })
 
-export const THINGS: Thing[] = [
+const THINGS_BEFORE: Thing[] = [
   place('bank', 2, 1, 3, 3),
   place('shop', 7, 1, 3, 3),
   place('post', 12, 1, 3, 3),
@@ -111,6 +119,7 @@ export const THINGS: Thing[] = [
   place('barn', 3, 10, 3, 3),
   place('camp', 8, 10, 2, 2),
   place('den', 10, 1, 2, 2),
+  place('stable', 19, 2, 2, 2), // just east of town, on the spot the big meadow keeps clear for it
   place('lair', 15, 1, 2, 2),
   place('tower', 1, 10, 2, 3),
   one('sign', 'meadow', 'town', 15, 5),
@@ -143,6 +152,52 @@ export const THINGS: Thing[] = [
   one('sign', 'season', 'season', 2, 6),
   one('boss', 'season', seasonFor().boss.id, 15, 6),
 ]
+// Out in the big lands: two more monsters in each land, and a sign in every new area. Each one stands
+// beside a road and leaves all the ground around it reachable (scripts/test-world.mts checks both).
+export const THINGS: Thing[] = [
+  ...THINGS_BEFORE,
+  one('monster', 'meadow', 'latte', 51, 21),
+  one('monster', 'meadow', 'pigeon', 51, 35),
+  one('monster', 'grove', 'owl', 36, 20),
+  one('monster', 'grove', 'beetle', 47, 33),
+  one('monster', 'lake', 'eel', 36, 23),
+  one('monster', 'lake', 'crane', 22, 34),
+  one('monster', 'summit', 'goat', 49, 22),
+  one('monster', 'summit', 'wyvern', 50, 34),
+  one('sign', 'meadow', 'meadow-fields', 25, 3),
+  one('sign', 'meadow', 'meadow-hill', 52, 6),
+  one('sign', 'meadow', 'meadow-brook', 6, 16),
+  one('sign', 'meadow', 'meadow-green', 22, 21),
+  one('sign', 'meadow', 'meadow-bramble', 45, 19),
+  one('sign', 'meadow', 'meadow-orchard', 6, 29),
+  one('sign', 'meadow', 'meadow-pond', 33, 37),
+  one('sign', 'meadow', 'meadow-pasture', 44, 37),
+  one('sign', 'grove', 'grove-canopy', 25, 5),
+  one('sign', 'grove', 'grove-glade', 52, 5),
+  one('sign', 'grove', 'grove-log', 4, 17),
+  one('sign', 'grove', 'grove-hollow', 36, 17),
+  one('sign', 'grove', 'grove-thicket', 43, 17),
+  one('sign', 'grove', 'grove-spring', 4, 30),
+  one('sign', 'grove', 'grove-ruins', 22, 31),
+  one('sign', 'grove', 'grove-deep', 43, 31),
+  one('sign', 'lake', 'lake-reeds', 21, 3),
+  one('sign', 'lake', 'lake-point', 51, 3),
+  one('sign', 'lake', 'lake-lilies', 8, 15),
+  one('sign', 'lake', 'lake-dock', 22, 17),
+  one('sign', 'lake', 'lake-cove', 41, 14),
+  one('sign', 'lake', 'lake-isles', 12, 34),
+  one('sign', 'lake', 'lake-falls', 22, 31),
+  one('sign', 'lake', 'lake-mist', 41, 34),
+  one('sign', 'summit', 'summit-steps', 33, 4),
+  one('sign', 'summit', 'summit-ledge', 42, 4),
+  one('sign', 'summit', 'summit-springs', 8, 14),
+  one('sign', 'summit', 'summit-pass', 21, 19),
+  one('sign', 'summit', 'summit-cliffs', 43, 19),
+  one('sign', 'summit', 'summit-cave', 12, 30),
+  one('sign', 'summit', 'summit-field', 21, 30),
+  one('sign', 'summit', 'summit-crown', 43, 31),
+]
+export { AREAS, areaAt }
 
 export interface Spot {
   land: MapLand
@@ -203,7 +258,7 @@ export const facing = (at: Spot): Thing | null => thingAt(at.land, at.x + STEP[a
 export function pathTo(at: Spot, x: number, y: number): Dir[] | null {
   const goal = thingAt(at.land, x, y)
   if (!goal && !canStand(at.land, x, y)) return null
-  const key = (a: number, b: number) => b * MAP_W + a
+  const key = (a: number, b: number) => b * 256 + a
   const from = new Map<number, { prev: number; dir: Dir } | null>([[key(at.x, at.y), null]])
   const queue: [number, number][] = [[at.x, at.y]]
   while (queue.length) {
@@ -263,6 +318,7 @@ export const PLACES: Record<PlaceId, { name: string; page: string; href: string;
   tower: { name: 'Endless tower', page: 'The tower', href: '/pet/tower', line: () => 'Floor after floor, each one harder. How high can you climb?' },
   camp: { name: 'Camp', page: 'Raids & loot', href: '/pet/raids', line: () => 'Fight a boss with friends, and look through your loot bag.' },
   den: { name: 'Den', page: 'Sub pets', href: '/pet/den', line: () => 'Sub pets you found rest here. Pick one to follow you.' },
+  stable: { name: 'Stable', page: 'Mounts', href: '/pet/stable', line: () => 'Mounts you found rest here. Saddle one up to ride faster.' },
   lair: { name: 'Lair', page: 'World boss', href: '/pet/world-boss', line: () => 'One huge boss for every Fico player this week. Each day you log is one attack.' },
   barn: { name: 'Barn', page: 'Budgets', href: '/budgets', line: (f) => (f.budgets === null ? 'Budgets are stored here.' : f.budgets ? `${n(f.budgets, 'budget')} stored here.` : 'No budget yet. Fill the first sack.') },
 }
@@ -277,6 +333,14 @@ export const FRIEND_LINES: Record<string, string> = {
   toad: 'Not everyone has one. I asked.',
   fog: 'I write it down the same day. The fog is gone.',
   dragon: 'I set a treat budget. It is a small hoard, but mine.',
+  latte: 'I make my own coffee on weekdays now. Weekends are my treat.',
+  pigeon: 'I left the mailing list. My inbox is so quiet.',
+  owl: 'The small one was enough. It always was.',
+  beetle: 'I closed every little tab. Now I know what I owe.',
+  eel: 'I wait one night before I swipe. Most things can wait.',
+  crane: 'Cashback is nice. Not buying is nicer.',
+  goat: 'I climb my own hill now. The view is better.',
+  wyvern: 'Bills first, savings next, then a little fun. Payday lasts all month.',
 }
 const SIGNS: Record<string, string> = {
   town: 'Nest Meadow. Every house here is one of your money pages.',
@@ -327,7 +391,7 @@ export function talk(t: Thing, facts: WorldFacts, beaten: string[], earned: Set<
     return earned.has(x.id) ? { title: x.name, line: x.message } : { title: 'Dark statue', line: `${x.how} to light it up.` }
   }
   if (t.kind === 'daily') return { title: 'Monster of the day', line: 'A new monster stands here every day.' }
-  return { title: 'Sign', line: t.id === 'season' ? seasonFor().sign : SIGNS[t.id] }
+  return { title: 'Sign', line: t.id === 'season' ? seasonFor().sign : SIGNS[t.id] ?? AREAS.find((a) => `${a.land}-${a.id}` === t.id)!.sign }
 }
 export const landOf = (monster: string): Land => (THINGS.find((t) => t.kind === 'monster' && t.id === monster)?.land as Land | undefined) ?? landAt(1).id
 

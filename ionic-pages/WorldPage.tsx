@@ -16,7 +16,8 @@ import { BridgeSprite, EnvelopeSprite, NestSprite } from '@/components/pet/pixel
 import { SayBubble, WorldPlayers } from '@/components/pet/world-players'
 import { SoundButtons } from '@/components/pet/sound-buttons'
 import { TextBox } from '@/components/pet/text-box'
-import { CampSprite, DenSprite, GateSprite, GroundLayer, HouseSprite, LairSprite, SignSprite, TowerSprite, isHouse } from '@/components/pet/world-art'
+import { StableSprite, isRiding } from '@/components/pet/mount-art'
+import { CampSprite, DenSprite, GateSprite, GroundLayer, HouseSprite, LairSprite, MiniMap, SignSprite, TowerSprite, isHouse } from '@/components/pet/world-art'
 import { usePetGame } from '@/hooks/use-pet-game'
 import { useLiveWorld, type Other } from '@/hooks/use-live-world'
 import { useOneMapDevice } from '@/hooks/use-one-map-device'
@@ -34,7 +35,8 @@ import { LANDS } from '@/utils/page-scenes'
 import { nestStage } from '@/utils/pet-scene'
 import type { PetState } from '@/utils/pet'
 import { seasonFor } from '@/utils/seasons'
-import { MAP_H, MAP_W, PLACES, SEASON_START, THINGS, facing, isOpen, landInfo, pathTo, step, talk, tileAt, validSpot, wildFoe, type Dir, type PlaceId, type Spot, type Thing, type WorldFacts } from '@/utils/world'
+import { rideOf, rideStepMs } from '@/utils/mounts'
+import { AREAS, PLACES, areaAt, sizeOf, SEASON_START, THINGS, facing, isOpen, landInfo, pathTo, step, talk, tileAt, validSpot, wildFoe, type Dir, type PlaceId, type Spot, type Thing, type WorldFacts } from '@/utils/world'
 import { Follower } from '@/components/pet/sub-pet-art'
 
 /** Size of a tile on screen, and how long one step takes. */
@@ -103,6 +105,11 @@ function World({ state }: { state: PetState }) {
   const beaten = useRef(state.beaten)
   beaten.current = state.beaten
   const wild = useRef(0)
+  // Riding a mount makes every step quicker (utils/mounts.ts).
+  const stepMs = rideStepMs(STEP_MS, rideOf(state.drawn))
+  const pace = useRef(stepMs)
+  pace.current = stepMs
+  const keepNotice = useRef(0)
 
   // One step, then the next: the one held down, or the next one of a tapped walk.
   const go = useCallback((dir: Dir) => {
@@ -110,11 +117,24 @@ function World({ state }: { state: PetState }) {
     const turned = at.current.dir !== dir
     at.current = move.to
     setSpot(move.to)
-    setNotice(move.type === 'closed' ? { speaker: 'Closed', line: `${landInfo(move.land).name} opens at level ${landInfo(move.land).from}.` } : null)
+    // A new place's name stays up for a few steps, so it can be read while walking on.
+    if (move.type === 'closed') setNotice({ speaker: 'Closed', line: `${landInfo(move.land).name} opens at level ${landInfo(move.land).from}.` })
+    else if (--keepNotice.current <= 0) setNotice(null)
     if (move.type === 'walk') playSound('step')
     else if (move.type === 'travel') playSound('travel')
     else if (turned || move.type === 'closed') playSound('bump')
     if (move.type === 'travel') route.current = []
+    // A part of the big land walked into for the first time: say its name.
+    const area = move.type === 'walk' || move.type === 'travel' ? areaAt(move.to.land, move.to.x, move.to.y) : null
+    const world = useWorldStore.getState()
+    if (area && !world.found.includes(`${area.land}-${area.id}`)) {
+      world.find(`${area.land}-${area.id}`)
+      const of = AREAS.filter((a) => a.land === area.land)
+      const known = of.filter((a) => a.id === area.id || world.found.includes(`${a.land}-${a.id}`)).length
+      playSound('find')
+      keepNotice.current = 8
+      setNotice({ speaker: 'New place!', line: `${area.name}. ${known} of ${of.length} places in ${landInfo(area.land).name} found.` })
+    }
     // Tall grass: now and then a monster already beaten here jumps out, for a rematch and a loot roll.
     const foe = move.type === 'walk' && tileAt(move.to.land, move.to.x, move.to.y) === 'w' ? wildFoe(move.to.land, beaten.current, Math.random()) : null
     if (foe) {
@@ -130,7 +150,7 @@ function World({ state }: { state: PetState }) {
       timer.current = 0
       const next = held.current ?? route.current.shift()
       if (next) go(next)
-    }, STEP_MS)
+    }, pace.current)
   }, [history])
   const press = useCallback(
     (dir: Dir) => {
@@ -151,6 +171,17 @@ function World({ state }: { state: PetState }) {
     held.current = null
     route.current = path
     if (!timer.current && path.length) go(route.current.shift()!)
+  }
+
+  const found = useWorldStore((s) => s.found)
+  /** From the mini map: walk to the sign of an area, or its middle when it has none. */
+  const walkToArea = (id: string) => {
+    const a = AREAS.find((x) => x.land === at.current.land && x.id === id)
+    if (!a) return
+    setList(false)
+    const sign = THINGS.find((t) => t.land === a.land && t.kind === 'sign' && areaAt(t.land, t.x, t.y) === a)
+    if (sign) return walkTo(sign.x, sign.y)
+    for (let r = 0; r < 10; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (pathTo(at.current, a.x + (a.w >> 1) + dx, a.y + (a.h >> 1) + dy)) return walkTo(a.x + (a.w >> 1) + dx, a.y + (a.h >> 1) + dy)
   }
 
   useEffect(() => setSaved(spot), [spot, setSaved])
@@ -246,6 +277,8 @@ function World({ state }: { state: PetState }) {
   }, [list])
 
   const land = landInfo(spot.land)
+  const area = areaAt(spot.land, spot.x, spot.y)
+  const areaName = area && found.includes(`${area.land}-${area.id}`) ? area.name : null
   const name = state.name || 'Fico'
   const leave = () => {
     playSound('back')
@@ -258,7 +291,10 @@ function World({ state }: { state: PetState }) {
         <button type="button" onClick={leave} className="game-outline h-11 shrink-0 bg-card px-3 text-sm font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
           <span aria-hidden="true">◀{'\uFE0E'} </span>Leave
         </button>
-        <h1 className="min-w-0 flex-1 truncate font-heading text-lg leading-tight sm:text-xl text-foreground">{land.name}</h1>
+        <h1 className="min-w-0 flex-1 truncate font-heading text-lg leading-tight sm:text-xl text-foreground">
+          {land.name}
+          {areaName && <span className="block truncate font-sans text-xs font-normal text-muted-foreground">{areaName}</span>}
+        </h1>
         <button
           type="button"
           aria-pressed={!!online}
@@ -276,7 +312,7 @@ function World({ state }: { state: PetState }) {
         <SoundButtons className="max-sm:hidden" />
       </div>
 
-      <Scene key={spot.land} spot={spot} state={state} facts={facts} onTile={walkTo} others={live.others} parties={live.parties} mySay={live.mySay} />
+      <Scene key={spot.land} spot={spot} stepMs={stepMs} state={state} facts={facts} onTile={walkTo} others={live.others} parties={live.parties} mySay={live.mySay} />
 
       {/* One height for every line, so the buttons below stay under the thumb. */}
       {saying && live.status === 'on' ? (
@@ -377,7 +413,18 @@ function World({ state }: { state: PetState }) {
       {list && (
         <section aria-label="Places and lands" className="absolute inset-x-0 bottom-0 top-14 z-10 overflow-y-auto overscroll-contain border-2 border-(--ink) bg-background p-3">
           <SoundButtons className="mb-3 sm:hidden" />
-          <h2 className="px-1 font-heading text-lg text-foreground">Your pet</h2>
+          {spot.land !== 'season' && (
+            <>
+              <h2 className="px-1 font-heading text-lg text-foreground">Map of {land.name}</h2>
+              <p className="mt-1 px-1 text-xs text-muted-foreground">
+                {AREAS.filter((a) => a.land === spot.land && found.includes(`${a.land}-${a.id}`)).length} of {AREAS.filter((a) => a.land === spot.land).length} places found. Tap one to walk there.
+              </p>
+              <div className="mx-auto mt-2 max-w-xl">
+                <MiniMap spot={spot} found={found} onArea={walkToArea} />
+              </div>
+            </>
+          )}
+          <h2 className={cn('px-1 font-heading text-lg text-foreground', spot.land !== 'season' && 'mt-6')}>Your pet</h2>
           <ul className="mt-2 grid gap-2 sm:grid-cols-2">
             {PET_PAGES.map((p) => (
               <li key={p.href}>
@@ -421,7 +468,7 @@ function World({ state }: { state: PetState }) {
 }
 
 /** The land under a camera that follows the pet and stops at the edges. */
-function Scene({ spot, state, facts, onTile, others, parties, mySay }: { spot: Spot; state: PetState; facts: WorldFacts; onTile: (x: number, y: number) => void; others: Other[]; parties: Look['parties']; mySay: string | null }) {
+function Scene({ spot, stepMs, state, facts, onTile, others, parties, mySay }: { spot: Spot; stepMs: number; state: PetState; facts: WorldFacts; onTile: (x: number, y: number) => void; others: Other[]; parties: Look['parties']; mySay: string | null }) {
   const view = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState<{ w: number; h: number } | null>(null)
   useLayoutEffect(() => {
@@ -432,8 +479,8 @@ function Scene({ spot, state, facts, onTile, others, parties, mySay }: { spot: S
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
-  const W = MAP_W * TILE
-  const H = MAP_H * TILE
+  const W = sizeOf(spot.land).w * TILE
+  const H = sizeOf(spot.land).h * TILE
   const cam = (pos: number, room: number, full: number) => (room >= full ? (room - full) / 2 : Math.min(0, Math.max(room - full, room / 2 - (pos + 0.5) * TILE)))
   const cx = size ? cam(spot.x, size.w, W) : 0
   const cy = size ? cam(spot.y, size.h, H) : 0
@@ -450,13 +497,13 @@ function Scene({ spot, state, facts, onTile, others, parties, mySay }: { spot: S
       className="relative min-h-40 flex-1 cursor-pointer touch-manipulation overflow-hidden border-2 border-(--ink) bg-[#1B2A41]"
     >
       {size && (
-        <div className={slide} style={{ position: 'absolute', width: W, height: H, transform: `translate(${Math.round(cx)}px, ${Math.round(cy)}px)`, transitionDuration: `${STEP_MS}ms` }}>
+        <div className={slide} style={{ position: 'absolute', width: W, height: H, transform: `translate(${Math.round(cx)}px, ${Math.round(cy)}px)`, transitionDuration: `${stepMs}ms` }}>
           <GroundLayer land={spot.land} />
           <Things land={spot.land} facts={facts} beaten={state.beaten} earned={state.earned} bosses={state.bosses} parties={parties} dailySprite={dailyFoe(format(new Date(), 'yyyy-MM-dd'), state.level).monster.sprite!} dailyNow={dailyState(state.dayCounted, state.dailyToday)} />
           <WorldPlayers others={others} tile={TILE} stepMs={STEP_MS} turn={TURN} />
-          <div className={slide} style={{ position: 'absolute', zIndex: spot.y * 2 + 3, width: TILE, height: TILE, transform: `translate(${spot.x * TILE}px, ${spot.y * TILE}px)`, transitionDuration: `${STEP_MS}ms` }}>
-            <div key={`${spot.x},${spot.y}`} className="world-hop absolute -left-2 bottom-0 h-20 w-16">
-              <PixelPet piece={state.look} wear={state.drawn} spin={false} facing={TURN[spot.dir]} className="h-full w-full" />
+          <div className={slide} style={{ position: 'absolute', zIndex: spot.y * 2 + 3, width: TILE, height: TILE, transform: `translate(${spot.x * TILE}px, ${spot.y * TILE}px)`, transitionDuration: `${stepMs}ms` }}>
+            <div key={`${spot.x},${spot.y}`} className={cn('world-hop absolute bottom-0', isRiding(state.drawn) ? '-left-12 h-36 w-36' : '-left-2 h-20 w-16')}>
+              <PixelPet ride piece={state.look} wear={state.drawn} spin={false} facing={TURN[spot.dir]} className="h-full w-full" />
               <Follower wear={state.drawn} />
             </div>
             {mySay && (
@@ -530,6 +577,7 @@ function ThingArt({ t, facts, beaten, earned, bosses, daily }: { t: Thing; facts
   const id = t.id as PlaceId
   if (id === 'camp') return <CampSprite className="h-24 w-auto" />
   if (id === 'den') return <DenSprite className="h-24 w-auto" />
+  if (id === 'stable') return <StableSprite className="h-24 w-auto" />
   if (id === 'lair') return <LairSprite className="h-24 w-auto" />
   if (id === 'tower') return <TowerSprite className="-mb-1 h-36 w-auto max-w-none" />
   if (isHouse(id))
@@ -556,7 +604,7 @@ function ThingArt({ t, facts, beaten, earned, bosses, daily }: { t: Thing; facts
 }
 
 /** Four arrows to hold down. */
-function Pad({ onPress, onRelease }: { onPress: (d: Dir) => void; onRelease: (d?: Dir) => void }) {
+export function Pad({ onPress, onRelease }: { onPress: (d: Dir) => void; onRelease: (d?: Dir) => void }) {
   const arrow = (dir: Dir, mark: string, place: string) => (
     <button
       type="button"

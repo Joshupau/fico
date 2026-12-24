@@ -12,7 +12,7 @@ import { supabaseServer } from '@/utils/supabase-client'
 import { bossById } from '@/utils/bosses'
 import type { Land } from '@/utils/page-scenes'
 import { REST, isIn, replayTeam, type Seat, type TeamMove } from '@/utils/team-battle'
-import { MAP_H, MAP_W, bossThings, canStand, type Dir } from '@/utils/world'
+import { bossThings, canStand, type Dir } from '@/utils/world'
 
 const demo = () => (process.env.NODE_ENV !== 'production' && process.env.NEXT_PUBLIC_DEMO === 'on') || process.env.NEXT_PUBLIC_DEMO_FALLBACK === 'on'
 
@@ -218,8 +218,9 @@ function demoWorld(land: Land, onMessage: (m: WorldMessage) => void): WorldLink 
   const boss = bossThings().find((t) => t.land === land)?.id
   const spot = () => {
     for (;;) {
-      const x = rand(MAP_W)
-      const y = rand(MAP_H)
+      // Near town, where a demo player starts, so the bots are easy to see on a big land.
+      const x = rand(18)
+      const y = rand(14)
       if (canStand(land, x, y)) return { x, y }
     }
   }

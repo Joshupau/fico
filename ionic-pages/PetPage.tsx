@@ -183,7 +183,7 @@ export function PetDressPage() {
           const owned = CLOTHES.filter((c) => owns(c, state.level, state.earned))
           // Unlocked pieces first, then locked ones in the order they unlock (sort is stable).
           const shown = CLOTHES.filter((c) => slot === 'all' || c.slot === slot).sort((a, b) => Number(owns(b, state.level, state.earned)) - Number(owns(a, state.level, state.earned)))
-          const wear = (id: string) => save({ wearing: outfit(toggleWear(state.wearing, id), state.color, state.buddy) })
+          const wear = (id: string) => save({ wearing: outfit(toggleWear(state.wearing, id), state.color, state.buddy, state.ride) })
           const current = PET_COLORS.find((c) => c.id === state.color) ?? PET_COLORS[0]
           return (
             <>
@@ -191,7 +191,7 @@ export function PetDressPage() {
                 <Stage state={state} onName={() => setNaming(true)} height="h-60" />
                 <button
                   type="button"
-                  onClick={() => save({ wearing: outfit([], state.color, state.buddy) })}
+                  onClick={() => save({ wearing: outfit([], state.color, state.buddy, state.ride) })}
                   disabled={state.wearing.length === 0}
                   className="absolute bottom-3 right-3 rounded-full bg-background/70 px-3 py-1.5 text-xs font-medium text-muted-foreground transition-opacity hover:text-foreground disabled:opacity-40"
                 >
@@ -234,7 +234,7 @@ export function PetDressPage() {
                           aria-pressed={on}
                           disabled={!!lock}
                           aria-label={lock ? `${c.name}, locked: ${lock}` : undefined}
-                          onClick={() => save({ wearing: outfit(state.wearing, c.id, state.buddy) })}
+                          onClick={() => save({ wearing: outfit(state.wearing, c.id, state.buddy, state.ride) })}
                           className={cn(
                             'grid min-h-16 justify-items-center gap-1 rounded-2xl border px-1 py-2 transition-transform duration-(--dur-press) active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
                             on ? 'border-gold bg-gold/10' : 'border-border bg-card',

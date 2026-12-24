@@ -1,6 +1,7 @@
 // The walkable world: maps, walking, exits and what things say. Run: npx tsx scripts/test-world.mts
-import { FRIEND_LINES, MAP_H, MAP_W, PLACES, START, THINGS, TILES, canStand, facing, isOpen, pathTo, step, talk, thingAt, validSpot, type Spot, type WorldFacts } from '../utils/world'
+import { FIRST_TILES as FIRST, FRIEND_LINES, MAP_H, MAP_W, PLACES, START, THINGS, TILES, canStand, facing, isOpen, pathTo, step, talk, thingAt, validSpot, type Spot, type WorldFacts } from '../utils/world'
 import { LANDS } from '../utils/page-scenes'
+import { AREAS, areaAt } from '../utils/world-map'
 import { MONSTERS } from '../utils/battle'
 import { MAX_LEVEL, TROPHIES } from '../utils/pet'
 
@@ -16,6 +17,14 @@ const walk = (at: Spot, x: number, y: number, level = MAX_LEVEL) => {
 }
 
 for (const l of LANDS) check(`${l.name} is ${MAP_W} by ${MAP_H}`, TILES[l.id].length === MAP_H && TILES[l.id].every((r) => r.length === MAP_W), TILES[l.id].map((r) => r.length))
+check('the lands are ten times as big as they were', (LANDS.length * MAP_W * MAP_H) / (LANDS.length * 18 * 14) >= 10)
+check('each land has one way in and one way on', LANDS.every((l, i) => TILES[l.id].join('').split('<').length - 1 === (i ? 1 : 0) && TILES[l.id].join('').split('>').length - 1 === (i < LANDS.length - 1 ? 1 : 0)))
+// The first maps are kept in the top left, so saved spots and everything on them stay put. Only a few
+// tiles on their edge became roads into the rest of the land.
+for (const l of LANDS) check(`${l.name} keeps its first map`, FIRST[l.id].every((row, y) => [...row].every((c, x) => TILES[l.id][y][x] === (c === '>' ? ':' : c) || TILES[l.id][y][x] === ':')))
+check('every area has a name and its sign', AREAS.every((a) => a.name && (THINGS.some((t) => t.kind === 'sign' && t.id === `${a.land}-${a.id}` && areaAt(t.land, t.x, t.y) === a) || !a.sign)))
+check('signs and new monsters stand beside a road', THINGS.filter((t) => t.kind !== 'place' && (t.x >= 18 || t.y >= 14)).every((t) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => ':='.includes(TILES[t.land][t.y + dy]?.[t.x + dx] ?? 'T'))))
+check('the Den keeps its front clear and the Stable stands on the spot kept for it by town', thingAt('meadow', 10, 3) === null && thingAt('meadow', 19, 2)?.id === 'stable' && [19, 20].every((x) => canStand('meadow', x, 4)) && [18, 21, 22].every((x) => [1, 2, 3].every((y) => canStand('meadow', x, y))))
 for (const t of THINGS) {
   let clear = true
   for (let y = t.y; y < t.y + t.h; y++) for (let x = t.x; x < t.x + t.w; x++) if ('T^~<>'.includes(TILES[t.land][y][x]) || thingAt(t.land, x, y) !== t) clear = false
@@ -45,7 +54,7 @@ for (const l of [...LANDS].reverse().slice(0, -1)) {
   check(`back from ${l.name}`, at.land === LANDS[LANDS.indexOf(l) - 1].id, at)
 }
 
-const gate = walk(START, 16, 4, 1)
+const gate = walk(START, MAP_W - 2, TILES.meadow.findIndex((r) => r.includes('>')), 1)
 check('a land above your level stays closed', step(gate, 'right', 1).type === 'closed' && step(gate, 'right', 2).type === 'closed')
 check('and opens at its level', step(gate, 'right', 3).type === 'travel')
 check('walking into a wall only turns', step({ ...START, x: 1, y: 5 }, 'left', 1).type === 'bump' && step({ ...START, x: 1, y: 5 }, 'left', 1).to.x === 1)

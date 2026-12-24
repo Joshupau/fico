@@ -1,6 +1,8 @@
 'use client'
 
 import Image from 'next/image'
+import { SantaHat } from '@/components/santa-hat'
+import { useChristmas } from '@/components/festive-layer'
 import { useState } from 'react'
 import { useHistory } from 'react-router-dom'
 import {
@@ -52,6 +54,7 @@ const TOTAL_STEPS = 5
 // ─── Main component ───────────────────────────────────────────────────────────
 
 export function OnboardingPage() {
+  const christmas = useChristmas()
   const [step, setStep] = useState(0)
   const history = useHistory()
 
@@ -118,8 +121,9 @@ export function OnboardingPage() {
           {step === 0 && (
             <div className="flex flex-col items-center text-center animate-fade-in">
               <div className="relative mb-7">
-                <div className="w-24 h-24 rounded-[28px] overflow-hidden shadow-xl flex items-center justify-center">
+                <div className="relative w-24 h-24 rounded-[28px] overflow-hidden shadow-xl flex items-center justify-center">
                   <Image src="/icon-512.png" alt="Fico" width={96} height={96} className="h-24 w-24 object-cover" />
+                  {christmas && <SantaHat />}
                 </div>
                 <div className="absolute -bottom-1.5 -right-1.5 w-8 h-8 bg-emerald-500 rounded-full flex items-center justify-center shadow-lg">
                   <Sparkles className="w-4 h-4 text-white" />

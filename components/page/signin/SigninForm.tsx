@@ -1,6 +1,8 @@
 'use client'
 
 import Image from 'next/image'
+import { SantaHat } from '@/components/santa-hat'
+import { useChristmas } from '@/components/festive-layer'
 import { useEffect, useState } from 'react'
 import { Eye, EyeOff, X } from '@/components/ui/icons'
 import { Link } from 'react-router-dom'
@@ -17,6 +19,7 @@ import { useSettingsStore } from '@/store/settings-store'
 const isSupabase = () => process.env.NEXT_PUBLIC_BACKEND === 'supabase'
 
 export function SigninForm() {
+  const christmas = useChristmas()
   const [showPassword, setShowPassword] = useState(false)
   const [usernameVal, setUsernameVal] = useState('')
   const [passwordVal, setPasswordVal] = useState('')
@@ -82,7 +85,7 @@ export function SigninForm() {
     <div className="w-full max-w-sm mx-auto">
       {/* Logo & heading */}
       <div className="flex flex-col items-center mb-8">
-        <div className="w-[72px] h-[72px] rounded-[20px] overflow-hidden mb-5 shadow-md flex items-center justify-center">
+        <div className="relative w-[72px] h-[72px] rounded-[20px] overflow-hidden mb-5 shadow-md flex items-center justify-center">
           <Image
             src="/icon-512.png"
             alt="Fico"
@@ -90,6 +93,7 @@ export function SigninForm() {
             height={72}
             className="w-[72px] h-[72px] object-cover"
           />
+          {christmas && <SantaHat />}
         </div>
         <h1 className="text-[28px] font-bold text-gray-900 dark:text-white leading-tight">Log in or sign up</h1>
         <p className="text-sm text-gray-500 dark:text-zinc-400 mt-1.5">Manage your finances with Fico</p>

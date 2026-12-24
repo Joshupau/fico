@@ -27,6 +27,7 @@ export const PAGE_TITLES: Record<string, string> = {
   '/pet/milestones': 'Trail',
   '/pet/friends': 'Friends',
   '/pet/den': 'Den',
+  '/pet/stable': 'Stable',
   '/pet': 'Pet',
   '/talents': 'Talent tree',
   '/budgets': 'Budgets',
@@ -51,7 +52,7 @@ export const isNavItemActive = (item: NavItem, pathname: string) =>
 
 /** Where the mobile back arrow goes: a fight met on the Map goes back there, the pet's own pages to the pet, the rest to Manage. */
 export const backTarget = (pathname: string, search = ''): { href: string; label: string } =>
-  (pathname === '/pet/battle' && new URLSearchParams(search).has('fight')) || pathname === '/pet/den' ? { href: '/pet/world', label: 'Back to Map' } : pathname.startsWith('/pet/') ? { href: '/pet', label: 'Back to Pet' } : { href: '/manage', label: 'Back to Manage' }
+  (pathname === '/pet/battle' && new URLSearchParams(search).has('fight')) || pathname === '/pet/den' || pathname === '/pet/stable' ? { href: '/pet/world', label: 'Back to Map' } : pathname.startsWith('/pet/') ? { href: '/pet', label: 'Back to Pet' } : { href: '/manage', label: 'Back to Manage' }
 
 export const isManageSubRoute = (pathname: string) => MANAGE_ROUTES.some((href) => matches(pathname, href))
 

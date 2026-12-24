@@ -6,7 +6,7 @@
 // missed day costs nothing: tomorrow there is a new one. Its strength reads the level, never an amount.
 // The first win of a day is kept as `daily:<day>` in pets.earned and pays XP_PER_DAILY on a counted day.
 
-import { MONSTERS, type BattleRules, type Kind, type Monster } from './battle'
+import { FIRST_MONSTERS as MONSTERS, type BattleRules, type Kind, type Monster } from './battle'
 import { BOSSES } from './bosses'
 
 export { XP_PER_DAILY } from './pet'

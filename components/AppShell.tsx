@@ -49,6 +49,7 @@ import LiveBattlePage from '@/ionic-pages/LiveBattlePage';
 import TeamBattlePage from '@/ionic-pages/TeamBattlePage';
 import RaidsPage from '@/ionic-pages/RaidsPage';
 import DenPage from '@/ionic-pages/DenPage';
+import StablePage from '@/ionic-pages/StablePage';
 import WorldBossPage from '@/ionic-pages/WorldBossPage';
 import FriendChatPage from '@/ionic-pages/FriendChatPage';
 import RanksPage from '@/ionic-pages/RanksPage';
@@ -59,6 +60,7 @@ import { rememberReferral } from '@/utils/referral';
 import { TransactionsPage } from '@/ionic-pages/TransactionsPage';
 import { WalletsPage } from '@/ionic-pages/WalletsPage';
 import { FicoLoading } from '@/components/ui/fico-loading';
+import { Snowfall } from '@/components/festive-layer';
 
 /** Pages that need a signed-in user wait for the session check, then render or go to sign-in. */
 function withAuth<P extends object>(Page: React.ComponentType<P>) {
@@ -116,6 +118,7 @@ const GuardedLiveBattle = withAuth(LiveBattlePage);
 const GuardedTeamBattle = withAuth(TeamBattlePage);
 const GuardedRaids = withAuth(RaidsPage);
 const GuardedDen = withAuth(DenPage);
+const GuardedStable = withAuth(StablePage);
 const GuardedWorldBoss = withAuth(WorldBossPage);
 const GuardedFriendChat = withAuth(FriendChatPage);
 const GuardedRanks = withAuth(RanksPage);
@@ -210,6 +213,7 @@ function AppShellInner() {
           <Route exact path="/pet/team" component={GuardedTeamBattle} />
           <Route exact path="/pet/raids" component={GuardedRaids} />
           <Route exact path="/pet/den" component={GuardedDen} />
+          <Route exact path="/pet/stable" component={GuardedStable} />
           <Route exact path="/pet/world-boss" component={GuardedWorldBoss} />
           <Route exact path="/pet/chat" component={GuardedFriendChat} />
           <Route exact path="/pet/ranks" component={GuardedRanks} />
@@ -221,6 +225,7 @@ function AppShellInner() {
         </IonRouterOutlet>
       </div>
       <UpdateBar />
+      <Snowfall />
       {/* The chat button would sit on the cards during a battle, and on the map's buttons. */}
       {!fullScreen && !['/pet/battle', '/pet/world', '/pet/live', '/pet/team', '/pet/tower'].includes(location.pathname) && <FloatingAgent />}
       {isAuthenticated && !onCallback && <AppBadge />}
