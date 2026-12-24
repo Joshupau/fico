@@ -54,7 +54,7 @@ export const ROOM_START: RoomSpot = { x: DOOR.x, y: DOOR.y - 1, dir: 'up' }
 
 export const roomTile = (x: number, y: number) => TILES[y]?.[x] ?? '#'
 export const roomThingAt = (x: number, y: number) => ROOM_THINGS.find((t) => x >= t.x && x < t.x + t.w && y >= t.y && y < t.y + t.h) ?? null
-const canStand = (x: number, y: number) => (roomTile(x, y) === '.' || roomTile(x, y) === 'D') && !roomThingAt(x, y)
+export const roomCanStand = (x: number, y: number) => (roomTile(x, y) === '.' || roomTile(x, y) === 'D') && !roomThingAt(x, y)
 
 export type RoomMove = { type: 'walk' | 'bump'; to: RoomSpot } | { type: 'leave'; to: RoomSpot }
 
@@ -62,7 +62,7 @@ export type RoomMove = { type: 'walk' | 'bump'; to: RoomSpot } | { type: 'leave'
 export function roomStep(at: RoomSpot, dir: Dir): RoomMove {
   const x = at.x + STEP[dir][0]
   const y = at.y + STEP[dir][1]
-  if (!canStand(x, y)) return { type: 'bump', to: { ...at, dir } }
+  if (!roomCanStand(x, y)) return { type: 'bump', to: { ...at, dir } }
   if (roomTile(x, y) === 'D') return { type: 'leave', to: { x, y, dir } }
   return { type: 'walk', to: { x, y, dir } }
 }
@@ -78,7 +78,7 @@ export function roomFacing(at: RoomSpot): RoomThing['id'] | 'door' | null {
 /** Steps to a floor tile, or up to a thing and turned toward it. Never walks out of the door. Null when there is no way. */
 export function roomPath(at: RoomSpot, x: number, y: number): Dir[] | null {
   const goal = roomThingAt(x, y)
-  if (!goal && (!canStand(x, y) || roomTile(x, y) === 'D')) return null
+  if (!goal && (!roomCanStand(x, y) || roomTile(x, y) === 'D')) return null
   const key = (a: number, b: number) => b * ROOM_W + a
   const from = new Map<number, { prev: number; dir: Dir } | null>([[key(at.x, at.y), null]])
   const queue: [number, number][] = [[at.x, at.y]]
@@ -94,7 +94,7 @@ export function roomPath(at: RoomSpot, x: number, y: number): Dir[] | null {
     for (const d of dirs) {
       const nx = cx + STEP[d][0]
       const ny = cy + STEP[d][1]
-      if (!canStand(nx, ny) || roomTile(nx, ny) === 'D' || from.has(key(nx, ny))) continue
+      if (!roomCanStand(nx, ny) || roomTile(nx, ny) === 'D' || from.has(key(nx, ny))) continue
       from.set(key(nx, ny), { prev: key(cx, cy), dir: d })
       queue.push([nx, ny])
     }
