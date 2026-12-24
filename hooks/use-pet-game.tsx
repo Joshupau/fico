@@ -20,12 +20,14 @@ import {
   evaluate,
   isTrophy,
   lookFor,
+  outfit,
   trophyById,
   type Look,
   type PetFacts,
   type PetRow,
   type PetState,
 } from '@/utils/pet'
+import { giftMount, rideSpeedPct, rideTag } from '@/utils/mounts'
 
 const today = () => format(new Date(), 'yyyy-MM-dd')
 
@@ -61,18 +63,37 @@ export function usePetGame({ drive = false }: { drive?: boolean } = {}): PetGame
   useEffect(() => {
     if (!drive || !pet || !state || !facts || busy || Date.now() - failedAt < 60_000) return
     const levelUp = state.level > pet.levelSeen
-    if (state.fresh.length === 0 && !levelUp) return
+    // A gift mount for opening Fico on its day (Santa's Sleigh on December 25).
+    const gift = giftMount(day, pet.earned)
+    if (state.fresh.length === 0 && !levelUp && !gift) return
     busy = true
 
-    const earned = { ...pet.earned }
+    const earned = { ...pet.earned, ...gift?.patch }
     for (const k of state.fresh) earned[k] = day
-    const patch = { ...(state.fresh.length ? { earned } : {}), ...(levelUp ? { levelSeen: state.level } : {}) }
+    const patch = { ...(state.fresh.length || gift ? { earned } : {}), ...(levelUp ? { levelSeen: state.level } : {}) }
     savePet(queryClient, patch)
       .then(() => {
         const name = () => currentPetName(queryClient)
         const trophies = state.fresh.filter(isTrophy).map((id) => trophyById(id)!)
         const achievements = state.fresh.filter((id) => !isTrophy(id)).map((id) => achievementById(id)!)
 
+        if (gift) {
+          const tag = rideTag({ mount: gift.mount, shiny: false })!
+          playSound('chest')
+          celebrate({
+            kind: 'confetti',
+            title: () => `Merry Christmas, ${name()}!`,
+            message: `A gift for opening Fico today: ${gift.mount.name}. Ride it on the Map, ${rideSpeedPct(gift.mount.rarity)}% faster than walking.`,
+            highlight: 'New mount',
+            extra: 'It waits for you at the Stable.',
+            art: <PixelPet piece={lookFor(state.level)} wear={[...state.drawn.filter((w) => !w.startsWith('ride:')), tag]} ride className="mx-auto h-40 w-44" />,
+            actionLabel: 'Ride it now',
+            onAction: () => {
+              savePet(queryClient, { wearing: outfit(state.wearing, state.color, state.buddy, tag) }).catch(() => {})
+              history.push('/pet/world')
+            },
+          })
+        }
         if (achievements.length || trophies.length) playSound('badge')
         // Small news: a toast.
         const shown = achievements

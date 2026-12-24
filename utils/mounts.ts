@@ -30,9 +30,11 @@ export const MOUNT_RARITY: Record<MountRarity, { speed: number; hp: number; bloc
 }
 
 /** The body the art draws, with its own head piece. */
-export type MountShape = 'pony' | 'goat' | 'stag' | 'ram' | 'boar' | 'ox' | 'moose' | 'yak' | 'reindeer' | 'moto' | 'car' | 'jeep' | 'mini'
+export type MountShape = 'pony' | 'goat' | 'stag' | 'ram' | 'boar' | 'ox' | 'moose' | 'yak' | 'reindeer' | 'moto' | 'car' | 'jeep' | 'mini' | 'sleigh'
 
 export type MountFrom = { wild: string } | { boss: string } | { foe: string }
+/** Where a mount comes from: a roll after a win, or a gift on a date (`MM-dd`) to everyone who opens Fico that day. */
+export type MountSource = MountFrom | { gift: string }
 
 export interface Mount {
   id: string
@@ -42,7 +44,7 @@ export interface Mount {
   /** Body, dark edge and mane colors. */
   colors: [string, string, string]
   /** Found with wild monsters in this land's tall grass, carried by this boss, or won from this monster. */
-  from: MountFrom
+  from: MountSource
   /** Chance that one counted find rolls it. */
   chance: number
   about: string
@@ -61,10 +63,14 @@ export const MOUNTS: Mount[] = [
   { id: 'jeep', name: 'Toad Trailer', rarity: 'epic', shape: 'jeep', colors: ['#5E7F3A', '#26282E', '#BFE6FF'], from: { foe: 'toad' }, chance: 0.02, about: 'Goes off the trend road, through any mud.' },
   { id: 'moto', name: 'Fog Rider', rarity: 'epic', shape: 'moto', colors: ['#1D63B5', '#2A2F3A', '#C9D2DE'], from: { foe: 'fog' }, chance: 0.02, about: 'A little motorcycle that never skips a receipt stop.' },
   { id: 'car', name: 'Treat Cruiser', rarity: 'legendary', shape: 'car', colors: ['#C81E1E', '#24272F', '#BFE6FF'], from: { foe: 'dragon' }, chance: 0.01, about: 'The Splurge Dragon\u2019s sports car, with a rear wing. Paid for in full.' },
+  { id: 'sleigh', name: 'Santa\u2019s Sleigh', rarity: 'epic', shape: 'sleigh', colors: ['#C8102E', '#E8B023', '#1E7A44'], from: { gift: '12-25' }, chance: 0, about: 'A Christmas gift for everyone who opens Fico on December 25. The sack is still full.' },
   { id: 'yak', name: 'Cloud Yak', rarity: 'legendary', shape: 'yak', colors: ['#F4F1FA', '#5C5578', '#C9B8F0'], from: { boss: 'colossus' }, chance: 0.01, about: 'Walks on the clouds above Fan Summit.' },
 ]
 /** Rides with wheels: driven, not ridden. */
 export const hasWheels = (m: Mount) => m.shape === 'moto' || m.shape === 'car' || m.shape === 'jeep' || m.shape === 'mini'
+/** Rides drawn as vehicles (wheels or runners), a little smaller than the animals. */
+export const isVehicle = (m: Mount) => hasWheels(m) || m.shape === 'sleigh'
+export const isGift = (m: Mount): m is Mount & { from: { gift: string } } => 'gift' in m.from
 export const mountById = (id: string) => MOUNTS.find((m) => m.id === id)
 export const mountOfLand = (land: string) => MOUNTS.find((m) => 'wild' in m.from && m.from.wild === land)
 export const mountOfBoss = (boss: string) => MOUNTS.find((m) => 'boss' in m.from && m.from.boss === boss)
@@ -73,6 +79,16 @@ export const mountRarityName = (r: MountRarity) => SUB_RARITY[r].name
 
 const key = (id: string, shiny: boolean) => `mount:${id}${shiny ? ':shiny' : ''}`
 export const ownsMount = (id: string, shiny: boolean, earned: Record<string, string>) => key(id, shiny) in earned
+
+/**
+ * The gift mount for this local day (`yyyy-MM-dd`), when it isn't owned yet. Just opening Fico that day is
+ * enough: a gift for everyone, so it reads no amount and needs no log. `patch` goes into `earned`.
+ */
+export function giftMount(today: string, earned: Record<string, string>): { mount: Mount; patch: Record<string, string> } | null {
+  const mount = MOUNTS.find((m) => isGift(m) && m.from.gift === today.slice(5))
+  if (!mount || ownsMount(mount.id, false, earned)) return null
+  return { mount, patch: { [key(mount.id, false)]: today } }
+}
 
 export interface Ride {
   mount: Mount

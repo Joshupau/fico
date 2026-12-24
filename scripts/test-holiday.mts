@@ -1,4 +1,5 @@
 // The Christmas look's dates and snowfall. Run: npx tsx scripts/test-holiday.mts
+import { FESTIVE_SOUNDS, SOUNDS, soundFor, type SoundName } from '../lib/sound'
 import { flakeAt, flakeCount, isChristmasTime, makeFlake, stepFlake } from '../utils/holiday'
 
 let failures = 0
@@ -28,6 +29,18 @@ const back = stepFlake(f, 0.016, 390, 844, rand)
 check('one that falls off the bottom comes back at the top', back.y < 0)
 const at = flakeAt(flakes[3])
 check('drawn on whole pixels', Number.isInteger(at.x) && Number.isInteger(at.y))
+
+// --- Christmas sounds ---------------------------------------------------------------------------
+const festive = Object.keys(FESTIVE_SOUNDS) as SoundName[]
+check('every bells sound replaces a real sound', festive.length >= 10 && festive.every((n) => n in SOUNDS))
+check('bells in season, the usual sounds after', soundFor('coin', new Date(2026, 11, 24)) === FESTIVE_SOUNDS.coin && soundFor('coin', new Date(2027, 0, 7)) === SOUNDS.coin)
+check('battle hits keep their usual sound', soundFor('hit', new Date(2026, 11, 24)) === SOUNDS.hit && soundFor('bump', new Date(2026, 11, 24)) === SOUNDS.bump)
+const notes = festive.flatMap((n) => FESTIVE_SOUNDS[n]!.map((x) => [n, x] as const))
+check('bells notes are playable', notes.every(([, [, a, b, at, len, vol]]) => a > 0 && b > 0 && at >= 0 && len > 0 && vol > 0 && vol <= 0.3), notes.find(([, [, a, b, at, len, vol]]) => !(a > 0 && b > 0 && at >= 0 && len > 0 && vol > 0 && vol <= 0.3)))
+const longest = (n: SoundName) => Math.max(...(FESTIVE_SOUNDS[n] ?? []).map(([, , , at, len]) => at + len))
+const usual = (n: SoundName) => Math.max(...(SOUNDS[n] as [string, number, number, number, number, number][]).map(([, , , at, len]) => at + len))
+check('bells are about as long as the usual sound', festive.every((n) => longest(n) <= usual(n) + 0.5), festive.map((n) => [n, longest(n), usual(n)]))
+check('taps stay short', longest('select') <= 0.15 && longest('step') <= 0.06)
 
 if (failures) {
   console.log(`\n${failures} failed`)
