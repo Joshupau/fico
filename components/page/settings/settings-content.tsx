@@ -476,7 +476,7 @@ export function SettingsPageContent() {
         <Row
           icon={<Volume2 className="size-[18px]" />}
           label="Sounds"
-          hint="Coins, chests, steps and battle hits"
+          hint={christmas ? 'Played on sleigh bells for Christmas, until 6 January' : 'Coins, chests, steps and battle hits'}
           control={<Toggle checked={sound.effects} onChange={sound.setEffects} label="Game sounds" />}
         />
         <Row
