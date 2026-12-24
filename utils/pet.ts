@@ -69,6 +69,8 @@ export interface Clothing {
   trophy?: TrophyId
   /** A season boss (utils/seasons.ts) gives it with its first win, and the month it is fought in. */
   season?: { boss: string; month: string }
+  /** Given on this floor of the endless tower (utils/tower.ts TOWER_REWARDS). */
+  tower?: number
 }
 
 /** Every piece, and what unlocks it. Two pieces per level from 2 to 8. Ids match pixel-fico's dress(). */
@@ -103,6 +105,9 @@ export const CLOTHES: Clothing[] = [
   { id: 'wings', name: 'Angel wings', em: '😇', slot: 'back', trophy: 'shield' },
   { id: 'gown', name: 'Ball gown', em: '💃', slot: 'body', trophy: 'peacock' },
   { id: 'friendscarf', name: 'Friendship scarf', em: '🤝', slot: 'neck', ach: 'invite' },
+  // From the endless tower's reward floors.
+  { id: 'helm', name: 'Knight helm', em: '⛑️', slot: 'head', tower: 25 },
+  { id: 'banner', name: 'Tower banner', em: '🚩', slot: 'back', tower: 45 },
   // One per monthly season, from that season's boss.
   { id: 'sparkles', name: 'Sparkle specs', em: '🎆', slot: 'face', season: { boss: 'wraith', month: 'January' } },
   { id: 'locket', name: 'Heart locket', em: '💝', slot: 'neck', season: { boss: 'cupid', month: 'February' } },
@@ -136,6 +141,8 @@ export const PET_COLORS = [
   { id: 'aurora', name: 'Aurora', body: '#2BB3A0', accent: '#C78BFF', from: 'loot:aurora' },
   { id: 'sunset', name: 'Sunset', body: '#F0703C', accent: '#FFD36B', from: 'loot:sunset' },
   { id: 'starlight', name: 'Starlight', body: '#22205C', accent: '#FFE27A', from: 'loot:starlight' },
+  { id: 'granite', name: 'Granite', body: '#7C8794', accent: '#E9C46A', from: 'tower:15' },
+  { id: 'beacon', name: 'Beacon', body: '#0F5E63', accent: '#FFB347', from: 'tower:35' },
 ] as const
 export type PetColor = (typeof PET_COLORS)[number]['id']
 
@@ -148,6 +155,7 @@ export const ownsColor = (id: string, earned: Record<string, string>) => {
 export const colorLock = (id: string): string | null => {
   const c = PET_COLORS.find((x) => x.id === id)
   if (!c || !('from' in c)) return null
+  if (c.from.startsWith('tower:')) return `Tower floor ${c.from.slice(6)}`
   return c.from.startsWith('boss:') ? 'Beat a boss' : c.id === 'starlight' ? 'Beat a world boss' : 'Win a raid'
 }
 
@@ -464,8 +472,8 @@ export function evaluate(pet: PetRow, facts: PetFacts, today: string): PetState 
   const { streak, best } = streaks([...facts.loggedDays, ...facts.activeDays], today, [...noSpend, ...shielded])
   const now = satisfied(pet, facts, best, today)
   const earned = new Set<string>([...Object.keys(pet.earned).filter((k) => TROPHY_IDS.has(k) || ACH_BY_ID.has(k)), ...now])
-  // Season outfits are owned through the season boss's first win.
-  const withBosses = new Set([...earned, ...Object.keys(pet.earned).filter((k) => k.startsWith('boss:'))])
+  // Season outfits are owned through the season boss's first win, tower outfits through their floor.
+  const withBosses = new Set([...earned, ...Object.keys(pet.earned).filter((k) => k.startsWith('boss:') || k.startsWith('tower:'))])
   const fresh = [...now].filter((k) => !(k in pet.earned))
   const days = new Set(facts.loggedDays).size
   const real = new Set([...facts.loggedDays, ...noSpend])
@@ -556,11 +564,12 @@ export function feed(state: Pick<PetState, 'pct' | 'levelSpan' | 'isMax'>, logge
 }
 
 export const owns = (c: Clothing, level: number, earned: Set<string>) =>
-  !!(c.start || (c.level && level >= c.level) || (c.ach && earned.has(c.ach)) || (c.trophy && earned.has(c.trophy)) || (c.season && earned.has(`boss:${c.season.boss}`)))
+  !!(c.start || (c.level && level >= c.level) || (c.ach && earned.has(c.ach)) || (c.trophy && earned.has(c.trophy)) || (c.season && earned.has(`boss:${c.season.boss}`)) || (c.tower && earned.has(`tower:${c.tower}`)))
 
 export function lockText(c: Clothing): string {
   if (c.level) return `Level ${c.level}`
   if (c.season) return `${c.season.month} boss`
+  if (c.tower) return `Tower floor ${c.tower}`
   if (c.ach) {
     const a = ACH_BY_ID.get(c.ach)!
     return a.short ?? a.name
