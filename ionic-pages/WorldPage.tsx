@@ -48,6 +48,7 @@ const KEYS: Record<string, Dir> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft:
 /** Game pages that used to sit on Manage. The map is now their one way in. */
 const PET_PAGES = [
   { name: 'Pet', href: '/pet', line: 'Level up, dress up and see your trophies.' },
+  { name: 'Stats', href: '/pet/stats', line: 'HP, hits, block and speed, where each comes from, and your records.' },
   { name: 'Battle', href: '/pet/battle', line: 'Collect cards and beat the money monsters.' },
   { name: 'Trail', href: '/pet/milestones', line: 'Every level, the clothes on the way, and your streak.' },
   { name: 'Friends', href: '/pet/friends', line: 'See friends\u2019 pets, and invite one for a Friendship scarf.' },

@@ -53,6 +53,7 @@ import StablePage from '@/ionic-pages/StablePage';
 import WorldBossPage from '@/ionic-pages/WorldBossPage';
 import FriendChatPage from '@/ionic-pages/FriendChatPage';
 import RanksPage from '@/ionic-pages/RanksPage';
+import PetStatsPage from '@/ionic-pages/PetStatsPage';
 import TowerPage from '@/ionic-pages/TowerPage';
 import TalentsPage from '@/ionic-pages/TalentsPage';
 import { ChallengeListener } from '@/components/pet/challenge-listener';
@@ -122,6 +123,7 @@ const GuardedStable = withAuth(StablePage);
 const GuardedWorldBoss = withAuth(WorldBossPage);
 const GuardedFriendChat = withAuth(FriendChatPage);
 const GuardedRanks = withAuth(RanksPage);
+const GuardedPetStats = withAuth(PetStatsPage);
 const GuardedTower = withAuth(TowerPage);
 const GuardedTalents = withAuth(TalentsPage);
 
@@ -217,6 +219,7 @@ function AppShellInner() {
           <Route exact path="/pet/world-boss" component={GuardedWorldBoss} />
           <Route exact path="/pet/chat" component={GuardedFriendChat} />
           <Route exact path="/pet/ranks" component={GuardedRanks} />
+          <Route exact path="/pet/stats" component={GuardedPetStats} />
           <Route exact path="/pet/tower" component={GuardedTower} />
           <Route exact path="/talents" component={GuardedTalents} />
           <Route exact path="/">
