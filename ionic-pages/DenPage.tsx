@@ -1,14 +1,18 @@
 'use client'
 
-// The Den, on the Map: the sub pets found so far, and which one follows the pet. Every monster and boss
-// has one, and a win on a day you logged can very rarely bring it home. Rules in utils/sub-pets.ts.
+// The Den, on the Map: a room the pet walks into, with Old Moss the keeper and the beds where the sub pets
+// found so far rest. Walk up to the beds to open the list and pick the one that follows the pet. Every
+// monster and boss has one, and a win on a day you logged can very rarely bring it home. Rules in
+// utils/sub-pets.ts, the room in components/pet/walk-room.tsx.
 
 import { useMemo } from 'react'
-import { RoomScene } from '@/components/pet/room-scene'
+import { IonContent, IonPage } from '@ionic/react'
+import { BattleScreen } from '@/components/pet/battle-screen'
+import { WalkRoom } from '@/components/pet/walk-room'
 import { RarityTag, Sparkle, SubPetSprite } from '@/components/pet/sub-pet-art'
 import { usePetGame } from '@/hooks/use-pet-game'
 import { cn } from '@/lib/utils'
-import { Gate, Shell } from '@/ionic-pages/PetPage'
+import { Gate } from '@/ionic-pages/PetPage'
 import { useSavePet } from '@/queries/user/pet/pet'
 import { monsterById } from '@/utils/battle'
 import { bossById } from '@/utils/bosses'
@@ -22,21 +26,22 @@ const pill =
 export default function DenPage() {
   const game = usePetGame()
   return (
-    <Shell eyebrow="Den" title="Sub pets">
-      <Gate game={game}>{(state) => <Den state={state} earned={game.pet?.earned ?? {}} />}</Gate>
-    </Shell>
+    <IonPage>
+      <IonContent className="bg-background text-foreground">
+        <BattleScreen label="Den" fill>
+          <Gate game={game}>{(state) => <DenRoom state={state} earned={game.pet?.earned ?? {}} />}</Gate>
+        </BattleScreen>
+      </IonContent>
+    </IonPage>
   )
 }
 
-function Den({ state, earned }: { state: PetState; earned: Record<string, string> }) {
-  const { mutate: save, isPending } = useSavePet()
-  const buddy = buddyOf(state.drawn)
-  const follow = (b: Found | null) => save({ wearing: outfit(state.wearing, state.color, buddyTag(b)[0] ?? null, state.ride) })
+function DenRoom({ state, earned }: { state: PetState; earned: Record<string, string> }) {
   const name = state.name || 'Fico'
+  const found = SUB_PETS.filter((s) => ownsSubPet(s.id, false, earned) || ownsSubPet(s.id, true, earned))
   const plain = SUB_PETS.filter((s) => ownsSubPet(s.id, false, earned)).length
-  const shiny = SUB_PETS.filter((s) => ownsSubPet(s.id, true, earned)).length
   const met = useMemo(() => new Set([...state.beaten, ...state.bosses]), [state.beaten, state.bosses])
-
+  const buddy = buddyOf(state.drawn)
   // Old Moss, the den keeper: a hello, a hint for the next one to find, and the rules.
   const lines = useMemo(() => {
     const hunt = SUB_PETS.find((s) => !ownsSubPet(s.id, false, earned) && met.has(s.from))
@@ -49,9 +54,35 @@ function Den({ state, earned }: { state: PetState; earned: Record<string, string
     ]
   }, [earned, met, name, plain])
 
+  // The ones resting on the beds: found, and not the one out walking with the pet.
+  const resting = found.filter((s) => s.id !== buddy?.pet.id).slice(0, 3)
+  return (
+    <WalkRoom
+      room="den"
+      state={state}
+      title="Den"
+      lines={lines}
+      collection={{ name: 'Sub pet beds', line: found.length ? `${found.length} of ${SUB_PETS.length} sub pets found. Open the beds to pick who follows ${name}.` : 'The beds are empty for now. Sub pets you find will rest here.', open: 'Open the beds' }}
+      residents={resting.map((s) => (
+        <SubPetSprite key={s.id} found={{ pet: s, shiny: !ownsSubPet(s.id, false, earned) }} className="h-[70%] w-[85%]" />
+      ))}
+    >
+      <Den state={state} earned={earned} />
+    </WalkRoom>
+  )
+}
+
+function Den({ state, earned }: { state: PetState; earned: Record<string, string> }) {
+  const { mutate: save, isPending } = useSavePet()
+  const buddy = buddyOf(state.drawn)
+  const follow = (b: Found | null) => save({ wearing: outfit(state.wearing, state.color, buddyTag(b)[0] ?? null, state.ride) })
+  const name = state.name || 'Fico'
+  const plain = SUB_PETS.filter((s) => ownsSubPet(s.id, false, earned)).length
+  const shiny = SUB_PETS.filter((s) => ownsSubPet(s.id, true, earned)).length
+  const met = useMemo(() => new Set([...state.beaten, ...state.bosses]), [state.beaten, state.bosses])
+
   return (
     <div className="grid gap-7">
-      <RoomScene room="den" state={state} lines={lines} />
       <section aria-labelledby="follow-h" className={box}>
         <h2 id="follow-h" className="font-heading text-lg font-semibold text-foreground">
           Following {name}

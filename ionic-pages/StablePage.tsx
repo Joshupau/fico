@@ -1,17 +1,20 @@
 'use client'
 
-// The Stable, on the Map: the mounts found so far, and which one the pet rides. A mount makes every step
+// The Stable, on the Map: a room the pet walks into, with Hal the stable hand and the stalls where the
+// mounts found so far rest. Walk up to the stalls to open the list and pick the one the pet rides. A mount makes every step
 // on the Map quicker and gives a little HP and a block in your own fights on days you log. The four land
 // mounts come out of the tall grass with wild monsters, and the bosses carry the rarer ones. Rules in
 // utils/mounts.ts.
 
 import { useMemo } from 'react'
 import { MountSprite } from '@/components/pet/mount-art'
-import { RoomScene } from '@/components/pet/room-scene'
+import { IonContent, IonPage } from '@ionic/react'
+import { BattleScreen } from '@/components/pet/battle-screen'
+import { WalkRoom } from '@/components/pet/walk-room'
 import { RarityTag, Sparkle } from '@/components/pet/sub-pet-art'
 import { usePetGame } from '@/hooks/use-pet-game'
 import { cn } from '@/lib/utils'
-import { Gate, Shell } from '@/ionic-pages/PetPage'
+import { Gate } from '@/ionic-pages/PetPage'
 import { useSavePet } from '@/queries/user/pet/pet'
 import { bossById } from '@/utils/bosses'
 import { MOUNTS, MOUNT_RARITY, mountRarityName, ownsMount, rideOf, rideSpeedPct, rideTag, type Mount, type MountRarity, type Ride } from '@/utils/mounts'
@@ -34,9 +37,49 @@ const helpLine = (r: MountRarity) => {
 export default function StablePage() {
   const game = usePetGame()
   return (
-    <Shell eyebrow="Stable" title="Mounts">
-      <Gate game={game}>{(state) => <Stable state={state} earned={game.pet?.earned ?? {}} />}</Gate>
-    </Shell>
+    <IonPage>
+      <IonContent className="bg-background text-foreground">
+        <BattleScreen label="Stable" fill>
+          <Gate game={game}>{(state) => <StableRoom state={state} earned={game.pet?.earned ?? {}} />}</Gate>
+        </BattleScreen>
+      </IonContent>
+    </IonPage>
+  )
+}
+
+function StableRoom({ state, earned }: { state: PetState; earned: Record<string, string> }) {
+  const name = state.name || 'Fico'
+  const ride = rideOf(state.drawn)
+  const plain = MOUNTS.filter((m) => ownsMount(m.id, false, earned)).length
+  const shiny = MOUNTS.filter((m) => ownsMount(m.id, true, earned)).length
+  const met = useMemo(() => new Set(state.bosses), [state.bosses])
+  // Hal, the stable hand: a hello, a hint for the next mount, and the rules.
+  const lines = useMemo(() => {
+    const hunt = MOUNTS.find((m) => !ownsMount(m.id, false, earned) && ('wild' in m.from || met.has(m.from.boss)))
+    return [
+      ride ? `${ride.mount.name} is fed and saddled. ${rideSpeedPct(ride.mount.rarity)}% faster than walking!` : plain || shiny ? `Howdy, ${name}! Pick a mount below and I’ll saddle it up.` : `Howdy, ${name}! The stalls are empty. Bring me a mount and I’ll keep it fed.`,
+      hunt ? ('wild' in hunt.from ? `Word is a ${hunt.name} runs with the wild monsters in the tall grass of ${landInfo(hunt.from.wild as Parameters<typeof landInfo>[0]).name}.` : `${bossById(hunt.from.boss)?.name} keeps a ${hunt.name}. Beat it on a day you log.`) : 'Every stall is full. You found them all!',
+      'Already ride one? Find it again and it may come back Shiny.',
+      'A mount helps a bit in fights, only on days you log. Levels make you strong.',
+    ]
+  }, [earned, met, name, plain, shiny, ride])
+
+  // The ones in the stalls: found, and not the one being ridden.
+  const found = MOUNTS.filter((m) => ownsMount(m.id, false, earned) || ownsMount(m.id, true, earned))
+  const resting = found.filter((m) => m.id !== ride?.mount.id).slice(0, 3)
+  return (
+    <WalkRoom
+      room="stable"
+      state={state}
+      title="Stable"
+      lines={lines}
+      collection={{ name: 'Stalls', line: found.length ? `${found.length} of ${MOUNTS.length} mounts found. Open the stalls to pick what ${name} rides.` : 'The stalls are empty for now. Mounts you find will rest here.', open: 'Open the stalls' }}
+      residents={resting.map((m) => (
+        <MountSprite key={m.id} ride={{ mount: m, shiny: !ownsMount(m.id, false, earned) }} className="h-[60%] w-full" />
+      ))}
+    >
+      <Stable state={state} earned={earned} />
+    </WalkRoom>
   )
 }
 
@@ -49,20 +92,8 @@ function Stable({ state, earned }: { state: PetState; earned: Record<string, str
   const shiny = MOUNTS.filter((m) => ownsMount(m.id, true, earned)).length
   const met = useMemo(() => new Set(state.bosses), [state.bosses])
 
-  // Hal, the stable hand: a hello, a hint for the next mount, and the rules.
-  const lines = useMemo(() => {
-    const hunt = MOUNTS.find((m) => !ownsMount(m.id, false, earned) && ('wild' in m.from || met.has(m.from.boss)))
-    return [
-      ride ? `${ride.mount.name} is fed and saddled. ${rideSpeedPct(ride.mount.rarity)}% faster than walking!` : plain || shiny ? `Howdy, ${name}! Pick a mount below and I’ll saddle it up.` : `Howdy, ${name}! The stalls are empty. Bring me a mount and I’ll keep it fed.`,
-      hunt ? ('wild' in hunt.from ? `Word is a ${hunt.name} runs with the wild monsters in the tall grass of ${landInfo(hunt.from.wild as Parameters<typeof landInfo>[0]).name}.` : `${bossById(hunt.from.boss)?.name} keeps a ${hunt.name}. Beat it on a day you log.`) : 'Every stall is full. You found them all!',
-      'Already ride one? Find it again and it may come back Shiny.',
-      'A mount helps a bit in fights, only on days you log. Levels make you strong.',
-    ]
-  }, [earned, met, name, plain, shiny, ride])
-
   return (
     <div className="grid gap-7">
-      <RoomScene room="stable" state={state} lines={lines} />
       <section aria-labelledby="ride-h" className={box}>
         <h2 id="ride-h" className="font-heading text-lg font-semibold text-foreground">
           {name} is riding
@@ -101,7 +132,7 @@ function Stable({ state, earned }: { state: PetState; earned: Record<string, str
         <ul className="mt-3 grid grid-cols-2 gap-2 min-[420px]:grid-cols-3 sm:grid-cols-4">
           {MOUNTS.map((m) => (
             <li key={m.id}>
-              <Tile mount={m} earned={earned} met={'wild' in m.from || met.has(m.from.boss)} ride={ride} busy={isPending} onRide={pick} />
+              <Tile mount={m} earned={earned} met={'wild' in m.from || met.has(m.from.boss) || ownsMount(m.id, false, earned) || ownsMount(m.id, true, earned)} ride={ride} busy={isPending} onRide={pick} />
             </li>
           ))}
         </ul>

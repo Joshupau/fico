@@ -565,7 +565,7 @@ function ThingArt({ t, facts, beaten, earned, bosses, daily }: { t: Thing; facts
 }
 
 /** Four arrows to hold down. */
-function Pad({ onPress, onRelease }: { onPress: (d: Dir) => void; onRelease: (d?: Dir) => void }) {
+export function Pad({ onPress, onRelease }: { onPress: (d: Dir) => void; onRelease: (d?: Dir) => void }) {
   const arrow = (dir: Dir, mark: string, place: string) => (
     <button
       type="button"
