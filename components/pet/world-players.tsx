@@ -36,7 +36,7 @@ function OtherPet({ o, tile, stepMs, turn }: { o: Other; tile: number; stepMs: n
     <>
       <StepDust x={o.x} y={o.y} tile={tile} dir={o.dir} big={isRiding(o.wearing)} />
         <div className="world-slide" style={{ position: 'absolute', zIndex: o.y * 2 + 3, width: tile, height: tile, transform: `translate(${o.x * tile}px, ${o.y * tile}px)`, ...timing }}>
-          <div className={cn('absolute bottom-0', isRiding(o.wearing) ? '-left-12 h-36 w-36' : '-left-2 h-20 w-16')}>
+          <div className={'absolute bottom-0 -left-2 h-20 w-16'}>
             <PixelPet ride piece={o.look} wear={o.wearing} spin={false} facing={turn[o.dir]} step={`${o.x},${o.y}`} stepMs={stepMs} className="h-full w-full" />
           </div>
           <span className={cn('absolute left-1/2 top-full z-10 max-w-28 -translate-x-1/2 truncate whitespace-nowrap px-1 text-[11px] font-semibold leading-4 text-white', o.friend ? 'bg-[#0B4F9E]' : 'bg-[#0B1020]/80')}>

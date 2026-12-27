@@ -370,7 +370,7 @@ function Board({ room, spot, stepMs, state, residents, onTile, label }: { room: 
           <TrailFollower wear={state.drawn} trail={trail} tile={tile} stepMs={stepMs} />
           <StepDust x={spot.x} y={spot.y} tile={tile} dir={spot.dir} big={isRiding(state.drawn)} />
           <div className="world-slide absolute" style={{ zIndex: spot.y * 2 + 3, width: tile, height: tile, transform: `translate(${spot.x * tile}px, ${spot.y * tile}px)`, ...timing }}>
-            <div className="absolute bottom-0" style={isRiding(state.drawn) ? { left: -tile, width: tile * 3, height: tile * 3 } : { left: -tile / 6, width: tile * 1.33, height: tile * 1.66 }}>
+            <div className="absolute bottom-0" style={{ left: -tile / 6, width: tile * 1.33, height: tile * 1.66 }}>
               <PixelPet ride piece={state.look} wear={state.drawn} spin={false} facing={TURN[spot.dir]} step={`${room}:${spot.x},${spot.y}`} stepMs={stepMs} className="h-full w-full" />
             </div>
           </div>

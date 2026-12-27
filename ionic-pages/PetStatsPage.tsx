@@ -55,7 +55,7 @@ function Stats({ state, earned, loggedToday }: { state: PetState; earned: Record
   return (
     <div className="space-y-3">
       <section className={cn(box, 'flex items-center gap-4')} aria-label={`${name}, level ${state.level}`}>
-        <PixelPet piece={state.look} wear={state.drawn} ride spin={false} label={`${name}, a ${LOOK_NAME[state.look].toLowerCase()}`} className="h-24 w-24 shrink-0 sm:h-28 sm:w-28" />
+        <PixelPet piece={state.look} wear={state.drawn} ride="fit" spin={false} label={`${name}, a ${LOOK_NAME[state.look].toLowerCase()}`} className="h-24 w-24 shrink-0 sm:h-28 sm:w-28" />
         <div className="min-w-0 flex-1">
           <p className="truncate font-heading text-lg leading-tight text-foreground">{name}</p>
           <p className="text-sm text-muted-foreground">{LOOK_NAME[state.look]}</p>
