@@ -86,7 +86,7 @@ export function usePetGame({ drive = false }: { drive?: boolean } = {}): PetGame
             message: `A gift for opening Fico today: ${gift.mount.name}. Ride it on the Map, ${rideSpeedPct(gift.mount.rarity)}% faster than walking.`,
             highlight: 'New mount',
             extra: 'It waits for you at the Stable.',
-            art: <PixelPet piece={lookFor(state.level)} wear={[...state.drawn.filter((w) => !w.startsWith('ride:')), tag]} ride className="mx-auto h-40 w-44" />,
+            art: <PixelPet piece={lookFor(state.level)} wear={[...state.drawn.filter((w) => !w.startsWith('ride:')), tag]} ride="fit" className="mx-auto h-40 w-44" />,
             actionLabel: 'Ride it now',
             onAction: () => {
               savePet(queryClient, { wearing: outfit(state.wearing, state.color, state.buddy, tag) }).catch(() => {})

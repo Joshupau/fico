@@ -193,7 +193,7 @@ export function RoomScene({ room, state, lines, extra, className }: { room: Room
       <div className="relative mx-auto h-44 max-w-xl overflow-hidden border-2 border-(--ink) bg-[#1B2A41] sm:h-52">
         <RoomArt grid={grid} />
         {extra}
-        <div className={cn('room-enter absolute bottom-[6%] left-[16%]', state.drawn.some((w) => w.startsWith('ride:')) ? 'left-[8%] h-28 w-32 sm:h-32 sm:w-36' : 'h-24 w-20 sm:h-28 sm:w-24')}>
+        <div className={cn('room-enter absolute bottom-[6%] h-24 w-20 sm:h-28 sm:w-24', state.drawn.some((w) => w.startsWith('ride:')) ? 'left-[20%]' : 'left-[16%]')}>
           <PixelPet ride piece={state.look} wear={state.drawn} spin={false} facing={-Math.PI / 2 + 0.5} className="h-full w-full" />
         </div>
         <button type="button" onClick={next} aria-label={`Talk to ${keeper.name}`} className="absolute bottom-[6%] left-[50%] h-24 w-16 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:h-28 sm:w-[4.7rem]">

@@ -878,7 +878,7 @@ function SVol(W, D, H, k) {
   };
   return api;
 }
-const MOUNT_SCALE = 1.4;
+const MOUNT_SCALE = 1.3;
 // Rides with wheels are drawn a little smaller, so they sit beside the animals without towering.
 const WHEEL_SCALE = 1.1;
 const rideIn = (wear) => { const r = [...wear].find((w) => w.startsWith("ride:")); return r ? r.slice(5) : null; };

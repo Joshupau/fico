@@ -654,7 +654,7 @@ function Scene({ spot, stepMs, state, facts, onTile, others, parties, mySay }: {
           <TrailFollower wear={state.drawn} trail={trail} tile={TILE} stepMs={stepMs} />
           <StepDust x={spot.x} y={spot.y} tile={TILE} dir={spot.dir} big={riding} />
           <div className={slide} style={{ position: 'absolute', zIndex: spot.y * 2 + 3, width: TILE, height: TILE, transform: `translate(${spot.x * TILE}px, ${spot.y * TILE}px)`, ...timing }}>
-            <div className={cn('absolute bottom-0', riding ? '-left-12 h-36 w-36' : '-left-2 h-20 w-16')}>
+            <div className={'absolute bottom-0 -left-2 h-20 w-16'}>
               <PixelPet ride piece={state.look} wear={state.drawn} spin={false} facing={TURN[spot.dir]} step={`${spot.land}:${spot.x},${spot.y}`} stepMs={stepMs} className="h-full w-full" />
             </div>
             {mySay && (

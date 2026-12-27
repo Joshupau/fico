@@ -20,8 +20,12 @@ interface PixelPetProps {
   fan?: Fan
   /** The turn it rests at, in radians (0 faces you; the default is a three-quarter view). */
   facing?: number
-  /** Draw the pet on its mount (a `ride:` entry in `wear`). Off: the mount is left out, as on Home or in battle. */
-  ride?: boolean
+  /**
+   * Draw the pet on its mount (a `ride:` entry in `wear`). Off: the mount is left out, as on Home or in battle.
+   * The pet keeps the size it has in this box on foot, and the mount spills out around it, so riding never
+   * makes the pet bigger. `fit` shrinks pet and mount together to fit the box instead (a card or a pop-up).
+   */
+  ride?: boolean | 'fit'
   /**
    * Changes on every step the pet takes (its tile, say). Each change plays half a walk cycle: the
    * front foot reaches, the body rises as it passes, and it settles back to breathing when it stops.
@@ -42,6 +46,27 @@ const SQUASH = 0.75
 type Vol = { W: number; D: number; H: number; v: Uint8Array; _bounds?: { r: number; top: number } }
 
 /** Widest voxel from the vertical axis, and the highest filled slice. Cached on the volume. */
+/**
+ * Frame a piece tightly, whatever its turn: the widest voxel from the centre, the tallest slice and the
+ * ground shadow. Pieces of every size then fill their box the same way. `open` is the shape to measure.
+ */
+function frame(vol: Vol, open: Vol = vol) {
+  const S = Math.ceil(Math.hypot(vol.W, vol.D)) + 2
+  const BW = S + 4
+  const BH = Math.ceil(S) + Math.ceil(vol.H * 2.6) + 12
+  const b = bounds(open)
+  const cx = (BW - 1) / 2
+  const cy0 = BH - 6 - (S * SQUASH) / 2
+  const shadowR = Math.max(vol.W, vol.D) * 0.42
+  // Room for the poses: a stride or a lunge reaches a few voxels past the resting shape.
+  const halfW = Math.ceil(Math.max(b.r, shadowR)) + 4
+  const srcX = Math.max(0, Math.floor(cx - halfW))
+  const srcW = Math.min(BW - srcX, halfW * 2 + 1)
+  const bottom = Math.min(BH, Math.ceil(cy0 + Math.max(b.r * SQUASH, shadowR * SQUASH * 0.9)) + 2)
+  const srcY = Math.max(0, Math.floor(cy0 - b.top - b.r * SQUASH) - 4)
+  return { S, BW, BH, cx, cy0, srcX, srcW, srcY, srcH: bottom - srcY }
+}
+
 function bounds(vol: Vol) {
   if (vol._bounds) return vol._bounds
   const { W, D, H, v } = vol
@@ -114,24 +139,14 @@ export function PixelPet({ piece, wear = [], locked, spin = true, turnable, fan 
     const canvas = canvasRef.current
     if (!box || !canvas) return
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const vol = buildPiece(piece, wearKey ? wearKey.split(',') : [], fan)
-    const S = Math.ceil(Math.hypot(vol.W, vol.D)) + 2
-    const BW = S + 4
-    const BH = Math.ceil(S) + Math.ceil(vol.H * 2.6) + 12
-    // Frame the piece tightly, whatever its turn: the widest voxel from the centre, the tallest slice
-    // and the ground shadow. Pieces of every size then fill their box the same way.
+    const worn = wearKey ? wearKey.split(',') : []
+    const vol = buildPiece(piece, worn, fan)
     // A folded tail is framed like the open one, so the bird keeps its size when the fan changes.
-    const b = bounds(fan === 'open' ? vol : buildPiece(piece, wearKey ? wearKey.split(',') : [], 'open'))
-    const cx = (BW - 1) / 2
-    const cy0 = BH - 6 - (S * SQUASH) / 2
-    const shadowR = Math.max(vol.W, vol.D) * 0.42
-    // Room for the poses: a stride or a lunge reaches a few voxels past the resting shape.
-    const halfW = Math.ceil(Math.max(b.r, shadowR)) + 4
-    const srcX = Math.max(0, Math.floor(cx - halfW))
-    const srcW = Math.min(BW - srcX, halfW * 2 + 1)
-    const bottom = Math.min(BH, Math.ceil(cy0 + Math.max(b.r * SQUASH, shadowR * SQUASH * 0.9)) + 2)
-    const srcY = Math.max(0, Math.floor(cy0 - b.top - b.r * SQUASH) - 4)
-    const srcH = bottom - srcY
+    const { S, BW, BH, cx, cy0, srcX, srcW, srcY, srcH } = frame(vol, fan === 'open' ? vol : buildPiece(piece, worn, 'open'))
+    // On a mount, size by the pet alone, so it is drawn just as big as when it walks in the same box.
+    const onFoot = ride === true && piece !== 'mount' && worn.some((w) => w.startsWith('ride:'))
+      ? frame(buildPiece(piece, worn.filter((w) => !w.startsWith('ride:')), 'open'))
+      : null
     const art = document.createElement('canvas')
     art.width = BW
     art.height = BH
@@ -144,7 +159,7 @@ export function PixelPet({ piece, wear = [], locked, spin = true, turnable, fan 
       const dpr = window.devicePixelRatio || 1
       const h = box.clientHeight || 120
       const w = box.clientWidth || h
-      const f = Math.min(w / srcW, h / srcH)
+      const f = onFoot ? Math.min(w / onFoot.srcW, h / onFoot.srcH) : Math.min(w / srcW, h / srcH)
       scale = Math.max(1, Math.ceil(f * dpr))
       canvas.width = srcW * scale
       canvas.height = srcH * scale
@@ -312,7 +327,7 @@ export function PixelPet({ piece, wear = [], locked, spin = true, turnable, fan 
       canvas.removeEventListener('pointercancel', up)
       canvas.removeEventListener('keydown', key)
     }
-  }, [piece, wearKey, locked, turnable, fan])
+  }, [piece, wearKey, locked, turnable, fan, ride])
 
   return (
     <div ref={boxRef} className={cn('flex items-end justify-center', className)} style={style}>
